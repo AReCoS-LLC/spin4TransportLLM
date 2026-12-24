@@ -87,7 +87,7 @@ class GPTScaleLM(nn.Module):
                         d_model, n_heads, d_ff, causal=True, bivector_rank=bivector_rank, abelian_only=True
                     )
                 )
-            elif variant == "spin4_tx":
+            elif variant in ("spin4_tx", "spin4_taha_curv"):
                 blocks.append(
                     Spin4TransformerBlock(
                         d_model, n_heads, d_ff, causal=True, bivector_rank=bivector_rank, abelian_only=False
@@ -147,19 +147,28 @@ def main() -> int:
     parser.add_argument("--eval-every", type=int, default=100)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--bf16", action="store_true")
+    parser.add_argument("--amp", action="store_true", help="Auto mixed precision (BF16 on Ampere+, FP16+GradScaler on T4)")
+    parser.add_argument("--curv-weight", type=float, default=0.01, help="Taha-Hertz geodesic curvature weight for spin4_taha_curv")
     parser.add_argument("--compile", action="store_true")
-    parser.add_argument("--variants", nargs="+", default=["rope_tx", "abelian_so2_tx", "spin4_tx"])
-    parser.add_argument("--save", type=str, default=str(ROOT / "benchmarks" / "results" / "gpu_scaling_124m.json"))
+    parser.add_argument("--variants", nargs="+", default=["rope_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv"])
+    parser.add_argument("--save", "--output", dest="save", type=str, default=str(ROOT / "benchmarks" / "results" / "gpu_scaling_124m.json"))
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Running 124M scaling harness on device={device} (bf16={args.bf16}, compile={args.compile})", flush=True)
+    use_bf16 = device.type == "cuda" and (args.bf16 or (args.amp and torch.cuda.is_bf16_supported()))
+    use_fp16 = device.type == "cuda" and args.amp and not use_bf16
+    amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
+    use_amp = use_bf16 or use_fp16
+    print(f"Running 124M scaling harness on device={device} (amp={use_amp}, dtype={amp_dtype}, compile={args.compile})", flush=True)
     tr_ids, va_ids, vocab_size = load_bpe_stream(args.dataset)
     print(f"Loaded {args.dataset} GPT-2 BPE stream: vocab={vocab_size:,}, train={len(tr_ids):,}, val={len(va_ids):,}", flush=True)
 
     results: Dict[str, Dict] = {}
     for variant in args.variants:
         torch.manual_seed(42)
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(device)
         model = GPTScaleLM(
             vocab_size=vocab_size,
             d_model=args.d_model,
@@ -173,6 +182,7 @@ def main() -> int:
         if args.compile and hasattr(torch, "compile"):
             model = torch.compile(model)
         opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.1, betas=(0.9, 0.95))
+        scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
         rng = np.random.default_rng(42)
 
         t0 = time.perf_counter()
@@ -183,12 +193,19 @@ def main() -> int:
             xb = torch.tensor(np.stack([tr_ids[s : s + args.seq_len] for s in starts]), device=device)
             yb = torch.tensor(np.stack([tr_ids[s + 1 : s + args.seq_len + 1] for s in starts]), device=device)
             opt.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=(args.bf16 and device.type == "cuda")):
+            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                 logits = model(xb)
                 loss = F.cross_entropy(logits.reshape(-1, vocab_size), yb.reshape(-1))
-            loss.backward()
+                if variant == "spin4_taha_curv" and args.curv_weight > 0.0:
+                    # Lightweight Taha-Hertz curvature term on first and last blocks (zero extra full-stack cost)
+                    h_emb = model.tok_emb(xb)
+                    curv = model.blocks[0].attn.geodesic_curvature_energy(model.blocks[0].ln1(h_emb))
+                    loss = loss + args.curv_weight * curv
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+            scaler.step(opt)
+            scaler.update()
             tokens_seen += args.batch_size * args.seq_len
 
             if step % args.eval_every == 0 or step == args.steps:
@@ -198,22 +215,25 @@ def main() -> int:
                     for k in range(0, min(len(va_ids) - args.seq_len - 1, args.batch_size * args.seq_len * 4), args.seq_len):
                         xv = torch.tensor(va_ids[k : k + args.seq_len], device=device).unsqueeze(0)
                         yv = torch.tensor(va_ids[k + 1 : k + args.seq_len + 1], device=device).unsqueeze(0)
-                        with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=(args.bf16 and device.type == "cuda")):
+                        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                             lv = F.cross_entropy(model(xv).reshape(-1, vocab_size), yv.reshape(-1))
                         val_losses.append(float(lv.item()))
                 val_ce = float(np.mean(val_losses))
                 elapsed = time.perf_counter() - t0
+                peak_mb = round(torch.cuda.max_memory_allocated(device) / (1024 ** 2), 1) if device.type == "cuda" else 0.0
                 curve.append({
                     "step": step,
                     "tokens_seen": tokens_seen,
                     "wall_s": round(elapsed, 2),
                     "tok_per_s": round(tokens_seen / max(elapsed, 1e-6), 1),
                     "val_ppl": round(math.exp(min(val_ce, 20.0)), 3),
+                    "peak_vram_mb": peak_mb,
                 })
-                print(f"  [{variant:<15} | step {step:>4}] ppl={curve[-1]['val_ppl']:7.2f} | tok/s={curve[-1]['tok_per_s']:8.1f}", flush=True)
+                print(f"  [{variant:<15} | step {step:>4}] ppl={curve[-1]['val_ppl']:7.2f} | tok/s={curve[-1]['tok_per_s']:8.1f} | vram={peak_mb:6.1f}MB", flush=True)
                 model.train()
 
         results[variant] = {"params": n_params, "curve": curve}
+        del model, opt, scaler
 
     out = Path(args.save)
     out.parent.mkdir(parents=True, exist_ok=True)

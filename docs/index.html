@@ -1234,7 +1234,9 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       heats:["ThermalVerb"], cools:["ThermalVerb"],
       wakes:["IntransVerb"], wake:["IntransVerb"], woke:["IntransVerb"], gets:["IntransVerb"], sits:["IntransVerb"],
       stands:["IntransVerb"], walks:["IntransVerb"], runs:["IntransVerb"], goes:["IntransVerb"], comes:["IntransVerb"],
-      arrives:["IntransVerb"], sleeps:["IntransVerb"], works:["IntransVerb"], plays:["IntransVerb"], lives:["IntransVerb"],
+      arrives:["IntransVerb"], arrive:["IntransVerb"], sleeps:["IntransVerb"], sleep:["IntransVerb"], slept:["IntransVerb"],
+      works:["IntransVerb"], work:["IntransVerb"], plays:["IntransVerb"], play:["IntransVerb"], lives:["IntransVerb"], live:["IntransVerb"],
+      send:["TransferVerb"], move:["TransferVerb"], heat:["ThermalVerb"], cool:["ThermalVerb"], drink:["LiquidVerb"], eat:["FoodVerb"], read:["ReadVerb"], write:["ReadVerb"],
       morning:["Noun"], evening:["Noun"], night:["Noun"], afternoon:["Noun"], park:["Noun"], house:["Noun"], home:["Noun"],
       office:["Noun"], school:["Noun"], kitchen:["Noun"], city:["Noun"], room:["Container","Noun"],
       refrigerant:["Fluid"], air:["Fluid"], steam:["Fluid"], oil:["Fluid"], fluid:["Fluid"], coolant:["Fluid"],
@@ -1282,18 +1284,50 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       if ((low.endsWith("ed") || low.endsWith("es")) && low.length >= 4) return ["IntransVerb", "ActionVerb"];
       return [];
     }
+    const VERB_BASE_TO_3SG_JS = {
+      sleep:"sleeps", wake:"wakes", get:"gets", sit:"sits", stand:"stands", walk:"walks", run:"runs",
+      go:"goes", come:"comes", arrive:"arrives", work:"works", play:"plays", live:"lives",
+      drink:"drinks", eat:"eats", read:"reads", write:"writes", send:"sends", pump:"pumps", move:"moves", heat:"heats", cool:"cools"
+    };
+    const VERB_3SG_TO_BASE_JS = Object.fromEntries(Object.entries(VERB_BASE_TO_3SG_JS).map(([k, v]) => [v, k]));
+    const PLURAL_SUBJ_JS = new Set(["they", "we", "i", "you"]);
+    function applyVerbAgreementRotorJS(toksArr, tmpl) {
+      const sPos = tmpl.findIndex(r => r === "Person" || r === "Device");
+      const vPos = tmpl.findIndex(r => r.endsWith("Verb"));
+      if (sPos < 0 || vPos < 0) return { toks: toksArr, repairs: [] };
+      const out = toksArr.slice();
+      const repairs = [];
+      const isPl = PLURAL_SUBJ_JS.has(out[sPos].toLowerCase());
+      const vLow = out[vPos].toLowerCase();
+      if (!isPl && VERB_BASE_TO_3SG_JS[vLow]) {
+        const tgt = VERB_BASE_TO_3SG_JS[vLow];
+        const fix = /^[A-Z]/.test(out[vPos]) ? tgt[0].toUpperCase() + tgt.slice(1) : tgt;
+        repairs.push(`${out[vPos]} -> ${fix} (3sg rotor)`);
+        out[vPos] = fix;
+      } else if (isPl && VERB_3SG_TO_BASE_JS[vLow]) {
+        const tgt = VERB_3SG_TO_BASE_JS[vLow];
+        const fix = /^[A-Z]/.test(out[vPos]) ? tgt[0].toUpperCase() + tgt.slice(1) : tgt;
+        repairs.push(`${out[vPos]} -> ${fix} (pl rotor)`);
+        out[vPos] = fix;
+      }
+      return { toks: out, repairs };
+    }
     function cliffordReorganizeJS(sentence) {
       const toks = String(sentence || "").trim().split(/\s+/).map(cleanTok).filter(Boolean);
       const n = toks.length;
-      if (n === 0) return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT", unknown: [] };
+      if (n === 0) return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT", unknown: [], repairs: [] };
       const rsets = toks.map(t => tokenRolesJS(t));
       const unknown = toks.filter((_, i) => rsets[i].length === 0);
       if (unknown.length > 0) {
-        return { status: "UNKNOWN_VOCABULARY", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNKNOWN_VOCAB_PASS_TO_LLM", unknown };
+        return { status: "UNKNOWN_VOCABULARY", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNKNOWN_VOCAB_PASS_TO_LLM", unknown, repairs: [] };
       }
       for (const tmpl of REORG_TMPLS) {
         if (tmpl.length === n && tmpl.every((r, i) => rsets[i].includes(r))) {
-          return { status: "VALID_AS_IS", origScore: 1, canon: toks.join(" "), swaps: 0, flag: "PASS_VALID_STRUCTURE", unknown: [] };
+          const agr = applyVerbAgreementRotorJS(toks, tmpl);
+          if (agr.repairs.length === 0) {
+            return { status: "VALID_AS_IS", origScore: 1, canon: toks.join(" "), swaps: 0, flag: "PASS_VALID_STRUCTURE", unknown: [], repairs: [] };
+          }
+          return { status: "REORGANIZED_UNIQUE", origScore: 0, canon: agr.toks.join(" "), swaps: 0, flag: "FLAG_AGREEMENT_ROTOR_REPAIRED", unknown: [], repairs: agr.repairs };
         }
       }
       const matching = REORG_TMPLS.filter(t => t.length === n);
@@ -1332,7 +1366,16 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       const entitySigs = new Set(ranked.map(([, info]) => info.tmpl.map((r, p) => entityRoles.has(r) ? `${p}:${info.toks[p].toLowerCase()}` : "").filter(Boolean).join("|")));
       const hasRoleSwap = entitySigs.size > 1;
       if (tied.length === 1 && !hasRoleSwap) {
-        return { status: "REORGANIZED_UNIQUE", origScore: 0, canon: tied[0][0], swaps: minSw, flag: "FLAG_REORGANIZED_UNIQUE_RECOVERED", unknown: [] };
+        const agr = applyVerbAgreementRotorJS(tied[0][1].toks, tied[0][1].tmpl);
+        return {
+          status: "REORGANIZED_UNIQUE",
+          origScore: 0,
+          canon: agr.toks.join(" "),
+          swaps: minSw,
+          flag: agr.repairs.length ? "FLAG_REORGANIZED_AND_AGREEMENT_REPAIRED" : "FLAG_REORGANIZED_UNIQUE_RECOVERED",
+          unknown: [],
+          repairs: agr.repairs
+        };
       }
       const ambigList = hasRoleSwap ? ranked : tied;
       return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: ambigList.slice(0, 4).map(x => x[0]).join("  |  "), swaps: minSw, flag: "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM", unknown: [] };

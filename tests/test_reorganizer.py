@@ -144,6 +144,20 @@ class TestCliffordSentenceReorganizer(unittest.TestCase):
         self.assertEqual(r.status, "REORGANIZED_UNIQUE")
         self.assertEqual(r.canonical_tokens, ("Maryam", "wakes", "up", "in", "the", "morning"))
 
+    def test_verb_subspace_agreement_rotor_repairs_tense_number_mismatch(self) -> None:
+        # "Maryam sleep night the in" -> detects [3sg] vs [base/pl] agreement mismatch inside verb subspace
+        # and applies agreement rotor sleep -> sleeps alongside minimal-swap reordering!
+        r = self.reorg.reorganize("Maryam sleep night the in".split())
+        self.assertEqual(r.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r.canonical_tokens, ("Maryam", "sleeps", "in", "the", "night"))
+        self.assertEqual(len(r.agreement_repairs), 1)
+        self.assertEqual(r.agreement_repairs[0]["to"], "sleeps")
+        # Already-ordered agreement mismatch ("Maryam sleep in the night") is also caught & repaired!
+        r2 = self.reorg.reorganize("Maryam sleep in the night".split())
+        self.assertEqual(r2.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r2.canonical_tokens, ("Maryam", "sleeps", "in", "the", "night"))
+        self.assertEqual(r2.llm_flag, "FLAG_AGREEMENT_ROTOR_REPAIRED")
+
     def test_unknown_vocab_and_unsupported_structure_never_labeled_garbage(self) -> None:
         r_unk = self.reorg.reorganize("Quantum entanglement defies classical locality".split())
         self.assertEqual(r_unk.status, "UNKNOWN_VOCABULARY")

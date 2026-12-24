@@ -80,17 +80,35 @@ DEFAULT_LEXICON: Dict[str, List[str]] = {
     "the": ["Det"], "a": ["Det"], "an": ["Det"], "this": ["Det"], "that": ["Det"], "my": ["Det"], "her": ["Det"], "his": ["Det"],
     "quickly": ["Adv"], "quietly": ["Adv"], "slowly": ["Adv"], "steadily": ["Adv"], "early": ["Adv"], "late": ["Adv"],
     "cold": ["Adj"], "fresh": ["Adj"], "hot": ["Adj"], "old": ["Adj"], "big": ["Adj"], "warm": ["Adj"], "classical": ["Adj"], "quantum": ["Adj", "Noun"],
-    # Everyday intransitive/phrasal verbs & time/place nouns
+    # Everyday intransitive/phrasal verbs (both 3sg and base/plural forms live in the same verb subspace!)
     "wakes": ["IntransVerb"], "wake": ["IntransVerb"], "woke": ["IntransVerb"],
-    "gets": ["IntransVerb"], "sits": ["IntransVerb"], "stands": ["IntransVerb"],
-    "walks": ["IntransVerb"], "runs": ["IntransVerb"], "goes": ["IntransVerb"],
-    "comes": ["IntransVerb"], "arrives": ["IntransVerb"], "sleeps": ["IntransVerb"],
-    "works": ["IntransVerb"], "plays": ["IntransVerb"], "lives": ["IntransVerb"],
+    "gets": ["IntransVerb"], "get": ["IntransVerb"], "sits": ["IntransVerb"], "sit": ["IntransVerb"],
+    "stands": ["IntransVerb"], "stand": ["IntransVerb"], "walks": ["IntransVerb"], "walk": ["IntransVerb"],
+    "runs": ["IntransVerb"], "run": ["IntransVerb"], "goes": ["IntransVerb"], "go": ["IntransVerb"],
+    "comes": ["IntransVerb"], "come": ["IntransVerb"], "arrives": ["IntransVerb"], "arrive": ["IntransVerb"],
+    "sleeps": ["IntransVerb"], "sleep": ["IntransVerb"], "slept": ["IntransVerb"],
+    "works": ["IntransVerb"], "work": ["IntransVerb"], "plays": ["IntransVerb"], "play": ["IntransVerb"],
+    "lives": ["IntransVerb"], "live": ["IntransVerb"],
+    "send": ["TransferVerb"], "move": ["TransferVerb"], "transfer": ["TransferVerb"],
+    "feed": ["TransferVerb"], "deliver": ["TransferVerb"], "supply": ["TransferVerb"],
+    "heat": ["ThermalVerb"], "cool": ["ThermalVerb"], "eat": ["FoodVerb"], "read": ["ReadVerb"], "write": ["ReadVerb"],
     "morning": ["Noun"], "evening": ["Noun"], "night": ["Noun"], "afternoon": ["Noun"],
     "park": ["Noun"], "house": ["Noun"], "home": ["Noun"], "office": ["Noun"],
     "school": ["Noun"], "kitchen": ["Noun"], "city": ["Noun"], "room": ["Container", "Noun"],
     "brick": ["Inanimate"], "concrete": ["Inanimate"], "rock": ["Inanimate"],
 }
+
+# Verb subspace agreement rotor: maps base/plural verb <-> 3rd-person singular (e_pl <-> e_3sg)
+VERB_BASE_TO_3SG: Dict[str, str] = {
+    "sleep": "sleeps", "wake": "wakes", "get": "gets", "sit": "sits", "stand": "stands",
+    "walk": "walks", "run": "runs", "go": "goes", "come": "comes", "arrive": "arrives",
+    "work": "works", "play": "plays", "live": "lives", "drink": "drinks", "eat": "eats",
+    "read": "reads", "write": "writes", "send": "sends", "pump": "pumps", "move": "moves",
+    "transfer": "transfers", "feed": "feeds", "deliver": "delivers", "supply": "supplies",
+    "heat": "heats", "cool": "cools",
+}
+VERB_3SG_TO_BASE: Dict[str, str] = {v: k for k, v in VERB_BASE_TO_3SG.items()}
+PLURAL_SUBJECTS = {"they", "we", "i", "you"}
 
 # Exact structural role templates encoded as Clifford Cl(N,0) slot-indexed blades
 DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
@@ -191,6 +209,7 @@ class ReorgResult:
     llm_flag: str
     candidates: Tuple[ReorgCandidate, ...]
     unknown_tokens: Tuple[str, ...] = ()
+    agreement_repairs: Tuple[Dict[str, str], ...] = ()
 
     def to_dict(self) -> Dict:
         return {
@@ -202,6 +221,7 @@ class ReorgResult:
             "min_swaps": self.min_swaps,
             "llm_flag": self.llm_flag,
             "unknown_tokens": list(self.unknown_tokens),
+            "agreement_repairs": list(self.agreement_repairs),
             "candidates": [
                 {
                     "sentence": " ".join(c.tokens),
@@ -343,6 +363,35 @@ class CliffordSentenceReorganizer:
                     return 1.0, tmpl
         return 0.0, None
 
+    @staticmethod
+    def _apply_verb_agreement_rotor(
+        tokens: Tuple[str, ...],
+        template: Tuple[str, ...],
+    ) -> Tuple[Tuple[str, ...], Tuple[Dict[str, str], ...]]:
+        """Check subject-verb number agreement inside the verb subspace and apply the
+        agreement rotor (e_pl <-> e_3sg) if a mismatch is detected (e.g. 'Maryam sleep' -> 'Maryam sleeps').
+        """
+        subj_pos = next((i for i, r in enumerate(template) if r in ("Person", "Device")), None)
+        verb_pos = next((i for i, r in enumerate(template) if r.endswith("Verb")), None)
+        if subj_pos is None or verb_pos is None:
+            return tokens, ()
+        subj_low = tokens[subj_pos].lower()
+        verb_tok = tokens[verb_pos]
+        verb_low = verb_tok.lower()
+        is_plural_subj = subj_low in PLURAL_SUBJECTS
+
+        repaired = list(tokens)
+        repairs: List[Dict[str, str]] = []
+        if not is_plural_subj and verb_low in VERB_BASE_TO_3SG:
+            target = VERB_BASE_TO_3SG[verb_low]
+            repaired[verb_pos] = target.capitalize() if verb_tok[0].isupper() else target
+            repairs.append({"from": verb_tok, "to": repaired[verb_pos], "rotor": "e_base -> e_3sg"})
+        elif is_plural_subj and verb_low in VERB_3SG_TO_BASE:
+            target = VERB_3SG_TO_BASE[verb_low]
+            repaired[verb_pos] = target.capitalize() if verb_tok[0].isupper() else target
+            repairs.append({"from": verb_tok, "to": repaired[verb_pos], "rotor": "e_3sg -> e_pl"})
+        return tuple(repaired), tuple(repairs)
+
     def reorganize(self, tokens: Sequence[str], *, max_candidates: int = 8, allow_morphology: bool = True) -> ReorgResult:
         """Check exact Cl(N,0) structure; distinguish unfamiliar vocab/structures from garbage."""
         toks = tuple(t.strip(".,!?;:\"'()[]{}") for t in tokens if t.strip(".,!?;:\"'()[]{}"))
@@ -375,16 +424,30 @@ class CliffordSentenceReorganizer:
 
         orig_score, orig_tmpl = self.clifford_score(toks, allow_morphology=allow_morphology)
         if orig_score > 0.5 and orig_tmpl is not None:
-            cand = ReorgCandidate(tokens=toks, template=orig_tmpl, swaps=0, clifford_score=1.0)
+            fixed_toks, repairs = self._apply_verb_agreement_rotor(toks, orig_tmpl)
+            if not repairs:
+                cand = ReorgCandidate(tokens=toks, template=orig_tmpl, swaps=0, clifford_score=1.0)
+                return ReorgResult(
+                    status="VALID_AS_IS",
+                    original_tokens=toks,
+                    original_clifford_score=1.0,
+                    canonical_tokens=toks,
+                    canonical_clifford_score=1.0,
+                    min_swaps=0,
+                    llm_flag="PASS_VALID_STRUCTURE",
+                    candidates=(cand,),
+                )
+            cand = ReorgCandidate(tokens=fixed_toks, template=orig_tmpl, swaps=0, clifford_score=1.0)
             return ReorgResult(
-                status="VALID_AS_IS",
+                status="REORGANIZED_UNIQUE",
                 original_tokens=toks,
-                original_clifford_score=1.0,
-                canonical_tokens=toks,
+                original_clifford_score=0.0,
+                canonical_tokens=fixed_toks,
                 canonical_clifford_score=1.0,
                 min_swaps=0,
-                llm_flag="PASS_VALID_STRUCTURE",
+                llm_flag="FLAG_AGREEMENT_ROTOR_REPAIRED",
                 candidates=(cand,),
+                agreement_repairs=repairs,
             )
 
         matching_tmpls = [t for t in self.templates if len(t) == n]
@@ -478,15 +541,18 @@ class CliffordSentenceReorganizer:
 
         if len(tied_best) == 1 and not has_role_swap_ambiguity:
             best = tied_best[0]
+            fixed_toks, repairs = self._apply_verb_agreement_rotor(best.tokens, best.template)
+            best_fixed = ReorgCandidate(tokens=fixed_toks, template=best.template, swaps=best.swaps, clifford_score=1.0)
             return ReorgResult(
                 status="REORGANIZED_UNIQUE",
                 original_tokens=toks,
                 original_clifford_score=0.0,
-                canonical_tokens=best.tokens,
+                canonical_tokens=fixed_toks,
                 canonical_clifford_score=1.0,
                 min_swaps=min_sw,
-                llm_flag="FLAG_REORGANIZED_UNIQUE_RECOVERED",
-                candidates=tuple(ranked[:max_candidates]),
+                llm_flag="FLAG_REORGANIZED_AND_AGREEMENT_REPAIRED" if repairs else "FLAG_REORGANIZED_UNIQUE_RECOVERED",
+                candidates=(best_fixed,) + tuple(c for c in ranked[1:max_candidates]),
+                agreement_repairs=repairs,
             )
 
         ambig_cands = ranked if has_role_swap_ambiguity else tied_best

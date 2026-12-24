@@ -66,6 +66,8 @@ const r5 = cliffordReorganizeJS('Maryam morning wakes up in the');
 assert(r5.status === 'REORGANIZED_UNIQUE' && r5.canon === 'Maryam wakes up in the morning', 'Browser phrasal+proper noun reorg failed');
 const r6 = cliffordReorganizeJS('dog cat chased');
 assert(r6.status === 'AMBIGUOUS_CANDIDATES', 'Browser agent/patient role-swap safety check failed');
+const r7 = cliffordReorganizeJS('Maryam sleep night the in');
+assert(r7.status === 'REORGANIZED_UNIQUE' && r7.canon === 'Maryam sleeps in the night', 'Browser verb agreement rotor failed');
 console.log('NODE_JS_SPIN4_OK');
 """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
