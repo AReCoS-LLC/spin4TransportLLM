@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use Spin(4) Transport LLM in research or benchmarks, please cite it using this metadata."
+title: "Spin(4) Transport LLM: Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention"
+version: 0.1.0
+date-released: 2026-12-24
+authors:
+  - family-names: Hussein
+    given-names: Ahmed
+    affiliation: AReCoS LLC
+    email: info@arecos.net
+repository-code: "https://github.com/AReCoS-LLC/spin4TransportLLM"
+url: "https://arecos-llc.github.io/spin4TransportLLM/"
+license: AGPL-3.0-only

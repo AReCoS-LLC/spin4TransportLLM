@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
+"""Automated Pre-Publish Integrity Gate for spin4TransportLLM (P1-P4).
+
+Verifies:
+  P1: Core Spin(4) math & MCP server unit tests
+  P2: Real Node.js execution of browser landing page Spin(4) math engine (if node available)
+  P3: Benchmark JSON schema & invariant checks (benchmarks/results/spin4_benchmarks.json)
+  P4: README / landing page claim discipline & plugin manifest schema checks
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def p1_unit_tests() -> None:
+    res = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", str(ROOT / "tests"), "-v"],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"P1 FAILED:\n{res.stdout}\n{res.stderr}")
+    print("[P1 PASS] Spin(4) math & MCP server unit tests passed.")
+
+
+def p2_browser_js_verification() -> None:
+    node = shutil.which("node")
+    html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    m = re.search(r"<script>(.*?)</script>", html, re.S)
+    if not m:
+        raise RuntimeError("P2 FAILED: Could not locate <script> in docs/index.html")
+    if not node:
+        print("[P2 SKIP] node not installed locally; JS syntax block located.")
+        return
+    js_code = m.group(1)
+    harness = js_code + """
+const assert = require('assert');
+const qL = cayleyUnitQuat([0.4, 0.7, -0.3]);
+const qR = cayleyUnitQuat([-0.2, 0.5, 0.6]);
+const R = spin4ToMatrix(qL, qR);
+assert(matOrthErr(R) < 1e-12, 'Browser SO(4) orth err too high');
+const c = quatMul(qL, cayleyUnitQuat([-0.4, -0.7, 0.3]));
+assert(Math.hypot(c[0]-1, c[1], c[2], c[3]) < 1e-12, 'Browser clause cancel failed');
+const comp = computeClauseComparison(CLAUSE_PRESETS.comma_dist, 0.45, 1.0, true);
+assert(Math.abs(comp.spin4Subj) > Math.abs(comp.spin4Dist) + 0.5, 'Browser clause isolation check failed');
+console.log('NODE_JS_SPIN4_OK');
+"""
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(harness)
+        tmp = Path(f.name)
+    try:
+        res = subprocess.run([node, str(tmp)], capture_output=True, text=True)
+        if res.returncode != 0 or "NODE_JS_SPIN4_OK" not in res.stdout:
+            raise RuntimeError(f"P2 FAILED:\n{res.stdout}\n{res.stderr}")
+    finally:
+        tmp.unlink(missing_ok=True)
+    print("[P2 PASS] Node.js verified browser Spin(4) math & clause isolation engine.")
+
+
+def p3_benchmark_json_check() -> None:
+    bj = ROOT / "benchmarks" / "results" / "spin4_benchmarks.json"
+    if not bj.exists():
+        raise RuntimeError(f"P3 FAILED: Missing {bj}")
+    data = json.loads(bj.read_text(encoding="utf-8"))
+    for key in ("math_verification", "bench1_noshortcut_syntax", "bench2_distractor_hallucination", "bench3_tinystories_open_domain", "bench4_throughput"):
+        if key not in data:
+            raise RuntimeError(f"P3 FAILED: Missing key {key} in spin4_benchmarks.json")
+    mv = data["math_verification"]
+    if mv["so4_orthogonality_err"] >= 1e-5 or mv["step0_exact_rope_score_err"] >= 1e-4:
+        raise RuntimeError(f"P3 FAILED: Invariant residual too large: {mv}")
+    print("[P3 PASS] Verified benchmark JSON schema & invariants.")
+
+
+def p4_claims_and_plugin_manifest() -> None:
+    banned = ["eliminates all hallucinations", "zero hallucinations on all english", "100% hallucination-free open-domain"]
+    for p in (ROOT / "README.md", ROOT / "docs" / "index.html", ROOT / "COMMERCIAL_LICENSE.md"):
+        txt = p.read_text(encoding="utf-8").lower()
+        for phrase in banned:
+            if phrase in txt:
+                raise RuntimeError(f"P4 FAILED: Overclaim phrase '{phrase}' found in {p.name}")
+    if "Pending" in (ROOT / "docs" / "index.html").read_text(encoding="utf-8"):
+        raise RuntimeError("P4 FAILED: Unfilled 'Pending' placeholder left in docs/index.html")
+    # Antigravity / Claude plugin manifest allowed keys check
+    allowed_keys = {"name", "displayName", "version", "description", "author", "homepage", "repository", "logo", "suggestedPrompts", "disabled"}
+    pj = json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    extra = set(pj.keys()) - allowed_keys
+    if extra:
+        raise RuntimeError(f"P4 FAILED: Disallowed plugin.json keys: {extra}")
+    mcp = json.loads((ROOT / "plugin" / ".mcp.json").read_text(encoding="utf-8"))
+    for srv in mcp.get("mcpServers", {}):
+        if not srv.startswith(pj["name"]):
+            raise RuntimeError(f"P4 FAILED: MCP server '{srv}' must start with plugin name '{pj['name']}'")
+    if not (ROOT / "docs" / "spin4-transport-plugin.zip").exists():
+        raise RuntimeError("P4 FAILED: Missing downloadable docs/spin4-transport-plugin.zip")
+    print("[P4 PASS] Claim discipline, plugin manifest, and downloadable zip verified.")
+
+
+def main() -> int:
+    p1_unit_tests()
+    p2_browser_js_verification()
+    p3_benchmark_json_check()
+    p4_claims_and_plugin_manifest()
+    print("\nALL PRE-PUBLISH GATES (P1-P4) PASSED.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

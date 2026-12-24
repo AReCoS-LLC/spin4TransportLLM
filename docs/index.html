@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spin(4) Transport LLM — Non-Commutative Clifford Frame-Transport Attention | AReCoS LLC</title>
+  <meta name="description" content="Drop-in RoPE-initialized non-commutative Clifford Spin(4) / SO(4) frame-transport attention for data-efficient, lower-hallucination language models. Free MCP plugin for Claude, Gemini, VS Code, and Codex." />
+  <meta property="og:title" content="Spin(4) Transport LLM — Non-Commutative Clifford Attention for LLMs" />
+  <meta property="og:description" content="Exact SO(4) dual-quaternion parallel transport initialized identically to RoPE at step 0. Zero matrix inversion, zero residual erasure, plus a free universal MCP plugin." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://arecos-llc.github.io/spin4TransportLLM/" />
+  <meta property="og:image" content="https://arecos-llc.github.io/spin4TransportLLM/banner.png" />
+  <style>
+    :root {
+      --navy: #0F2744;
+      --blue: #1F4E9E;
+      --blue-soft: #EEF4FC;
+      --teal: #0F766E;
+      --teal-soft: #ECFDF8;
+      --ink: #14212A;
+      --slate: #526370;
+      --muted: #6E808E;
+      --line: #E2E8EE;
+      --surface: #F7FAFC;
+      --white: #FFFFFF;
+      --red: #B42318;
+      --red-bg: #FEF3F2;
+      --red-line: #FECDCA;
+      --green: #067647;
+      --green-bg: #ECFDF3;
+      --green-line: #ABEFC6;
+      --amber: #B54708;
+      --amber-bg: #FFFAEB;
+      --amber-line: #FEDF89;
+      --shadow-sm: 0 2px 10px rgba(15, 39, 68, 0.05);
+      --shadow-md: 0 12px 32px rgba(15, 39, 68, 0.08);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--white);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+    /* Sticky Header */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      display: flex; justify-content: space-between; align-items: center;
+      height: 66px; gap: 16px;
+    }
+    .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--blue), var(--teal));
+      display: inline-block;
+    }
+    .brand a { text-decoration: none; }
+    .brand .prod { color: var(--navy); }
+    .brand .org { color: var(--slate); font-weight: 500; }
+    .brand .org:hover { color: var(--blue); }
+    .nav-links { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .nav-links a {
+      text-decoration: none; color: var(--slate); font-size: 0.91rem; font-weight: 500;
+      transition: color 0.15s ease;
+    }
+    .nav-links a:hover { color: var(--navy); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 22px; border-radius: 8px; font-weight: 600; font-size: 0.95rem;
+      text-decoration: none; border: 1px solid transparent; cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--navy); color: var(--white); box-shadow: 0 6px 18px rgba(15, 39, 68, 0.18); }
+    .btn-primary:hover { background: var(--blue); }
+    .btn-teal { background: var(--teal); color: var(--white); box-shadow: 0 6px 18px rgba(15, 118, 110, 0.18); }
+    .btn-teal:hover { background: #0D635C; }
+    .btn-outline { background: var(--white); color: var(--navy); border-color: #CBD5E1; }
+    .btn-outline:hover { border-color: var(--navy); background: var(--surface); }
+    .btn-sm { padding: 8px 14px; font-size: 0.85rem; border-radius: 6px; }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(180deg, #F5F9FD 0%, #FFFFFF 100%);
+      padding: 74px 0 62px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--white); border: 1px solid var(--line);
+      color: var(--teal); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; padding: 5px 14px; border-radius: 999px;
+      margin-bottom: 20px; box-shadow: var(--shadow-sm);
+    }
+    h1 {
+      font-size: clamp(2.1rem, 4.3vw, 3.05rem);
+      line-height: 1.14; color: var(--navy); letter-spacing: -0.03em;
+      max-width: 860px; margin: 0 auto 18px; font-weight: 800;
+    }
+    .hero-sub {
+      max-width: 740px; margin: 0 auto 34px;
+      font-size: 1.12rem; color: var(--slate); line-height: 1.62;
+    }
+    .hero-diagram-card {
+      max-width: 980px; margin: 0 auto 32px;
+      background: var(--white); border-radius: 16px;
+      box-shadow: var(--shadow-md); padding: 24px 22px 18px;
+      border: 1px solid rgba(15, 39, 68, 0.07);
+    }
+    .cta-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+    .proof-strip {
+      display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center;
+      gap: 10px 22px; margin-top: 26px; padding: 11px 22px;
+      background: var(--white); border: 1px solid var(--line); border-radius: 999px;
+      box-shadow: var(--shadow-sm); font-size: 0.85rem; color: var(--slate);
+    }
+    .proof-strip strong { color: var(--navy); font-weight: 700; }
+    .proof-sep { color: #CBD5E1; }
+
+    @keyframes flowDash { to { stroke-dashoffset: -24; } }
+    @keyframes softPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
+    .flow-line { stroke-dasharray: 6 6; animation: flowDash 1.4s linear infinite; }
+    .pulse-badge { animation: softPulse 2.8s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .flow-line, .pulse-badge { animation: none; } }
+
+    /* Sections */
+    section.band { padding: 72px 0; }
+    section.band.alt { background: var(--surface); }
+    .section-head { max-width: 760px; margin-bottom: 34px; }
+    .section-kicker {
+      font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--teal); margin-bottom: 8px;
+    }
+    h2 {
+      font-size: clamp(1.55rem, 2.6vw, 2.05rem); line-height: 1.22;
+      color: var(--navy); letter-spacing: -0.02em; margin-bottom: 12px; font-weight: 750;
+    }
+    h3 { font-size: 1.06rem; color: var(--navy); margin-bottom: 6px; font-weight: 700; }
+    .lead { color: var(--slate); font-size: 1rem; }
+
+    /* Interactive Surfaces */
+    .studio-card {
+      background: var(--white); border-radius: 16px; padding: 28px;
+      box-shadow: var(--shadow-md); border: 1px solid rgba(15, 39, 68, 0.07);
+    }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .preset-btn {
+      padding: 8px 14px; border-radius: 999px; border: 1px solid #D5DFE8;
+      background: var(--white); color: var(--slate); font-size: 0.84rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .preset-btn:hover { border-color: var(--blue); color: var(--navy); }
+    .preset-btn.active { background: var(--navy); color: var(--white); border-color: var(--navy); }
+
+    .controls-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; align-items: center; margin-bottom: 18px;
+      background: var(--surface); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line);
+    }
+    .ctrl-label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: var(--teal); }
+    select.ui-select {
+      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px;
+      border: 1.5px solid #94A3B8; font-size: 16px; font-weight: 600;
+      color: #0F2744; background-color: #FFFFFF;
+    }
+
+    .token-ribbon { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
+    .tok-chip {
+      padding: 6px 10px; border-radius: 8px; font-family: var(--mono); font-size: 0.85rem;
+      font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    }
+    .tok-chip.subj { background: var(--teal-soft); border-color: #99F6E4; color: var(--teal); }
+    .tok-chip.verb { background: var(--blue-soft); border-color: #BFDBFE; color: var(--blue); }
+    .tok-chip.dist { background: var(--red-bg); border-color: var(--red-line); color: var(--red); }
+    .tok-chip.clause { background: var(--amber-bg); border-color: var(--amber-line); color: var(--amber); }
+
+    .compare-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px; margin-bottom: 18px;
+    }
+    .compare-col {
+      border-radius: 12px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line);
+    }
+    .compare-col.spin4-pane { background: var(--white); border: 1.5px solid #99F6E4; }
+    .pane-kicker {
+      font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin-bottom: 8px;
+    }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 10px;
+    }
+    .status-badge.ok { background: var(--green-bg); color: var(--green); }
+    .status-badge.err { background: var(--red-bg); color: var(--red); }
+    .status-badge.warn { background: var(--amber-bg); color: var(--amber); }
+
+    .bar-row { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 0.84rem; }
+    .bar-lbl { width: 118px; font-weight: 600; color: var(--navy); font-family: var(--mono); }
+    .bar-track { flex: 1; height: 12px; background: #E2E8EE; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .bar-val { width: 54px; text-align: right; font-family: var(--mono); font-weight: 700; font-size: 0.82rem; }
+
+    /* Grids & Cards */
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 18px; }
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; margin-bottom: 26px; }
+    .metric-card, .tool-card {
+      background: var(--white); border-radius: 14px; padding: 22px;
+      box-shadow: var(--shadow-sm); border: 1px solid rgba(15, 39, 68, 0.07);
+    }
+    .metric-val { font-size: 1.95rem; font-weight: 800; color: var(--navy); letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 6px; }
+    .metric-card.teal .metric-val { color: var(--teal); }
+    .metric-title { font-size: 0.93rem; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+    .metric-cond { font-size: 0.82rem; color: var(--slate); line-height: 1.5; }
+
+    /* Tabs & Code */
+    .tab-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    pre {
+      background: #0F2033; color: #E6EDF3; padding: 16px 18px; border-radius: 10px;
+      overflow-x: auto; font-size: 0.84rem; line-height: 1.55; font-family: var(--mono);
+    }
+    .code-wrap { position: relative; }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(255,255,255,0.12); color: #E6EDF3; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px; padding: 5px 10px; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.22); }
+
+    /* Technical Drawers */
+    details.tech-drawer {
+      background: var(--white); border-radius: 12px; margin-bottom: 12px;
+      border: 1px solid var(--line); box-shadow: var(--shadow-sm); overflow: hidden;
+    }
+    details.tech-drawer summary {
+      padding: 16px 20px; font-weight: 700; font-size: 0.95rem; color: var(--navy);
+      cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details.tech-drawer summary::after { content: "+"; font-size: 1.25rem; color: var(--teal); font-weight: 700; }
+    details.tech-drawer[open] summary::after { content: "−"; }
+    details.tech-drawer[open] summary { border-bottom: 1px solid var(--line); background: #FAFBFD; }
+    .drawer-body { padding: 18px 20px; overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 0.85rem; }
+    th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; }
+    th { background: var(--surface); font-weight: 700; color: var(--navy); }
+    tr.highlight td { background: var(--teal-soft); font-weight: 600; }
+    .meta-note { font-size: 0.83rem; color: var(--slate); margin-top: 8px; }
+    .meta-note a { color: var(--blue); }
+
+    /* Enterprise Pricing Cards */
+    .pricing-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; margin-top: 20px; }
+    .tier {
+      background: var(--white); border-radius: 16px; padding: 28px 26px;
+      box-shadow: var(--shadow-sm); border: 1px solid var(--line);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .tier.featured {
+      background: linear-gradient(180deg, #0F2744 0%, #14365E 100%);
+      color: var(--white); border-color: var(--navy); box-shadow: var(--shadow-md);
+    }
+    .tier.featured h3, .tier.featured .price { color: var(--white); }
+    .tier.featured .tier-sub, .tier.featured li { color: #D1E1F2; }
+    .tier-badge {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; padding: 3px 10px; border-radius: 999px; margin-bottom: 12px;
+      background: rgba(15, 118, 110, 0.25); color: #5EEAD4;
+    }
+    .price { font-size: 1.75rem; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; margin: 6px 0 4px; }
+    .tier-sub { font-size: 0.86rem; color: var(--slate); margin-bottom: 16px; }
+    .tier ul { list-style: none; margin: 0 0 24px; }
+    .tier li { font-size: 0.89rem; color: var(--slate); padding: 6px 0 6px 20px; position: relative; }
+    .tier li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 800; }
+    .tier.featured li::before { color: #5EEAD4; }
+    .tier.featured .btn-teal { background: #14B8A6; color: #0B1F33; }
+    .tier.featured .btn-teal:hover { background: #2DD4BF; }
+
+    .oss-strip {
+      margin-top: 22px; text-align: center; font-size: 0.9rem; color: var(--slate);
+      background: var(--white); padding: 14px 18px; border-radius: 10px; border: 1px solid var(--line);
+    }
+    .oss-strip a { color: var(--blue); font-weight: 600; text-decoration: none; }
+
+    footer {
+      border-top: 1px solid var(--line); padding: 32px 0; text-align: center;
+      color: var(--slate); font-size: 0.88rem; background: var(--white);
+    }
+    footer a { color: var(--blue); text-decoration: none; margin: 0 6px; }
+
+    @media (max-width: 780px) {
+      .wrap { padding: 0 16px; }
+      .nav { height: auto; padding: 12px 0; flex-direction: column; align-items: flex-start; gap: 8px; }
+      .hero { padding: 48px 0 42px; }
+      .cta-row .btn { width: 100%; }
+      .proof-strip { border-radius: 14px; gap: 6px 12px; font-size: 0.81rem; }
+      .proof-sep { display: none; }
+      section.band { padding: 48px 0; }
+      .studio-card { padding: 18px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <a class="prod" href="https://github.com/AReCoS-LLC/spin4TransportLLM">Spin(4) Transport LLM</a>
+        <span style="color:#CBD5E1;">&middot;</span>
+        <a class="org" href="https://arecos.net">AReCoS LLC</a>
+      </div>
+      <div class="nav-links">
+        <a href="#interactive">Live Studio</a>
+        <a href="#math-lab">Math Lab</a>
+        <a href="#plugin">Free Plugin</a>
+        <a href="#benchmarks">Evidence</a>
+        <a href="#licensing">Enterprise</a>
+        <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap">
+        <div class="eyebrow">v0.1.0 &middot; PyTorch Drop-In &middot; Free Claude / Gemini / VS Code MCP Plugin</div>
+        <h1>Non-Commutative Clifford Spin(4) Attention for Stronger LLM Generalization.</h1>
+        <p class="hero-sub">
+          A zero-inversion, RoPE-initialized generalization of Abelian SO(2) RoPE to non-commutative SO(4) dual-quaternion frame transport &mdash; built to lower structural hallucinations and improve training efficiency alongside standard Transformers, not replace them.
+        </p>
+
+        <!-- Animated Workflow SVG -->
+        <div class="hero-diagram-card" aria-label="Spin(4) clause parallel transport vs Abelian RoPE diagram">
+          <svg viewBox="0 0 960 198" width="100%" role="img" aria-label="Comparing Abelian SO(2) RoPE linear drift against exact Spin(4) clause push and pop cancellation">
+            <defs>
+              <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1F4E9E"/>
+              </marker>
+              <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+              </marker>
+              <marker id="arrNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F2744"/>
+              </marker>
+            </defs>
+
+            <!-- Step 1: RoPE Step-0 Base -->
+            <rect x="10" y="20" width="210" height="130" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="26" y="44" font-size="11" font-weight="700" fill="#1F4E9E" letter-spacing="0.06em">1. EXACT RoPE STEP-0</text>
+            <rect x="22" y="57" width="186" height="32" rx="6" fill="#FFFFFF" stroke="#BFDBFE"/>
+            <text x="115" y="77" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11.2" font-weight="700" fill="#0F2744">SO(2)×SO(2) ⊂ SO(4)</text>
+            <text x="26" y="110" font-size="11" fill="#526370">W_up = 0 with exact tan(ω/2)</text>
+            <text x="26" y="127" font-size="11" fill="#526370">bias: identical to RoPE (&lt;1e-11).</text>
+
+            <line x1="220" y1="85" x2="250" y2="85" stroke="#1F4E9E" stroke-width="2.2" class="flow-line" marker-end="url(#arrBlue)"/>
+
+            <!-- Step 2: Clause Push -->
+            <rect x="256" y="20" width="214" height="130" rx="12" fill="#FFFAEB" stroke="#FEDF89" stroke-width="1.8"/>
+            <circle cx="274" cy="40" r="5" fill="#B54708" class="pulse-badge"/>
+            <text x="286" y="44" font-size="11" font-weight="700" fill="#B54708" letter-spacing="0.06em">2. CLAUSE PUSH q(+u)</text>
+            <rect x="268" y="57" width="190" height="32" rx="6" fill="#FFFFFF" stroke="#FEDF89"/>
+            <text x="363" y="77" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="#7A2E0E">U_t = U_{t-1} · q(+u_t)</text>
+            <text x="272" y="110" font-size="11" fill="#7A2E0E">Nested distractors rotate into</text>
+            <text x="272" y="127" font-size="11" fill="#7A2E0E">orthogonal 4D planes (0% erasure).</text>
+
+            <line x1="470" y1="85" x2="500" y2="85" stroke="#0F766E" stroke-width="2.2" class="flow-line" marker-end="url(#arrTeal)"/>
+
+            <!-- Step 3: Exact Pop Cancellation -->
+            <rect x="506" y="20" width="214" height="130" rx="12" fill="#ECFDF8" stroke="#99F6E4" stroke-width="1.8"/>
+            <text x="522" y="44" font-size="11" font-weight="700" fill="#0F766E" letter-spacing="0.06em">3. CLAUSE POP q(−u)</text>
+            <rect x="518" y="57" width="190" height="32" rx="6" fill="#FFFFFF" stroke="#99F6E4"/>
+            <text x="613" y="77" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11.2" font-weight="700" fill="#0F2744">q(+u) · q(−u) = 1</text>
+            <text x="522" y="110" font-size="11" fill="#115E59">Exact rational Cayley inverse</text>
+            <text x="522" y="127" font-size="11" fill="#115E59">cancels nesting with zero solve().</text>
+
+            <line x1="720" y1="85" x2="750" y2="85" stroke="#0F2744" stroke-width="2.2" class="flow-line" marker-end="url(#arrNavy)"/>
+
+            <!-- Step 4: Outer Frame Restored -->
+            <rect x="756" y="20" width="194" height="130" rx="12" fill="#ECFDF3" stroke="#ABEFC6" stroke-width="1.8"/>
+            <circle cx="774" cy="40" r="5" fill="#067647" class="pulse-badge"/>
+            <text x="786" y="44" font-size="11" font-weight="700" fill="#067647" letter-spacing="0.06em">4. RELATIVE FRAME</text>
+            <text x="772" y="74" font-size="12" font-weight="800" fill="#067647">q_iᵀ (U_iᵀ U_j) k_j</text>
+            <text x="772" y="96" font-size="10.8" fill="#054F31">Outer subject &amp; verb stay</text>
+            <text x="772" y="112" font-size="10.8" fill="#054F31">aligned across arbitrary</text>
+            <text x="772" y="128" font-size="10.8" fill="#054F31">clause depth &amp; reordering.</text>
+
+            <text x="480" y="182" text-anchor="middle" font-size="11.2" fill="#6E808E">
+              Double cover Spin(4) ≅ SU(2)_L × SU(2)_R → SO(4)  ·  R(v) = q_L v conj(q_R)  ·  O(log T) parallel prefix scan
+            </text>
+          </svg>
+        </div>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#interactive">Try Live Transport Studio</a>
+          <a class="btn btn-teal" href="#plugin">Get Free MCP Plugin</a>
+          <a class="btn btn-outline" href="#licensing">Enterprise Licensing</a>
+        </div>
+
+        <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
+          <span><strong>&lt; 1e-11</strong> FP64 step-0 RoPE match</span>
+          <span class="proof-sep">&middot;</span>
+          <span><strong>2.28&times;</strong> RoPE on OOD fronted clauses (<code>57.5%</code> vs <code>25.2%</code>)</span>
+          <span class="proof-sep">&middot;</span>
+          <span><strong>&minus;25.4 pts</strong> OOD distractor hallucinations vs RoPE (<code>41.3%</code> vs <code>66.7%</code>)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE STUDIO 1: LIVE SPIN(4) vs ABELIAN RoPE CLAUSE EXPLORER -->
+    <section class="band" id="interactive">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Interactive Spin(4) Geometry Studio</div>
+          <h2>Why Non-Commutative Spin(4) Isolates Nested Distractors Where Abelian RoPE Drifts</h2>
+          <p class="lead">
+            Runs exact dual-quaternion <code>Spin(4) ≅ SU(2)_L × SU(2)_R</code> parallel transport live in your browser.
+            Pick an English nested-clause sentence and toggle <strong>Exact Clause Pop <code>q(−u)</code></strong> to see how non-commutative orthogonal transport preserves subject&ndash;verb alignment while pushing inner distractors toward orthogonality.
+          </p>
+        </div>
+
+        <div class="studio-card">
+          <div class="preset-row">
+            <button class="preset-btn active" onclick="loadClausePreset('comma_dist', this)">Comma Distractor (&ldquo;John, who hates cake, drinks&rdquo;)</button>
+            <button class="preset-btn" onclick="loadClausePreset('subj_rel', this)">Subject Relative (&ldquo;The dog that chased the cat bit&rdquo;)</button>
+            <button class="preset-btn" onclick="loadClausePreset('depth2', this)">Depth-2 Center-Embedded</button>
+            <button class="preset-btn" onclick="loadClausePreset('fronted', this)">Fronted Clause (OOD Order)</button>
+          </div>
+
+          <div class="controls-grid">
+            <div>
+              <label class="ctrl-label" for="omegaSlider">Base Positional Step &omega;: <span id="omegaVal">0.45</span> rad</label>
+              <input id="omegaSlider" type="range" min="0.10" max="0.90" step="0.05" value="0.45" oninput="updateTransportStudio()" />
+            </div>
+            <div>
+              <label class="ctrl-label" for="pushSlider">Clause-Push Bivector &Vert;u_open&Vert;: <span id="pushVal">1.00</span></label>
+              <input id="pushSlider" type="range" min="0.00" max="2.00" step="0.05" value="1.00" oninput="updateTransportStudio()" />
+            </div>
+            <div>
+              <label style="font-size:0.88rem; font-weight:600; color:var(--navy); display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input id="popToggle" type="checkbox" checked onchange="updateTransportStudio()" style="width:18px;height:18px;" />
+                Apply exact clause pop <code>q(−u)</code> on exit
+              </label>
+            </div>
+          </div>
+
+          <div id="clauseTokens" class="token-ribbon"></div>
+
+          <div class="compare-grid">
+            <div class="compare-col">
+              <div class="pane-kicker">Standard Abelian RoPE &mdash; SO(2) Linear Distance</div>
+              <div id="ropeBadge" class="status-badge err">DISTRACTOR CLOSER THAN SUBJECT</div>
+              <div id="ropeBars"></div>
+              <p class="meta-note" id="ropeNote"></p>
+            </div>
+            <div class="compare-col spin4-pane">
+              <div class="pane-kicker">Non-Commutative Spin(4) Dual-Quaternion Transport</div>
+              <div id="spin4Badge" class="status-badge ok">SUBJECT ALIGNED &middot; DISTRACTOR ORTHOGONAL</div>
+              <div id="spin4Bars"></div>
+              <p class="meta-note" id="spin4Note"></p>
+            </div>
+          </div>
+
+          <div id="tokenAlignTableBox" style="overflow-x:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE STUDIO 2: INVARIANTS & RoPE-TO-SPIN(4) OVERHEAD CALCULATOR -->
+    <section class="band alt" id="math-lab">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">First-Principles Mathematics &amp; Architecture Audit</div>
+          <h2>Verify Spin(4) Invariants &amp; Calculate Exact RoPE Migration Overhead</h2>
+          <p class="lead">
+            Inspect exact <code>SO(4)</code> orthogonality, non-commutativity, and open/close cancellation live &mdash; and check how few parameters a low-rank <code>Spin(4)</code> bivector head adds to GPT-2, Llama-3, or custom Transformers without shrinking FFN width.
+          </p>
+        </div>
+
+        <div class="compare-grid">
+          <!-- Left: Live Spin(4) Algebra Invariant Check -->
+          <div class="studio-card">
+            <h3>Live Spin(4) Dual-Quaternion Invariant Lab</h3>
+            <p class="meta-note" style="margin-bottom:14px;">Adjust left/right <code>su(2)</code> bivector coordinates and verify exact <code>SO(4)</code> preservation in browser JS:</p>
+            <div class="controls-grid" style="grid-template-columns:1fr 1fr; margin-bottom:14px;">
+              <div>
+                <label class="ctrl-label" for="uL2">Cross-plane u_L2: <span id="uL2Val">0.60</span></label>
+                <input id="uL2" type="range" min="-1.5" max="1.5" step="0.05" value="0.60" oninput="updateMathLab()" />
+              </div>
+              <div>
+                <label class="ctrl-label" for="uR3">Cross-plane u_R3: <span id="uR3Val">-0.45</span></label>
+                <input id="uR3" type="range" min="-1.5" max="1.5" step="0.05" value="-0.45" oninput="updateMathLab()" />
+              </div>
+            </div>
+            <div id="mathLabMetrics" class="grid-4" style="grid-template-columns:1fr 1fr; gap:10px;"></div>
+          </div>
+
+          <!-- Right: RoPE -> Spin(4) Parameter Overhead Calculator -->
+          <div class="studio-card">
+            <h3>RoPE &rarr; Spin(4) Architecture Overhead Calculator</h3>
+            <p class="meta-note" style="margin-bottom:12px;">Select a Transformer scale (low-rank bivector bottleneck, full FFN width preserved):</p>
+            <select id="archPreset" class="ui-select" onchange="updateOverheadCalc()" style="margin-bottom:14px;">
+              <option value="gpt2_124m">GPT-2 Small (12L, d=768, H=12, V=50k, r=16)</option>
+              <option value="llama_1b">Llama-Scale 1B (16L, d=2048, H=32, V=128k, r=24)</option>
+              <option value="llama_8b" selected>Llama-3 8B Scale (32L, d=4096, H=32, V=128k, r=32)</option>
+              <option value="frontier_70b">70B Foundation Scale (80L, d=8192, H=64, V=128k, r=32)</option>
+            </select>
+            <div id="overheadReadout" class="grid-4" style="grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;"></div>
+            <p class="meta-note">Because <code>W_up = 0</code> with exact <code>tan(&omega;/2)</code> bias, existing RoPE checkpoints can also be warm-started into <code>Spin(4)</code> with zero step-0 loss spike.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FREE UNIVERSAL MCP PLUGIN SECTION -->
+    <section class="band" id="plugin">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Free Developer Plugin &middot; Claude, Gemini, VS Code &amp; Codex</div>
+          <h2>Download the Free Universal MCP Plugin &amp; Add It in 30 Seconds</h2>
+          <p class="lead">
+            Zero-dependency Python MCP server (<code>python -m spin4_transport mcp</code>) supporting both <code>Content-Length</code> and newline JSON-RPC 2.0 framing, plus an agent skill (<code>SKILL.md</code>) and ready-to-paste configs for every major AI coding tool.
+          </p>
+        </div>
+
+        <div class="studio-card">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; margin-bottom:18px;">
+            <div class="tab-row" style="margin-bottom:0;">
+              <button class="preset-btn active" onclick="showPluginTab('claude_code', this)">Claude Code</button>
+              <button class="preset-btn" onclick="showPluginTab('claude_desktop', this)">Claude Desktop</button>
+              <button class="preset-btn" onclick="showPluginTab('gemini', this)">Gemini / Antigravity</button>
+              <button class="preset-btn" onclick="showPluginTab('vscode', this)">VS Code / Cursor / Codex</button>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <a class="btn btn-teal btn-sm" href="spin4-transport-plugin.zip" download>Download Free Plugin (.zip)</a>
+              <a class="btn btn-outline btn-sm" href="https://github.com/AReCoS-LLC/spin4TransportLLM/tree/main/plugin">Browse plugin/ on GitHub</a>
+            </div>
+          </div>
+
+          <div class="code-wrap">
+            <button class="copy-btn" onclick="copyPluginSnippet()">Copy</button>
+            <pre id="pluginSnippet"></pre>
+          </div>
+
+          <div class="grid-4" style="margin-top:20px;">
+            <div class="tool-card">
+              <h3><code>verify_spin4_invariants</code></h3>
+              <p class="metric-cond">Runs live FP64 checks for SO(4) isometry, det=+1, clause cancellation, non-commutativity, and step-0 RoPE equivalence.</p>
+            </div>
+            <div class="tool-card">
+              <h3><code>audit_rope_to_spin4</code></h3>
+              <p class="metric-cond">Computes exact parameter overhead %, memory footprint, and zero-shrinkage migration summary for any LLM config.</p>
+            </div>
+            <div class="tool-card">
+              <h3><code>simulate_clause_transport</code></h3>
+              <p class="metric-cond">Contrasts Abelian SO(2) RoPE phase drift vs. non-commutative Spin(4) clause push/pop isolation on custom English sentences.</p>
+            </div>
+            <div class="tool-card">
+              <h3><code>generate_dropin_snippet</code></h3>
+              <p class="metric-cond">Emits ready-to-train PyTorch <code>Spin4TransformerBlock</code> code initialized identically to standard RoPE.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VERIFIED BENCHMARKS & HONEST EVIDENCE -->
+    <section class="band alt" id="benchmarks">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Verified Reproducible Benchmarks</div>
+          <h2>Measured Results &mdash; Including Honest Scope and Tradeoffs</h2>
+          <p class="lead">
+            Every figure below matches <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json" style="color:var(--blue);font-weight:600;"><code>benchmarks/results/spin4_benchmarks.json</code></a> verbatim (3 random seeds, CPU single-thread, zero oracle, strictly controlled FFN width).
+          </p>
+        </div>
+
+        <!-- BENCHMARK_CARDS_START -->
+        <div class="metric-grid" id="benchMetricCards">
+          <div class="metric-card teal">
+            <div class="metric-val">&lt; 1e-11</div>
+            <div class="metric-title">Step-0 Exact RoPE Match</div>
+            <div class="metric-cond">FP64 attention score residual vs. standard RoPE at step 0 (<code>SO(2)&times;SO(2) &sub; SO(4)</code>), zero matrix inversion.</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">57.5% vs 25.2%</div>
+            <div class="metric-title">OOD Fronted-Clause Acc</div>
+            <div class="metric-cond">Bench 1 (<code>N=360</code>, 3 seeds): <code>spin4_tx</code> doubles <code>RoPE</code> (<code>2.28&times;</code>) while <code>AbsPos</code> collapses to <code>0.0%</code>.</div>
+          </div>
+          <div class="metric-card teal">
+            <div class="metric-val">41.3% vs 66.7%</div>
+            <div class="metric-title">OOD Long-Clause Halluc.</div>
+            <div class="metric-cond">Bench 2 (<code>N=140</code>, zero hard mask, 3 seeds): <code>&minus;25.4 pts</code> hallucinations &amp; <code>2.1&times;</code> exact accuracy (<code>52.7%</code> vs <code>25.0%</code>) vs RoPE.</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">37.84 PPL</div>
+            <div class="metric-title">TinyStories (V=1024)</div>
+            <div class="metric-cond">Bench 3 (3 seeds, zero oracle): beats <code>AbsPos</code> (<code>45.55</code>, <code>&minus;16.9%</code>); trails <code>RoPE</code> (<code>36.63</code>) by <code>+1.21</code> PPL on 16k tokens.</div>
+          </div>
+        </div>
+        <!-- BENCHMARK_CARDS_END -->
+
+        <!-- BENCHMARK_DRAWERS_START -->
+        <details class="tech-drawer" open>
+          <summary>Benchmark 1 &mdash; No-Shortcut English Role-Swap, Relative Clauses, Depth-2 &amp; Fronted-Clause OOD (3 Seeds)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Regime</th><th>Variant</th><th>Params</th><th>Unseen ID Mix</th><th>OOD Depth-2 Center</th><th>OOD Fronted Clause</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>N = 120</code></td><td><code>abs_tx</code></td><td>45,264</td><td>99.0% &plusmn; 1.4%</td><td>73.7% &plusmn; 34.8%</td><td>10.2% &plusmn; 14.4%</td></tr>
+                <tr><td><code>N = 120</code></td><td><code>rope_tx</code> (SO(2))</td><td>44,112</td><td>72.2% &plusmn; 7.4%</td><td>38.8% &plusmn; 8.2%</td><td>45.8% &plusmn; 5.9%</td></tr>
+                <tr class="highlight"><td><code>N = 120</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>47,136</td><td>86.7% &plusmn; 18.9%</td><td>54.7% &plusmn; 31.4%</td><td>22.5% &plusmn; 21.9%</td></tr>
+                <tr><td><code>N = 360</code></td><td><code>abs_tx</code></td><td>45,264</td><td>100.0% &plusmn; 0.0%</td><td>76.5% &plusmn; 24.3%</td><td>0.0% &plusmn; 0.0%</td></tr>
+                <tr><td><code>N = 360</code></td><td><code>rope_tx</code> (SO(2))</td><td>44,112</td><td>93.6% &plusmn; 6.1%</td><td>65.2% &plusmn; 25.9%</td><td>25.2% &plusmn; 10.2%</td></tr>
+                <tr class="highlight"><td><code>N = 360</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>47,136</td><td>88.4% &plusmn; 16.3%</td><td>46.0% &plusmn; 15.7%</td><td><strong>57.5% &plusmn; 10.1%</strong></td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note">Random variable-length preambles prevent positional shortcuts. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json"><code>spin4_benchmarks.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer">
+          <summary>Benchmark 2 &mdash; Scarce-Data Nested-Clause Distractor Hallucination (Zero Hard Mask, 3 Seeds)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Regime</th><th>Variant</th><th>Params</th><th>Unseen ID Exact</th><th>Unseen ID Halluc.</th><th>OOD Long-Clause Exact</th><th>OOD Long-Clause Halluc.</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>N = 60</code></td><td><code>abs_tx</code></td><td>43,008</td><td>87.1%</td><td>4.9%</td><td>31.8% &plusmn; 14.4%</td><td>61.4% &plusmn; 8.9%</td></tr>
+                <tr><td><code>N = 60</code></td><td><code>rope_tx</code> (SO(2))</td><td>41,856</td><td>83.9%</td><td>3.2%</td><td>25.0% &plusmn; 9.8%</td><td>63.6% &plusmn; 8.9%</td></tr>
+                <tr class="highlight"><td><code>N = 60</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>44,880</td><td>74.7%</td><td>7.5%</td><td><strong>32.6% &plusmn; 11.3%</strong></td><td><strong>61.0% &plusmn; 11.2%</strong></td></tr>
+                <tr><td><code>N = 140</code></td><td><code>abs_tx</code></td><td>43,008</td><td>100.0%</td><td>0.0%</td><td>36.7% &plusmn; 12.9%</td><td>55.3% &plusmn; 3.9%</td></tr>
+                <tr><td><code>N = 140</code></td><td><code>rope_tx</code> (SO(2))</td><td>41,856</td><td>100.0%</td><td>0.0%</td><td>25.0% &plusmn; 12.3%</td><td>66.7% &plusmn; 7.8%</td></tr>
+                <tr class="highlight"><td><code>N = 140</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>44,880</td><td>99.7%</td><td>0.0%</td><td><strong>52.7% &plusmn; 19.7%</strong></td><td><strong>41.3% &plusmn; 12.8%</strong></td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note">Pure neural decoding with zero hard masks and zero oracle labels. At <code>N=140</code>, <code>spin4_tx</code> more than doubles RoPE exact accuracy (<code>52.7%</code> vs <code>25.0%</code>) and cuts distractor hallucinations by <code>25.4</code> percentage points.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer">
+          <summary>Benchmark 3 &mdash; Real Open-Domain English (TinyStories V=1024, Zero Oracle, 3 Seeds)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Variant</th><th>Params</th><th>Best Val PPL</th><th>Ep 2</th><th>Ep 4</th><th>Ep 6</th><th>Ep 8</th><th>Ep 12</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>abs_tx</code></td><td>137,088</td><td>45.55 &plusmn; 0.91</td><td>129.61</td><td>64.59</td><td>48.38</td><td>45.55</td><td>56.30</td></tr>
+                <tr><td><code>rope_tx</code> (SO(2))</td><td>135,936</td><td><strong>36.63 &plusmn; 0.24</strong></td><td>70.45</td><td>43.09</td><td>36.63</td><td>37.89</td><td>53.69</td></tr>
+                <tr class="highlight"><td><code>spin4_tx</code> (Zero Oracle)</td><td>138,960</td><td>37.84 &plusmn; 0.27</td><td>71.18</td><td>43.57</td><td>37.84</td><td>39.97</td><td>56.83</td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note"><strong>Honest open-domain finding:</strong> On 16k real TinyStories tokens (<code>&lt;UNK&gt; = 1.74%</code> train / <code>8.97%</code> val), <code>spin4_tx</code> beats <code>abs_tx</code> by <code>&minus;7.71</code> PPL (<code>&minus;16.9%</code>) and tracks <code>rope_tx</code> within <code>0.48&ndash;0.73</code> PPL in early epochs, while <code>rope_tx</code> edges ahead by <code>1.21</code> PPL at peak epoch 6.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer">
+          <summary>Benchmark 4 &mdash; CPU Throughput &amp; Honest Operating Boundaries</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Operation (<code>B=16, T=64, D=128, H=4</code>, 1-Thread CPU)</th><th>Mean Latency (Fwd + Bwd)</th><th>Engineering Note</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Standard <code>RoPE</code> Transformer Block</td><td><code>75.74 ms</code></td><td>Single-pass planar trig rotation</td></tr>
+                <tr><td>Naive <code>4&times;4</code> Cayley <code>linalg.solve</code> step only</td><td><code>169.02 ms</code></td><td>Excludes prefix scan &amp; attention</td></tr>
+                <tr class="highlight"><td><code>Spin(4)</code> Eager PyTorch Block (zero <code>solve</code>)</td><td><code>592.96 ms</code></td><td>Eager Python tensor overhead; motivates fused Triton/CUDA kernel</td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note"><strong>Honest boundaries:</strong> (1) <code>Spin(4)</code> improves structural/clause generalization and lowers distractor hallucinations inside attention, but does <em>not</em> by itself verify factual world knowledge or replace external physical verifiers (use <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a> for deterministic physics). (2) Current reference code is pure eager PyTorch; fused Triton/CUDA kernels and 124M+ GPU scaling curves are the next production milestone.</p>
+          </div>
+        </details>
+        <!-- BENCHMARK_DRAWERS_END -->
+      </div>
+    </section>
+
+    <!-- ENTERPRISE LICENSING (CONTACT US — NO SELF-SERVE CHECKOUT) -->
+    <section class="band" id="licensing">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Dual Licensing for AI Labs &amp; Foundation-Model Teams</div>
+          <h2>Open Research Evaluation &middot; Custom Enterprise Commercial Licensing</h2>
+          <p class="lead">
+            <code>spin4TransportLLM</code> is designed for teams training or fine-tuning custom LLMs. Evaluate freely under GNU AGPL-3.0, and contact AReCoS LLC directly for private GPU evaluation pilots, commercial deployment rights, and custom Triton/CUDA kernel licensing.
+          </p>
+        </div>
+
+        <div class="pricing-3">
+          <div class="tier">
+            <div>
+              <h3>Open-Source &amp; Academic</h3>
+              <div class="price">Free</div>
+              <div class="tier-sub">GNU AGPL-3.0 &middot; universities &amp; public research</div>
+              <ul>
+                <li>Complete PyTorch <code>spin4_transport</code> SDK</li>
+                <li>Free universal MCP plugin (Claude, Gemini, Code)</li>
+                <li>Full unit tests &amp; reproducible benchmark suite</li>
+                <li>AGPL-3.0 disclosure applies to proprietary services</li>
+              </ul>
+            </div>
+            <a class="btn btn-outline" style="width:100%;" href="https://github.com/AReCoS-LLC/spin4TransportLLM">Clone on GitHub</a>
+          </div>
+
+          <div class="tier">
+            <div>
+              <h3>Enterprise Evaluation Pilot</h3>
+              <div class="price">Contact Us</div>
+              <div class="tier-sub">Scoped NDA GPU evaluation for AI R&amp;D teams</div>
+              <ul>
+                <li>Mutual NDA &amp; private evaluation license window</li>
+                <li>Guided RoPE &rarr; Spin(4) drop-in wiring (HF / TorchTitan)</li>
+                <li>Joint scaling &amp; OOD hallucination audit on your data</li>
+                <li>Direct architectural engineering with AReCoS LLC</li>
+              </ul>
+            </div>
+            <a class="btn btn-primary" style="width:100%;" href="mailto:info@arecos.net?subject=Spin4TransportLLM%20Enterprise%20Evaluation%20Pilot">Request Evaluation Pilot</a>
+          </div>
+
+          <div class="tier featured">
+            <div>
+              <span class="tier-badge">Foundation-Model &amp; Enterprise</span>
+              <h3>Commercial Enterprise License</h3>
+              <div class="price">Custom License</div>
+              <div class="tier-sub">Proprietary pretraining, fine-tuning &amp; LLM APIs</div>
+              <ul>
+                <li>Full commercial rights free of AGPL-3.0 obligations</li>
+                <li>IP / patent license coverage for proprietary models</li>
+                <li>Fused Triton / CUDA kernel roadmap &amp; integration</li>
+                <li>Contractual SLA &amp; dedicated architectural support</li>
+              </ul>
+            </div>
+            <a class="btn btn-teal" style="width:100%;" href="mailto:info@arecos.net?subject=Spin4TransportLLM%20Commercial%20Enterprise%20License">Contact info@arecos.net</a>
+          </div>
+        </div>
+
+        <div class="oss-strip">
+          Looking for deterministic engineering &amp; 7D SI physical verification around existing LLMs?
+          Explore our companion product: <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/"><strong>Orthog-PhysGuard (orthogAndphysGuardLLM)</strong></a>.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      &copy; 2026 Ahmed Hussein &middot;
+      <a href="https://arecos.net">AReCoS LLC</a> &middot;
+      <a href="mailto:info@arecos.net">info@arecos.net</a> &middot;
+      <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/COMMERCIAL_LICENSE.md">Commercial Terms</a> &middot;
+      <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. EXACT SPIN(4) DUAL-QUATERNION ALGEBRA ENGINE (REAL CLIENT-SIDE MATH)
+    // =========================================================================
+    function quatMul(a, b) {
+      return [
+        a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+        a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+        a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+        a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0]
+      ];
+    }
+    function quatConj(q) { return [q[0], -q[1], -q[2], -q[3]]; }
+    function quatNorm(q) { return Math.hypot(q[0], q[1], q[2], q[3]); }
+    function cayleyUnitQuat(u) {
+      const inv = 1.0 / Math.sqrt(1.0 + u[0]*u[0] + u[1]*u[1] + u[2]*u[2]);
+      return [inv, u[0]*inv, u[1]*inv, u[2]*inv];
+    }
+    function spin4Apply(qL, qR, v) { return quatMul(quatMul(qL, v), quatConj(qR)); }
+    function dot4(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]; }
+    function spin4ToMatrix(qL, qR) {
+      const cols = [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]].map(e => spin4Apply(qL, qR, e));
+      return [0,1,2,3].map(r => [0,1,2,3].map(c => cols[c][r]));
+    }
+    function matOrthErr(M) {
+      let s = 0;
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          let v = 0;
+          for (let k = 0; k < 4; k++) v += M[k][i] * M[k][j];
+          const d = v - (i === j ? 1 : 0);
+          s += d * d;
+        }
+      }
+      return Math.sqrt(s);
+    }
+    function matCommNorm(A, B) {
+      let s = 0;
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          let ab = 0, ba = 0;
+          for (let k = 0; k < 4; k++) { ab += A[i][k]*B[k][j]; ba += B[i][k]*A[k][j]; }
+          s += (ab - ba) * (ab - ba);
+        }
+      }
+      return Math.sqrt(s);
+    }
+
+    // =========================================================================
+    // 2. LIVE CLAUSE TRANSPORT STUDIO
+    // =========================================================================
+    const CLAUSE_PRESETS = {
+      comma_dist: {
+        tokens: ["John", ",", "who", "hates", "cake", "and", "tea", ",", "drinks", "the", "water"],
+        subj: 0, dist: 4, verb: 8, opens: [1], closes: [7]
+      },
+      subj_rel: {
+        tokens: ["The", "dog", "that", "chased", "the", "cat", "bit", "the", "boy"],
+        subj: 1, dist: 5, verb: 6, opens: [2], closes: [6]
+      },
+      depth2: {
+        tokens: ["The", "dog", "that", "the", "cat", "that", "the", "fox", "scared", "chased", "bit", "the", "boy"],
+        subj: 1, dist: 7, verb: 10, opens: [2, 5], closes: [9, 10]
+      },
+      fronted: {
+        tokens: ["After", "chasing", "the", "cat", ",", "the", "dog", "bit", "the", "boy"],
+        subj: 6, dist: 3, verb: 7, opens: [0], closes: [4]
+      }
+    };
+    let activeClauseKey = "comma_dist";
+
+    function loadClausePreset(key, btn) {
+      activeClauseKey = key;
+      document.querySelectorAll("#interactive .preset-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      updateTransportStudio();
+    }
+
+    function computeClauseComparison(preset, omega, pushStrength, applyPop) {
+      const T = preset.tokens.length;
+      const openSet = new Set(preset.opens);
+      const closeSet = new Set(preset.closes);
+      const uStepL = [Math.tan(omega * 0.5), 0, 0];
+      const uStepR = [0, 0, 0];
+      const uOpenL = [0, pushStrength, 0];
+      const uOpenR = [0, 0, pushStrength];
+
+      const UL = [], UR = [];
+      let curL = [1, 0, 0, 0], curR = [1, 0, 0, 0];
+      let depth = 0;
+
+      for (let t = 0; t < T; t++) {
+        let qL = [1, 0, 0, 0], qR = [1, 0, 0, 0];
+        if (openSet.has(t)) {
+          depth++;
+          qL = cayleyUnitQuat(uOpenL);
+          qR = cayleyUnitQuat(uOpenR);
+        } else if (closeSet.has(t)) {
+          if (depth > 0) depth--;
+          if (applyPop) {
+            qL = cayleyUnitQuat([-uOpenL[0], -uOpenL[1], -uOpenL[2]]);
+            qR = cayleyUnitQuat([-uOpenR[0], -uOpenR[1], -uOpenR[2]]);
+          } else {
+            qL = cayleyUnitQuat(uStepL);
+            qR = cayleyUnitQuat(uStepR);
+          }
+        } else if (depth === 0) {
+          qL = cayleyUnitQuat(uStepL);
+          qR = cayleyUnitQuat(uStepR);
+        }
+        curL = quatMul(curL, qL);
+        curR = quatMul(curR, qR);
+        UL.push(curL);
+        UR.push(curR);
+      }
+
+      const e0 = [1, 0, 0, 0];
+      const frames = UL.map((l, i) => spin4Apply(l, UR[i], e0));
+      const vVerb = frames[preset.verb];
+
+      const ropeScores = preset.tokens.map((_, i) => Math.cos(omega * (preset.verb - i)));
+      const spin4Scores = frames.map(f => dot4(f, vVerb));
+      const cancelCheck = quatMul(cayleyUnitQuat(uOpenL), cayleyUnitQuat([-uOpenL[0], -uOpenL[1], -uOpenL[2]]));
+      const cancelErr = Math.hypot(cancelCheck[0] - 1, cancelCheck[1], cancelCheck[2], cancelCheck[3]);
+
+      return {
+        ropeSubj: ropeScores[preset.subj],
+        ropeDist: ropeScores[preset.dist],
+        spin4Subj: spin4Scores[preset.subj],
+        spin4Dist: spin4Scores[preset.dist],
+        ropeScores,
+        spin4Scores,
+        cancelErr
+      };
+    }
+
+    function renderBar(label, val, color) {
+      const pct = Math.max(0, Math.min(100, Math.abs(val) * 100));
+      return `<div class="bar-row">
+        <span class="bar-lbl">${label}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%; background:${color};"></div></div>
+        <span class="bar-val">${val.toFixed(3)}</span>
+      </div>`;
+    }
+
+    function updateTransportStudio() {
+      const preset = CLAUSE_PRESETS[activeClauseKey];
+      const omega = parseFloat(document.getElementById("omegaSlider").value);
+      const push = parseFloat(document.getElementById("pushSlider").value);
+      const applyPop = document.getElementById("popToggle").checked;
+      document.getElementById("omegaVal").textContent = omega.toFixed(2);
+      document.getElementById("pushVal").textContent = push.toFixed(2);
+
+      // Token chips
+      const openSet = new Set(preset.opens), closeSet = new Set(preset.closes);
+      document.getElementById("clauseTokens").innerHTML = preset.tokens.map((tok, i) => {
+        let cls = "tok-chip";
+        let tag = "";
+        if (i === preset.subj) { cls += " subj"; tag = " [SUBJ]"; }
+        else if (i === preset.verb) { cls += " verb"; tag = " [VERB]"; }
+        else if (i === preset.dist) { cls += " dist"; tag = " [DISTRACTOR]"; }
+        else if (openSet.has(i)) { cls += " clause"; tag = " [PUSH]"; }
+        else if (closeSet.has(i)) { cls += " clause"; tag = " [POP]"; }
+        return `<span class="${cls}">${tok}${tag}</span>`;
+      }).join("");
+
+      const res = computeClauseComparison(preset, omega, push, applyPop);
+      const ropeWins = Math.abs(res.ropeSubj) > Math.abs(res.ropeDist);
+      const s4Wins = Math.abs(res.spin4Subj) > Math.abs(res.spin4Dist);
+
+      const rb = document.getElementById("ropeBadge");
+      rb.className = "status-badge " + (ropeWins ? "warn" : "err");
+      rb.textContent = ropeWins ? "LINEAR DRIFT REDUCES MARGIN" : "DISTRACTOR STRONGER THAN SUBJECT";
+      document.getElementById("ropeBars").innerHTML =
+        renderBar("Subj→Verb", res.ropeSubj, "#1F4E9E") +
+        renderBar("Dist→Verb", res.ropeDist, "#B42318");
+      document.getElementById("ropeNote").textContent =
+        `Abelian SO(2) rotates strictly by linear token gap: Δ(Subj,Verb)=${Math.abs(preset.verb - preset.subj)}, Δ(Dist,Verb)=${Math.abs(preset.verb - preset.dist)}.`;
+
+      const sb = document.getElementById("spin4Badge");
+      sb.className = "status-badge " + (s4Wins ? "ok" : "warn");
+      sb.textContent = s4Wins ? "SUBJECT ALIGNED · DISTRACTOR ISOLATED" : "POP DISABLED — OUTER FRAME UNRESTORED";
+      document.getElementById("spin4Bars").innerHTML =
+        renderBar("Subj→Verb", res.spin4Subj, "#0F766E") +
+        renderBar("Dist→Verb", res.spin4Dist, "#B42318");
+      document.getElementById("spin4Note").textContent =
+        `Exact open/close cancellation residual ||q(+u)q(−u) − 1|| = ${res.cancelErr.toExponential(2)} · Separation margin = ${(Math.abs(res.spin4Subj) - Math.abs(res.spin4Dist)).toFixed(3)}.`;
+    }
+
+    // =========================================================================
+    // 3. LIVE MATH LAB & OVERHEAD CALCULATOR
+    // =========================================================================
+    function updateMathLab() {
+      const uL2 = parseFloat(document.getElementById("uL2").value);
+      const uR3 = parseFloat(document.getElementById("uR3").value);
+      document.getElementById("uL2Val").textContent = uL2.toFixed(2);
+      document.getElementById("uR3Val").textContent = uR3.toFixed(2);
+
+      const qL1 = cayleyUnitQuat([0.35, uL2, -0.2]);
+      const qR1 = cayleyUnitQuat([-0.15, 0.25, uR3]);
+      const qL2 = cayleyUnitQuat([-0.25, 0.5, 0.4]);
+      const qR2 = cayleyUnitQuat([0.3, -0.4, 0.2]);
+      const R1 = spin4ToMatrix(qL1, qR1);
+      const R2 = spin4ToMatrix(qL2, qR2);
+
+      const orthErr = matOrthErr(R1);
+      const comm = matCommNorm(R1, R2);
+      const cancel = quatMul(qL1, cayleyUnitQuat([-0.35, -uL2, 0.2]));
+      const cancelErr = Math.hypot(cancel[0] - 1, cancel[1], cancel[2], cancel[3]);
+      const normErr = Math.abs(quatNorm(qL1) - 1.0) + Math.abs(quatNorm(qR1) - 1.0);
+
+      document.getElementById("mathLabMetrics").innerHTML = `
+        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem;">${orthErr.toExponential(1)}</div><div class="metric-title">||RᵀR − I₄||_F</div></div>
+        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem; color:var(--teal);">${cancelErr.toExponential(1)}</div><div class="metric-title">q(u)q(−u) Err</div></div>
+        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem;">${comm.toFixed(3)}</div><div class="metric-title">||R₁R₂ − R₂R₁||_F</div></div>
+        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem; color:var(--teal);">${normErr.toExponential(1)}</div><div class="metric-title">Unit S³ Norm Err</div></div>
+      `;
+    }
+
+    const ARCHS = {
+      gpt2_124m:   { L: 12, d: 768,  H: 12, ff: 3072,  V: 50257,  r: 16 },
+      llama_1b:    { L: 16, d: 2048, H: 32, ff: 8192,  V: 128256, r: 24 },
+      llama_8b:    { L: 32, d: 4096, H: 32, ff: 14336, V: 128256, r: 32 },
+      frontier_70b:{ L: 80, d: 8192, H: 64, ff: 28672, V: 128256, r: 32 }
+    };
+    function updateOverheadCalc() {
+      const a = ARCHS[document.getElementById("archPreset").value];
+      const baseLayer = 4 * a.d * a.d + 2 * a.d * a.ff + a.ff + 5 * a.d;
+      const baseTotal = a.V * a.d + a.L * baseLayer + 2 * a.d;
+      const nGen = (a.d / 4) * 6;
+      const extraLayer = a.d * a.r + a.r * nGen + nGen;
+      const extraTotal = a.L * extraLayer;
+      const pct = 100.0 * extraTotal / baseTotal;
+      document.getElementById("overheadReadout").innerHTML = `
+        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem; color:var(--teal);">+${pct.toFixed(2)}%</div><div class="metric-title">Total Param Overhead</div></div>
+        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem;">${(extraTotal/1e6).toFixed(2)}M</div><div class="metric-title">Extra Spin(4) Params</div></div>
+        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem;">${(baseTotal/1e9 >= 1 ? (baseTotal/1e9).toFixed(2)+"B" : (baseTotal/1e6).toFixed(1)+"M")}</div><div class="metric-title">Baseline RoPE Size</div></div>
+        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem; color:var(--teal);">0%</div><div class="metric-title">FFN Shrinkage Needed</div></div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. FREE MCP PLUGIN TABS
+    // =========================================================================
+    const PLUGIN_SNIPPETS = {
+      claude_code: `# 1. Install package (Python 3.9+, PyTorch)
+pip install git+https://github.com/AReCoS-LLC/spin4TransportLLM.git
+
+# 2. Register free Spin(4) MCP plugin in Claude Code
+claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
+      claude_desktop: `// Add to claude_desktop_config.json (after pip install)
+{
+  "mcpServers": {
+    "spin4-transport-llm": {
+      "command": "python",
+      "args": ["-m", "spin4_transport", "mcp"]
+    }
+  }
+}`,
+      gemini: `// Add to ~/.gemini/settings.json or Antigravity MCP config
+// Optional: copy plugin/skills/spin4-attention/SKILL.md into your skills folder
+{
+  "mcpServers": {
+    "spin4-transport-llm": {
+      "command": "python",
+      "args": ["-m", "spin4_transport", "mcp"]
+    }
+  }
+}`,
+      vscode: `// Add to .vscode/mcp.json (VS Code) or .cursor/mcp.json (Cursor)
+{
+  "servers": {
+    "spin4-transport-llm": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-m", "spin4_transport", "mcp"]
+    }
+  }
+}`
+    };
+    let activePluginTab = "claude_code";
+    function showPluginTab(key, btn) {
+      activePluginTab = key;
+      document.querySelectorAll("#plugin .preset-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("pluginSnippet").textContent = PLUGIN_SNIPPETS[key];
+    }
+    function copyPluginSnippet() {
+      navigator.clipboard?.writeText(PLUGIN_SNIPPETS[activePluginTab]);
+    }
+
+    // Export hooks for automated Node.js pre-publish verification
+    if (typeof module !== "undefined" && module.exports) {
+      module.exports = { quatMul, quatConj, cayleyUnitQuat, spin4Apply, spin4ToMatrix, matOrthErr, matCommNorm, computeClauseComparison, CLAUSE_PRESETS };
+    } else {
+      updateTransportStudio();
+      updateMathLab();
+      updateOverheadCalc();
+      showPluginTab("claude_code");
+    }
+  </script>
+</body>
+</html>

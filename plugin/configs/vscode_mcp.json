@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "spin4-transport-llm": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-m", "spin4_transport", "mcp"]
+    }
+  }
+}

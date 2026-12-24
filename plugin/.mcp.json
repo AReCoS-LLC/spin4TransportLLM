@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "spin4-transport-llm": {
+      "command": "python",
+      "args": ["-m", "spin4_transport", "mcp"]
+    }
+  }
+}

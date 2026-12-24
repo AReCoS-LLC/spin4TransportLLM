@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spin4-transport-llm"
+version = "0.1.0"
+description = "Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models"
+readme = "README.md"
+license = {text = "AGPL-3.0-only OR Commercial"}
+authors = [{name = "Ahmed Hussein", email = "info@arecos.net"}]
+requires-python = ">=3.9"
+dependencies = ["torch>=2.0"]
+
+[project.optional-dependencies]
+benchmarks = ["numpy>=1.24", "huggingface_hub>=0.20"]
+
+[project.urls]
+Homepage = "https://arecos-llc.github.io/spin4TransportLLM/"
+Repository = "https://github.com/AReCoS-LLC/spin4TransportLLM"
+
+[tool.setuptools.packages.find]
+where = ["python"]

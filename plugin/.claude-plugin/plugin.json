@@ -1,0 +1,18 @@
+{
+  "name": "spin4-transport-llm",
+  "displayName": "Spin(4) Transport LLM",
+  "version": "0.1.0",
+  "description": "Free universal MCP plugin and skill for Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention (AReCoS LLC). Works with Claude, Gemini / Antigravity, VS Code, Cursor, and Codex.",
+  "author": {
+    "name": "Ahmed Hussein (AReCoS LLC)",
+    "email": "info@arecos.net",
+    "url": "https://arecos.net"
+  },
+  "homepage": "https://arecos-llc.github.io/spin4TransportLLM/",
+  "repository": "https://github.com/AReCoS-LLC/spin4TransportLLM",
+  "suggestedPrompts": [
+    "Verify Spin(4) SO(4) isometry and step-0 RoPE equivalence for d_model=768, n_heads=12",
+    "Audit RoPE-to-Spin(4) parameter overhead for a 12-layer 768d Transformer",
+    "Simulate Spin(4) vs RoPE clause transport on 'The dog, who hates cake, drinks the water'"
+  ]
+}
