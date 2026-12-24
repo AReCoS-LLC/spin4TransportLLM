@@ -84,12 +84,33 @@ def run_verify() -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Spin(4) Clifford Frame-Transport Attention CLI")
-    parser.add_argument("cmd", nargs="?", default="verify", choices=["verify", "mcp"])
+    parser = argparse.ArgumentParser(description="Spin(4) Clifford Frame-Transport & Wrapper CLI")
+    parser.add_argument("cmd", nargs="?", default="verify", choices=["verify", "mcp", "curate"])
+    parser.add_argument("--input", type=str, default=None, help="Path to newline-delimited sentences for `curate`")
+    parser.add_argument("--rules", type=str, default=None, help="Optional JSON domain rule pack for `curate`")
+    parser.add_argument("--json-out", type=str, default=None, help="Output JSON report path for `curate`")
+    parser.add_argument("--md-out", type=str, default=None, help="Output Markdown report path for `curate`")
     args = parser.parse_args()
     if args.cmd == "mcp":
         from .mcp_server import serve_stdio
         return serve_stdio()
+    if args.cmd == "curate":
+        from pathlib import Path
+        from .reorganizer import CliffordSentenceReorganizer
+
+        reorg = CliffordSentenceReorganizer()
+        if args.rules:
+            reorg.merge_rules_file(args.rules)
+        if not args.input:
+            parser.error("`curate` requires --input <sentences.txt>")
+        lines = [ln.strip() for ln in Path(args.input).read_text(encoding="utf-8").splitlines() if ln.strip()]
+        report = reorg.curate_and_export(
+            [ln.split() for ln in lines],
+            json_path=args.json_out,
+            md_path=args.md_out,
+        )
+        print(json.dumps(report["counts"], indent=2))
+        return 0
     res = run_verify()
     print(json.dumps(res, indent=2))
     return 0

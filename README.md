@@ -1,6 +1,6 @@
-# Spin(4) Transport LLM (`spin4TransportLLM` v0.2.0)
+# Spin(4) Transport LLM (`spin4TransportLLM` v0.3.0)
 
-**Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Frame-Transport Attention — a zero-inversion, RoPE-initialized drop-in generalization of Abelian $\mathrm{SO}(2)$ RoPE showing promising gains on selected structural-generalization tasks, paired with a strict parameter-matched Abelian ablation, fused Triton GPU kernel, 124M GPU scaling harness, Clifford $\mathrm{Cl}(N,0)$ input reorganizer, and free developer MCP workbench.**
+**Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Frame-Transport Attention (with exact $\mathrm{SU}(2)$ Lie-algebra adjoint backward pass & fused Triton forward/backward kernels) + Immediately Deployable LLM Wrapper Suite: Control-Theory Orthogonal Band-Pass/Notch Subspace Filter & Enterprise Clifford $\mathrm{Cl}(N,0)$ Deterministic Input Reorganizer.**
 
 Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@arecos.net`).
 
@@ -45,7 +45,43 @@ python checks/publish_gate.py
 
 ---
 
-## What's New in v0.2.0
+## What's New in v0.3.0 (3-Track Focus Release)
+
+1. **Closed-Loop Control-Theory Orthogonal Band-Pass & Notch Filter ([`subspace_filter.py`](python/spin4_transport/subspace_filter.py)):** Works directly around *any* pretrained LLM (`OrthogonalSubspaceFilter.as_torch_logits_processor()`, zero retraining). Decomposes vocabulary logits into strictly mutually orthogonal Syntax, Target-Topic, and Distractor subspaces (`||U_i^T U_j||_F <= 2.90e-16`), and adds entropy-margin gain scheduling + viscoelastic passband damping to eliminate open-loop high-Q repetition ringing across **3 independent domains on real pretrained GPT-2 124M**.
+2. **Enterprise Clifford $\mathrm{Cl}(N,0)$ Input Reorganizer & Batch Curation CLI ([`reorganizer.py`](python/spin4_transport/reorganizer.py), [`examples/hvac_domain_rules.json`](examples/hvac_domain_rules.json)):** Adds configurable JSON domain rule packs (`from_rules_file`, `save_rules`, `merge_rules_file`), proper-noun + morphological POS inference (`"Maryam morning wakes up in the"` → `"Maryam wakes up in the morning"`), explicit Agent $\leftrightarrow$ Patient semantic-role swap protection (`100%` safe, zero silent flips), audit-ready JSON + Markdown batch curation reports (`python -m spin4_transport curate --input ... --rules ... --md-out ...`), and a **110-sentence benchmark vs. 3 conventional baselines**.
+3. **Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Reverse-Cumsum Backward Pass ([`triton_kernel.py`](python/spin4_transport/triton_kernel.py)):** Replaces $O(\log T)$ Hillis-Steele tree autograd with a pure additive reverse `cumsum` over $\mathfrak{su}(2) \cong \mathbb{R}^3$ (`1.24e-14` FP64 parity vs. eager autograd, `−25.7%` CPU transport fwd+bwd latency, zero saved tree intermediates, and a complete single-pass SRAM Triton backward kernel `_spin4_fused_bwd_kernel`).
+4. **7-Tool Universal MCP Workbench ([`mcp_server.py`](python/spin4_transport/mcp_server.py)):** Adds `curate_corpus_batch` and `verify_subspace_filter_decoupling` alongside strict FP64 threshold verification (`VERIFIED`/`FAILED`).
+
+---
+
+## Verified v0.3.0 Wrapper-Suite & Lie-Adjoint Benchmarks
+
+Reproduce via `python benchmarks/run_wrapper_benchmarks.py` (pass `--offline` for local GPT-2 cache). Raw JSON committed verbatim in [`benchmarks/results/wrapper_benchmarks.json`](benchmarks/results/wrapper_benchmarks.json).
+
+### Bench W1 — Clifford $\mathrm{Cl}(N,0)$ Reorganizer vs. 3 Conventional Baselines (110 Multi-Category Sentences)
+| Method | Valid Preserved | Scrambled Recovery | Role-Swap Safe | Garbage Recall | Out-of-Scope False Garbage ($\downarrow$) | Latency |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `pos_slot_unconstrained` *(coarse POS)* | 100.0% | 48.6% | 0.0% | 30.0% | 100.0% | 322.0 µs |
+| `bigram_markov_reranker` *(statistical LM)* | 95.0% | 97.1% | 0.0% | 50.0% | 50.0% | 24,759.5 µs |
+| `naive_perm_filter` *(O(n!) brute force)* | 90.0% | 88.6% | 0.0% | 100.0% | 100.0% | 40,147.1 µs |
+| **`clifford_cln0_reorganizer` *(AReCoS v0.3.0)*** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **0.0%** | **190.6 µs (`211×` faster)** |
+
+### Bench W2 — Real Pretrained `GPT-2` (124M, Zero Retraining) 3-Domain Closed-Loop Band-Pass & Notch Filter
+| Domain *(Gram-Schmidt $\|U_i^\top U_j\|_F$)* | Raw GPT-2 PPL / Beam / Rep12 | Open-Loop $\lambda=7$ PPL / Rep12 *(Ringing)* | Best Closed-Loop PPL / Beam | Closed-Loop $\lambda=8$ Beam / Rep12 |
+| :--- | :---: | :---: | :---: | :---: |
+| **Thermo / HVAC-R** (`2.90e-16`) | 180.62 / 607.7 / 0.14 | 192.14 / **0.69** (*"temperature of the..."*) | **153.18 (`−15.2%`)** / 208.0 | **98.0 (`−83.9%`)** / **0.03** |
+| **Aerospace / Control** (`2.28e-16`) | 482.25 / 824.1 / 0.14 | 563.99 / **0.64** (*"rate of the rate..."*) | **431.17 (`−10.6%`)** / 390.7 | **126.2 (`−84.7%`)** / **0.06** |
+| **Biomedical / Clinical** (`2.54e-16`) | 54.46 / 499.9 / 0.14 | 79.05 / **0.75** (*"level of the level..."*) | **53.45 (`−1.9%`)** / 205.8 | **60.7 (`−87.9%`)** / **0.03** |
+
+*Sample neutral prompt (`"The performance dropped sharply because the"`):* Raw GPT-2 outputs `"government was forced to make a decision..."`, Open-Loop $\lambda=7$ collapses into `"temperature of the temperature..."`, while **Closed-Loop $\lambda=8$** generates fluent domain continuations (**`"ratio of the temperature to humidity was..."`** on Thermo/HVAC and **`"rate of the velocity change was so high..."`** on Aerospace/Control) with **zero retraining**.
+
+### Bench W3 — Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward Verification & Speedup
+- **FP64 Gradient Parity vs. Eager PyTorch Autograd:** `gen = 1.24e-14`, `q4 = 8.88e-16`, `k4 = 8.88e-16` (**`VERIFIED`**, passes `torch.autograd.gradcheck`).
+- **CPU 1-Thread Transport Fwd+Bwd (`B=4, H=4, d=64, T=128`):** `104.82 ms → 77.90 ms` (**`25.7% faster`** with zero prefix-tree intermediate storage; full single-pass SRAM Triton backward kernel `_spin4_fused_bwd_kernel` included for CUDA).
+
+---
+
+## What's Included from v0.2.0
 
 1. **Saddle-Free Bounded Lie-Algebra Residual (`attention.py`):** Replaced `F.silu` with $\text{gen}_t = \mathbf{b}_{\text{RoPE}} + \alpha \tanh(W_{\text{up}}(W_{\text{down}} x_t))$ (`W_down` orthonormal, `W_up = 0`, $\tanh'(0)=1$), eliminating the v0.1.0 Depth-2 regression (`46.0% → 85.0%`) while preserving `< 1e-11` FP64 step-0 RoPE equivalence.
 2. **Strict Parameter-Matched Non-Commutativity Ablation (`abelian_only=True`):** Isolates the 4 non-commutative $\mathrm{Spin}(4)$ cross-planes from extra learned parameters (`47,136` vs `47,136` params) while boosting `rope_tx` FFN width so `rope_tx` has $\ge$ `spin4_tx` parameters.

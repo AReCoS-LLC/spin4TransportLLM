@@ -31,6 +31,8 @@ class TestSpin4MCPServer(unittest.TestCase):
                 "simulate_clause_transport",
                 "generate_dropin_snippet",
                 "reorganize_scrambled_sentence",
+                "curate_corpus_batch",
+                "verify_subspace_filter_decoupling",
             },
         )
 
@@ -41,6 +43,8 @@ class TestSpin4MCPServer(unittest.TestCase):
             ("simulate_clause_transport", {}),
             ("generate_dropin_snippet", {"d_model": 768, "n_heads": 12}),
             ("reorganize_scrambled_sentence", {"sentence": "John drinks water the"}),
+            ("curate_corpus_batch", {}),
+            ("verify_subspace_filter_decoupling", {"vocab_size": 256}),
         ]
         for idx, (tool_name, args) in enumerate(calls, start=10):
             resp = handle_jsonrpc(

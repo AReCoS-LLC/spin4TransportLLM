@@ -268,12 +268,76 @@ def _tool_reorganize_scrambled_sentence(args: Dict[str, Any]) -> Dict[str, Any]:
     res = _DEFAULT_REORGANIZER.reorganize(tokens)
     out = res.to_dict()
     out["scope_note"] = (
-        "Operates over the built-in polysemous English role-template Clifford Cl(N,0) basis "
-        "(extendable via custom lexicon/templates). Safely distinguishes VALID_AS_IS, "
+        "Operates over the built-in polysemous English + engineering role-template Clifford Cl(N,0) basis "
+        "(extendable via custom JSON domain rule packs). Safely distinguishes VALID_AS_IS, "
         "REORGANIZED_UNIQUE, AMBIGUOUS_CANDIDATES (never silently flips semantic roles), "
-        "and GARBAGE_REJECTED."
+        "UNKNOWN_VOCABULARY, UNSUPPORTED_STRUCTURE, and GARBAGE_REJECTED."
     )
     return out
+
+
+def _tool_curate_corpus_batch(args: Dict[str, Any]) -> Dict[str, Any]:
+    sentences = args.get("sentences") or [
+        "The pump sends water to the tank",
+        "John drinks water the",
+        "Maryam morning wakes up in the",
+        "John drinks brick the",
+        "Quantum entanglement defies classical locality",
+    ]
+    reorg = CliffordSentenceReorganizer()
+    extra_lex = args.get("extra_lexicon")
+    if isinstance(extra_lex, dict):
+        reorg.add_words(extra_lex)
+    extra_tmpls = args.get("extra_templates")
+    if isinstance(extra_tmpls, list):
+        for tmpl in extra_tmpls:
+            reorg.add_template(tmpl)
+    tok_lists = [s.split() if isinstance(s, str) else list(s) for s in sentences]
+    report = reorg.curate_training_corpus(tok_lists)
+    report["markdown_summary"] = reorg.format_curation_markdown(report)
+    return report
+
+
+def _tool_verify_subspace_filter_decoupling(args: Dict[str, Any]) -> Dict[str, Any]:
+    import numpy as np
+    from .subspace_filter import OrthogonalSubspaceFilter
+
+    vocab_size = int(args.get("vocab_size", 512))
+    syntax_rank = int(args.get("syntax_rank", 4))
+    topic_rank = int(args.get("topic_rank", 6))
+    notch_rank = int(args.get("notch_rank", 4))
+    tol = float(args.get("tol", 1e-11))
+    seed = int(args.get("seed", 0))
+
+    rng = np.random.default_rng(seed)
+    syn_z = [rng.normal(size=vocab_size) for _ in range(syntax_rank)]
+    top_z = [rng.normal(size=vocab_size) for _ in range(topic_rank)]
+    not_z = [rng.normal(size=vocab_size) for _ in range(notch_rank)]
+
+    flt = OrthogonalSubspaceFilter.fit_from_logit_profiles(
+        syn_z, top_z, not_z,
+        syntax_rank=syntax_rank, topic_rank=topic_rank, notch_rank=notch_rank,
+        lam_pass=5.0, lam_notch=3.0, closed_loop=True,
+    )
+    audit = flt.verify_decoupling(tol=tol)
+    uncertain_z = np.zeros(vocab_size)
+    lam_fresh, _, eta_fresh, _ = flt.effective_gains(uncertain_z, recent_token_ids=[1, 2, 3, 4, 5, 6])
+    lam_ring, _, _, e_ring = flt.effective_gains(uncertain_z, recent_token_ids=[7, 7, 7, 7, 7, 7])
+    return {
+        "decoupling_audit": audit.to_dict(),
+        "closed_loop_damping_demo": {
+            "eta_H_uncertain": round(eta_fresh, 4),
+            "lam_pass_eff_fresh": round(lam_fresh, 4),
+            "lam_pass_eff_ringing": round(lam_ring, 4),
+            "oscillation_energy_ringing": round(e_ring, 4),
+            "ringing_gain_attenuation_pct": round(100.0 * (1.0 - lam_ring / max(lam_fresh, 1e-12)), 1),
+        },
+        "scope_note": (
+            "Verifies exact Gram-Schmidt decoupling across syntax, topic passband, and notch stopband "
+            "plus closed-loop oscillation damping; attach OrthogonalSubspaceFilter.as_torch_logits_processor() "
+            "to any HuggingFace or ONNX LLM at inference time with zero retraining."
+        ),
+    }
 
 
 TOOLS: List[Dict[str, Any]] = [
@@ -338,12 +402,39 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "reorganize_scrambled_sentence",
-        "description": "Check a sentence's exact Clifford Cl(N,0) structural inner product; if 0 (scrambled), search minimal-swap valid role reorganizations and return an LLM flag (VALID_AS_IS, REORGANIZED_UNIQUE, AMBIGUOUS_CANDIDATES, or GARBAGE_REJECTED).",
+        "description": "Check a sentence's exact Clifford Cl(N,0) structural inner product; if 0 (scrambled), search minimal-swap valid role reorganizations and return an LLM flag (VALID_AS_IS, REORGANIZED_UNIQUE, AMBIGUOUS_CANDIDATES, UNKNOWN_VOCABULARY, UNSUPPORTED_STRUCTURE, or GARBAGE_REJECTED).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "sentence": {"type": "string", "default": "John drinks water the"},
                 "tokens": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+    },
+    {
+        "name": "curate_corpus_batch",
+        "description": "Batch-curate a list of sentences with optional custom domain lexicon/templates via Clifford Cl(N,0) structural validation and return structured counts plus an audit-ready Markdown summary.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "sentences": {"type": "array", "items": {"type": "string"}},
+                "extra_lexicon": {"type": "object"},
+                "extra_templates": {"type": "array"},
+            },
+        },
+    },
+    {
+        "name": "verify_subspace_filter_decoupling",
+        "description": "Verify exact Gram-Schmidt orthogonal decoupling across Syntax Passband, Topic Band-Pass, and Distractor Notch subspaces (< 1e-11) and closed-loop anti-ringing damping.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "vocab_size": {"type": "integer", "default": 512},
+                "syntax_rank": {"type": "integer", "default": 4},
+                "topic_rank": {"type": "integer", "default": 6},
+                "notch_rank": {"type": "integer", "default": 4},
+                "tol": {"type": "number", "default": 1e-11},
+                "seed": {"type": "integer", "default": 0},
             },
         },
     },
@@ -355,6 +446,8 @@ DISPATCH = {
     "simulate_clause_transport": _tool_simulate_clause_transport,
     "generate_dropin_snippet": _tool_generate_dropin_snippet,
     "reorganize_scrambled_sentence": _tool_reorganize_scrambled_sentence,
+    "curate_corpus_batch": _tool_curate_corpus_batch,
+    "verify_subspace_filter_decoupling": _tool_verify_subspace_filter_decoupling,
 }
 
 

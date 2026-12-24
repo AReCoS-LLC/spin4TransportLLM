@@ -29,7 +29,9 @@ Supports dynamic lexicon/template extension via `add_words()` and `add_template(
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+import json
+from pathlib import Path
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 
 # Default polysemous English + technical role lexicon (dynamically extendable via add_words)
@@ -123,6 +125,10 @@ DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
     ("Person", "IntransVerb", "Particle", "Prep", "Det", "Noun"),
     ("Person", "IntransVerb", "Particle", "Prep", "Det", "Container"),
     ("Person", "Adv", "IntransVerb", "Prep", "Det", "Noun"),
+    ("Person", "IntransVerb", "Adv", "Prep", "Det", "Noun"),
+    ("Det", "Person", "LiquidVerb", "Det", "Adj", "Liquid"),
+    ("Det", "Person", "FoodVerb", "Det", "Adj", "Food"),
+    ("Det", "Person", "ReadVerb", "Det", "Adj", "Text"),
     ("Person", "Adv", "LiquidVerb", "Det", "Adj", "Liquid"),
     ("Person", "Adv", "FoodVerb", "Det", "Adj", "Food"),
     ("Person", "Adv", "ReadVerb", "Det", "Adj", "Text"),
@@ -245,6 +251,46 @@ class CliffordSentenceReorganizer:
         if tmpl not in self.templates:
             self.templates.append(tmpl)
             self._register_template(tmpl)
+
+    def to_rules_dict(self, domain: str = "custom") -> Dict:
+        """Export the active lexicon and orthogonal templates as a versioned JSON-ready dict."""
+        return {
+            "schema_version": "1.0",
+            "domain": domain,
+            "lexicon": {k: list(v) for k, v in sorted(self.lexicon.items())},
+            "templates": [list(t) for t in self.templates],
+        }
+
+    def save_rules(self, path: Union[str, Path], domain: str = "custom") -> Path:
+        """Persist active lexicon and structural templates to a JSON domain rule pack."""
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(self.to_rules_dict(domain=domain), indent=2), encoding="utf-8")
+        return out
+
+    @classmethod
+    def from_rules_dict(cls, data: Mapping) -> "CliffordSentenceReorganizer":
+        """Instantiate a reorganizer strictly from an enterprise JSON domain rule pack."""
+        lex = data.get("lexicon")
+        tmpls = data.get("templates")
+        if not isinstance(lex, Mapping) or not isinstance(tmpls, Sequence):
+            raise ValueError("Domain rule pack must contain 'lexicon' (mapping) and 'templates' (list).")
+        return cls(lexicon=lex, templates=tmpls)
+
+    @classmethod
+    def from_rules_file(cls, path: Union[str, Path]) -> "CliffordSentenceReorganizer":
+        """Load a reorganizer from a JSON domain rule pack file."""
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls.from_rules_dict(data)
+
+    def merge_rules_file(self, path: Union[str, Path]) -> None:
+        """Merge an external JSON domain rule pack into the active lexicon and templates."""
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(data.get("lexicon"), Mapping):
+            self.add_words(data["lexicon"])
+        if isinstance(data.get("templates"), Sequence):
+            for tmpl in data["templates"]:
+                self.add_template(tmpl)
 
     def _get_slot_bit(self, pos: int, role: str) -> int:
         key = (pos, role)
@@ -419,7 +465,18 @@ class CliffordSentenceReorganizer:
         min_sw = ranked[0].swaps
         tied_best = [c for c in ranked if c.swaps == min_sw]
 
-        if len(tied_best) == 1:
+        # First-principles semantic-role preservation: if multiple distinct valid structures
+        # exist that swap distinct entity tokens (e.g., Agent <-> Patient in "dog cat chased"
+        # -> "dog chased cat" vs "cat chased dog"), Kendall-tau swap count must NOT silently
+        # decide who acted on whom; flag AMBIGUOUS_CANDIDATES ranked by ascending swaps.
+        entity_roles = {"Person", "Device", "Container"}
+        entity_assignments = {
+            tuple((pos, c.tokens[pos].lower()) for pos, role in enumerate(c.template) if role in entity_roles)
+            for c in ranked
+        }
+        has_role_swap_ambiguity = len(entity_assignments) > 1
+
+        if len(tied_best) == 1 and not has_role_swap_ambiguity:
             best = tied_best[0]
             return ReorgResult(
                 status="REORGANIZED_UNIQUE",
@@ -432,6 +489,7 @@ class CliffordSentenceReorganizer:
                 candidates=tuple(ranked[:max_candidates]),
             )
 
+        ambig_cands = ranked if has_role_swap_ambiguity else tied_best
         return ReorgResult(
             status="AMBIGUOUS_CANDIDATES",
             original_tokens=toks,
@@ -440,7 +498,7 @@ class CliffordSentenceReorganizer:
             canonical_clifford_score=1.0,
             min_swaps=min_sw,
             llm_flag="FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM",
-            candidates=tuple(tied_best[:max_candidates]),
+            candidates=tuple(ambig_cands[:max_candidates]),
         )
 
     def curate_training_corpus(self, sentences: Sequence[Sequence[str]]) -> Dict:
@@ -477,3 +535,60 @@ class CliffordSentenceReorganizer:
             "pass_through_unverified": pass_through_unverified,
             "rejected_garbage": rejected,
         }
+
+    @staticmethod
+    def format_curation_markdown(report: Mapping) -> str:
+        """Render an audit-ready Markdown summary report from `curate_training_corpus()`."""
+        total = max(int(report["total_input"]), 1)
+        counts = report["counts"]
+        lines = [
+            "# Clifford Cl(N,0) Corpus Curation Report",
+            "",
+            f"- **Total input sentences:** `{report['total_input']}`",
+            f"- **Curated clean sentences (valid + uniquely recovered):** `{report['curated_clean_count']}` (`{100.0 * report['curated_clean_count'] / total:.1f}%`)",
+            "",
+            "## Classification Breakdown",
+            "",
+            "| Status | Count | Share | Action |",
+            "| :--- | ---: | ---: | :--- |",
+            f"| `VALID_AS_IS` | {counts['VALID_AS_IS']} | {100.0 * counts['VALID_AS_IS'] / total:.1f}% | Pass directly to training/inference |",
+            f"| `REORGANIZED_UNIQUE` | {counts['REORGANIZED_UNIQUE']} | {100.0 * counts['REORGANIZED_UNIQUE'] / total:.1f}% | Canonicalized via minimal Kendall-tau swaps |",
+            f"| `AMBIGUOUS_CANDIDATES` | {counts['AMBIGUOUS_CANDIDATES']} | {100.0 * counts['AMBIGUOUS_CANDIDATES'] / total:.1f}% | Routed to LLM/human disambiguation (zero silent flips) |",
+            f"| `UNKNOWN_VOCABULARY` | {counts['UNKNOWN_VOCABULARY']} | {100.0 * counts['UNKNOWN_VOCABULARY'] / total:.1f}% | Passed through unverified (never falsely rejected) |",
+            f"| `UNSUPPORTED_STRUCTURE` | {counts['UNSUPPORTED_STRUCTURE']} | {100.0 * counts['UNSUPPORTED_STRUCTURE'] / total:.1f}% | Passed through unverified (extend templates if desired) |",
+            f"| `GARBAGE_REJECTED` | {counts['GARBAGE_REJECTED']} | {100.0 * counts['GARBAGE_REJECTED'] / total:.1f}% | Filtered out before training/inference |",
+            "",
+        ]
+        if report["rejected_garbage"]:
+            lines.append("## Rejected Semantic/Structural Garbage")
+            lines.append("")
+            for s in report["rejected_garbage"][:20]:
+                lines.append(f"- `{s}`")
+            lines.append("")
+        if report["flagged_ambiguous"]:
+            lines.append("## Flagged Ambiguous Candidates")
+            lines.append("")
+            for item in report["flagged_ambiguous"][:20]:
+                cands = ", ".join(f"`{c['sentence']}`" for c in item["candidates"][:4])
+                lines.append(f"- `{item['original']}` -> {cands}")
+            lines.append("")
+        return "\n".join(lines)
+
+    def curate_and_export(
+        self,
+        sentences: Sequence[Sequence[str]],
+        *,
+        json_path: Optional[Union[str, Path]] = None,
+        md_path: Optional[Union[str, Path]] = None,
+    ) -> Dict:
+        """Curate a batch of sentences and optionally write JSON + Markdown audit reports."""
+        report = self.curate_training_corpus(sentences)
+        if json_path is not None:
+            jp = Path(json_path)
+            jp.parent.mkdir(parents=True, exist_ok=True)
+            jp.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        if md_path is not None:
+            mp = Path(md_path)
+            mp.parent.mkdir(parents=True, exist_ok=True)
+            mp.write_text(self.format_curation_markdown(report), encoding="utf-8")
+        return report

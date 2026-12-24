@@ -124,6 +124,12 @@ class TestCliffordSentenceReorganizer(unittest.TestCase):
         self.assertIsNone(r_tie.canonical_tokens)
         self.assertEqual(len(r_tie.candidates), 2)
 
+        # Agent <-> Patient semantic-role preservation: never silently guess who chased whom!
+        r_swap = self.reorg.reorganize("dog cat chased".split())
+        self.assertEqual(r_swap.status, "AMBIGUOUS_CANDIDATES")
+        self.assertIsNone(r_swap.canonical_tokens)
+        self.assertGreaterEqual(len(r_swap.candidates), 2)
+
     def test_pump_sends_water_to_the_tank_valid_and_recoverable(self) -> None:
         r_ok = self.reorg.reorganize("The pump sends water to the tank.".split())
         self.assertEqual(r_ok.status, "VALID_AS_IS")

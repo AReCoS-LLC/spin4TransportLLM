@@ -336,10 +336,10 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.2.0 &middot; PyTorch &amp; Triton Kernel &middot; Free Claude / Gemini / VS Code MCP Workbench</div>
-        <h1>Non-Commutative Clifford Spin(4) Attention for Structural LLM Generalization.</h1>
+        <div class="eyebrow">v0.3.0 &middot; PyTorch &amp; Fused Triton Fwd/Bwd &middot; Closed-Loop Subspace Filter &middot; Free 7-Tool MCP Workbench</div>
+        <h1>Non-Commutative Clifford Spin(4) Attention &amp; Orthogonal LLM Wrapper Suite.</h1>
         <p class="hero-sub">
-          A zero-inversion, RoPE-initialized generalization of Abelian SO(2) RoPE to non-commutative SO(4) dual-quaternion frame transport &mdash; paired with Clifford Cl(N,0) input reorganization and strict parameter-matched Abelian ablations.
+          Zero-retraining LLM wrappers (Clifford Cl(N,0) input reorganizer + closed-loop Band-Pass/Notch subspace filter verified on real GPT-2 124M) paired with RoPE-initialized Spin(4) frame-transport attention and an exact SU(2) Lie-algebra adjoint backward pass.
         </p>
 
         <!-- Animated Workflow SVG -->
@@ -711,20 +711,56 @@
           </div>
         </details>
 
-        <details class="tech-drawer">
-          <summary>Benchmark 4 &amp; 5 &mdash; Apples-to-Apples SDPA Latency, Triton Kernel &amp; Honest Operating Boundaries</summary>
+        <details class="tech-drawer" open>
+          <summary>Benchmark W1 (v0.3.0) &mdash; Clifford Cl(N,0) Reorganizer vs. 3 Conventional Baselines (110 Multi-Category Sentences)</summary>
           <div class="drawer-body">
             <table>
               <thead>
-                <tr><th>Benchmark (<code>B=16, T=64, D=128, H=4</code>, 1-Thread CPU)</th><th>Measured Result</th><th>Engineering Note</th></tr>
+                <tr><th>Method</th><th>Valid Preserved</th><th>Scrambled Recovery</th><th>Role-Swap Safe</th><th>Garbage Recall</th><th>Out-of-Scope False Garbage (&darr;)</th><th>Latency</th></tr>
               </thead>
               <tbody>
-                <tr><td>Standard <code>RoPE</code> SDPA Block (Fwd + Bwd)</td><td><code>61.77 ms</code></td><td>Single-pass planar trig rotation</td></tr>
-                <tr class="highlight"><td><code>Spin(4)</code> v0.2 Batched SDPA Block (Fwd + Bwd)</td><td><code>316.45 ms (5.12&times;)</code></td><td><code>&minus;46.6%</code> faster than v0.1 (<code>592.96 ms</code>); fused Triton forward kernel included in <code>triton_kernel.py</code></td></tr>
+                <tr><td><code>pos_slot_unconstrained</code> (coarse POS)</td><td>100.0%</td><td>48.6%</td><td>0.0%</td><td>30.0%</td><td>100.0%</td><td>322.0 &mu;s</td></tr>
+                <tr><td><code>bigram_markov_reranker</code> (statistical LM)</td><td>95.0%</td><td>97.1%</td><td>0.0%</td><td>50.0%</td><td>50.0%</td><td>24,759.5 &mu;s</td></tr>
+                <tr><td><code>naive_perm_filter</code> (O(n!) brute force)</td><td>90.0%</td><td>88.6%</td><td>0.0%</td><td>100.0%</td><td>100.0%</td><td>40,147.1 &mu;s</td></tr>
+                <tr class="highlight"><td><code>clifford_cln0_reorganizer</code> (AReCoS v0.3.0)</td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>0.0%</strong></td><td><strong>190.6 &mu;s (211&times; faster)</strong></td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note">Evaluated across 110 sentences (20 valid, 35 scrambled SVO/engineering-PP/phrasal, 15 symmetric Agent&harr;Patient swaps, 20 semantic garbage, 20 valid unseen English). Supports versioned JSON domain rule packs (<code>examples/hvac_domain_rules.json</code>) and batch JSON/Markdown curation reports (<code>python -m spin4_transport curate</code>). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/wrapper_benchmarks.json"><code>wrapper_benchmarks.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer" open>
+          <summary>Benchmark W2 (v0.3.0) &mdash; Real Pretrained GPT-2 (124M, Zero Retraining) 3-Domain Closed-Loop Band-Pass &amp; Notch Filter</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Domain (Gram-Schmidt <code>||U_i&dagger; U_j||_F</code>)</th><th>Raw GPT-2 PPL / Beam / Rep12</th><th>Open-Loop &lambda;=7 PPL / Rep12 (Ringing!)</th><th>Best Closed-Loop PPL / Beam</th><th>Closed-Loop &lambda;=8 Beam / Rep12</th></tr>
+              </thead>
+              <tbody>
+                <tr class="highlight"><td><strong>Thermo / HVAC-R</strong> (<code>2.90e-16</code>)</td><td>180.62 / 607.7 / 0.14</td><td>192.14 / <strong>0.69</strong> (<em>&ldquo;temperature of the...&rdquo;</em>)</td><td><strong>153.18 (&minus;15.2%)</strong> / 208.0</td><td><strong>98.0 (&minus;83.9%)</strong> / <strong>0.03</strong></td></tr>
+                <tr class="highlight"><td><strong>Aerospace / Control</strong> (<code>2.28e-16</code>)</td><td>482.25 / 824.1 / 0.14</td><td>563.99 / <strong>0.64</strong> (<em>&ldquo;rate of the rate...&rdquo;</em>)</td><td><strong>431.17 (&minus;10.6%)</strong> / 390.7</td><td><strong>126.2 (&minus;84.7%)</strong> / <strong>0.06</strong></td></tr>
+                <tr class="highlight"><td><strong>Biomedical / Clinical</strong> (<code>2.54e-16</code>)</td><td>54.46 / 499.9 / 0.14</td><td>79.05 / <strong>0.75</strong> (<em>&ldquo;level of the level...&rdquo;</em>)</td><td><strong>53.45 (&minus;1.9%)</strong> / 205.8</td><td><strong>60.7 (&minus;87.9%)</strong> / <strong>0.03</strong></td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note">Runs directly around pretrained <code>Xenova/gpt2</code> (50,257 BPE vocab, zero weight changes) via <code>OrthogonalSubspaceFilter.as_torch_logits_processor()</code>. Closed-loop entropy-margin scheduling + viscoelastic passband damping eliminates open-loop high-Q ringing across all 3 domains (<code>0.64&ndash;0.75 &rarr; 0.03&ndash;0.06</code>) while focusing neutral continuations onto domain physics (e.g., <em>&ldquo;ratio of the temperature to humidity...&rdquo;</em>, <em>&ldquo;rate of the velocity change...&rdquo;</em>).</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer">
+          <summary>Benchmark W3 &amp; 4 &mdash; Exact SU(2) Lie-Algebra Adjoint Backward, SDPA Latency &amp; Honest Operating Boundaries</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Benchmark (1-Thread CPU / FP64 Parity)</th><th>Measured Result</th><th>Engineering Note</th></tr>
+              </thead>
+              <tbody>
+                <tr class="highlight"><td>Exact SU(2) Lie-Algebra Adjoint Backward Parity (FP64)</td><td><code>1.24e-14</code> (<code>gen</code>) / <code>8.88e-16</code> (<code>Q,K</code>)</td><td>Zero prefix-tree buffers saved; pure reverse <code>cumsum</code> + single-pass Triton SRAM backward kernel (<code>triton_kernel.py</code>)</td></tr>
+                <tr class="highlight"><td>Pure Transport Fwd+Bwd (<code>B=4, H=4, d=64, T=128</code>)</td><td><code>104.82 ms &rarr; 77.90 ms (&minus;25.7%)</code></td><td>Exact Lie-algebra reverse cumsum beats eager Hillis-Steele autograd on CPU</td></tr>
+                <tr><td>Standard <code>RoPE</code> vs <code>Spin(4)</code> v0.2 SDPA Block (<code>B=16, T=64</code>)</td><td><code>61.77 ms</code> vs <code>316.45 ms (5.12&times;)</code></td><td><code>&minus;46.6%</code> faster than v0.1 (<code>592.96 ms</code>); GPU scaling harness in <code>benchmarks/gpu_scaling_124m.py</code></td></tr>
                 <tr><td>GPT-2 124M (<code>d=768, H=12</code>) Warm-Start Fidelity</td><td><code>3.33e-16</code> (FP64)</td><td>Exact step-0 equivalence via <code>Spin4FrameTransportAttention.from_rope_weights</code></td></tr>
               </tbody>
             </table>
-            <p class="meta-note"><strong>Honest boundaries:</strong> Current results are small-scale CPU experiments (<code>45k&ndash;91k</code> params, 3 seeds) showing promising gains on selected structural-generalization tasks, not yet large-model pretraining superiority. For an immediately deployable deterministic engineering/physics verifier around existing LLMs, see <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a>.</p>
+            <p class="meta-note"><strong>Honest boundaries:</strong> Track 2 wrapper tools (Clifford <code>Cl(N,0)</code> reorganizer &amp; closed-loop <code>OrthogonalSubspaceFilter</code>) work immediately around existing pretrained LLMs with zero retraining. Track 3 <code>Spin(4)</code> attention results are small-scale CPU experiments (<code>45k&ndash;91k</code> params, 3 seeds) showing promising gains on selected structural-generalization tasks, pending 124M cloud-GPU runs. For an immediately deployable deterministic engineering/physics verifier, see <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a>.</p>
           </div>
         </details>
         <!-- BENCHMARK_DRAWERS_END -->
@@ -1103,12 +1139,14 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
     // 5. CLIFFORD Cl(N,0) SENTENCE REORGANIZER (CLIENT-SIDE DEMO)
     // =========================================================================
     const REORG_LEX = {
-      john:["Person"], mary:["Person"], ali:["Person"], sara:["Person"], they:["Person"], dog:["Person"], boy:["Person"],
+      john:["Person"], mary:["Person"], ali:["Person"], sara:["Person"], omar:["Person"], elena:["Person"],
+      they:["Person"], dog:["Person"], cat:["Person"], boy:["Person"], girl:["Person"], chef:["Person"],
       cook:["Person","FoodVerb"],
       pump:["Device","TransferVerb"], compressor:["Device"], fan:["Device"], valve:["Device"], motor:["Device"], heater:["Device"], chiller:["Device"],
       tank:["Container"], pipe:["Container"], condenser:["Container"], evaporator:["Container"], boiler:["Container"], reservoir:["Container"], system:["Container"],
       drinks:["LiquidVerb","Liquid"], pours:["LiquidVerb"], eats:["FoodVerb"], bakes:["FoodVerb"],
       reads:["ReadVerb"], writes:["ReadVerb"], water:["Liquid","PlantVerb","Fluid"], tree:["Botany"], flower:["Botany"],
+      chased:["ActionVerb"], bit:["ActionVerb"], saw:["ActionVerb"], helped:["ActionVerb"],
       sends:["TransferVerb"], pumps:["TransferVerb"], moves:["TransferVerb"], transfers:["TransferVerb"], feeds:["TransferVerb"], delivers:["TransferVerb"],
       heats:["ThermalVerb"], cools:["ThermalVerb"],
       wakes:["IntransVerb"], wake:["IntransVerb"], woke:["IntransVerb"], gets:["IntransVerb"], sits:["IntransVerb"],
@@ -1127,7 +1165,8 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       cold:["Adj"], fresh:["Adj"], hot:["Adj"], old:["Adj"], warm:["Adj"], brick:["Inanimate"], rock:["Inanimate"]
     };
     const REORG_TMPLS = [
-      ["Person","IntransVerb","Particle"],
+      ["Person","ActionVerb","Person"], ["Person","IntransVerb","Particle"],
+      ["Det","Person","ActionVerb","Det","Person"],
       ["Person","LiquidVerb","Det","Liquid"], ["Person","FoodVerb","Det","Food"],
       ["Person","ReadVerb","Det","Text"], ["Person","PlantVerb","Det","Botany"], ["Person","TravelVerb","Det","Travel"],
       ["Det","Device","ThermalVerb","Fluid"], ["Det","Device","TransferVerb","Fluid"],
@@ -1136,7 +1175,8 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       ["Person","Adv","LiquidVerb","Det","Liquid"], ["Person","Adv","FoodVerb","Det","Food"],
       ["Person","LiquidVerb","Det","Adj","Liquid"], ["Person","FoodVerb","Det","Adj","Food"],
       ["Person","IntransVerb","Particle","Prep","Det","Noun"], ["Person","IntransVerb","Particle","Prep","Det","Container"],
-      ["Person","Adv","IntransVerb","Prep","Det","Noun"],
+      ["Person","Adv","IntransVerb","Prep","Det","Noun"], ["Person","IntransVerb","Adv","Prep","Det","Noun"],
+      ["Det","Person","LiquidVerb","Det","Adj","Liquid"], ["Det","Person","FoodVerb","Det","Adj","Food"], ["Det","Person","ReadVerb","Det","Adj","Text"],
       ["Person","Adv","LiquidVerb","Det","Adj","Liquid"], ["Person","Adv","FoodVerb","Det","Adj","Food"],
       ["Det","Device","TransferVerb","Fluid","Prep","Det","Container"],
       ["Det","Device","TransferVerb","Liquid","Prep","Det","Container"],
@@ -1186,7 +1226,7 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
           if (s === n) {
             const cand = assign.map(i => toks[i]).join(" ");
             const sw = kendallSwaps(assign);
-            if (!found.has(cand) || sw < found.get(cand)) found.set(cand, sw);
+            if (!found.has(cand) || sw < found.get(cand).sw) found.set(cand, { sw, tmpl, toks: assign.map(i => toks[i]) });
             return;
           }
           for (const idx of compat[s]) {
@@ -1202,13 +1242,17 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
         }
         return { status: "UNSUPPORTED_STRUCTURE", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM", unknown: [] };
       }
-      const ranked = Array.from(found.entries()).sort((a, b) => a[1] - b[1]);
-      const minSw = ranked[0][1];
-      const tied = ranked.filter(x => x[1] === minSw);
-      if (tied.length === 1) {
+      const ranked = Array.from(found.entries()).sort((a, b) => a[1].sw - b[1].sw);
+      const minSw = ranked[0][1].sw;
+      const tied = ranked.filter(x => x[1].sw === minSw);
+      const entityRoles = new Set(["Person", "Device", "Container"]);
+      const entitySigs = new Set(ranked.map(([, info]) => info.tmpl.map((r, p) => entityRoles.has(r) ? `${p}:${info.toks[p].toLowerCase()}` : "").filter(Boolean).join("|")));
+      const hasRoleSwap = entitySigs.size > 1;
+      if (tied.length === 1 && !hasRoleSwap) {
         return { status: "REORGANIZED_UNIQUE", origScore: 0, canon: tied[0][0], swaps: minSw, flag: "FLAG_REORGANIZED_UNIQUE_RECOVERED", unknown: [] };
       }
-      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: tied.map(x => x[0]).join("  |  "), swaps: minSw, flag: "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM", unknown: [] };
+      const ambigList = hasRoleSwap ? ranked : tied;
+      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: ambigList.slice(0, 4).map(x => x[0]).join("  |  "), swaps: minSw, flag: "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM", unknown: [] };
     }
     function loadReorgPreset(txt, btn) {
       document.querySelectorAll("#reorganizer .preset-btn").forEach(b => b.classList.remove("active"));

@@ -1,0 +1,481 @@
+{
+  "version": "0.3.0",
+  "bench_w1_reorganizer_vs_baselines": {
+    "n_total_cases": 110,
+    "category_counts": {
+      "valid_as_is": 20,
+      "scrambled_unique": 35,
+      "ambiguous_role_swap": 15,
+      "semantic_garbage": 20,
+      "out_of_scope_valid": 20
+    },
+    "methods": {
+      "pos_slot_unconstrained": {
+        "valid_preserved_pct": 100.0,
+        "scrambled_exact_recovery_pct": 48.6,
+        "ambiguous_role_swap_safe_pct": 0.0,
+        "semantic_garbage_recall_pct": 30.0,
+        "out_of_scope_false_garbage_pct": 100.0,
+        "mean_latency_us": 322.0,
+        "sample_failures": [
+          {
+            "cat": "scrambled_unique",
+            "input": "water the drinks John",
+            "expected": "John drinks the water",
+            "got_status": "AMBIGUOUS_CANDIDATES",
+            "got_canon": null
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "the eats Mary cake",
+            "expected": "Mary eats the cake",
+            "got_status": "REORGANIZED_UNIQUE",
+            "got_canon": "the Mary eats cake"
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "bread the bakes chef the",
+            "expected": "the chef bakes the bread",
+            "got_status": "REORGANIZED_UNIQUE",
+            "got_canon": "the bread bakes the chef"
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "report old the reads Ali",
+            "expected": "Ali reads the old report",
+            "got_status": "REORGANIZED_UNIQUE",
+            "got_canon": "report reads the old Ali"
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "flower the waters Sara",
+            "expected": "Sara waters the flower",
+            "got_status": "AMBIGUOUS_CANDIDATES",
+            "got_canon": null
+          }
+        ]
+      },
+      "bigram_markov_reranker": {
+        "valid_preserved_pct": 95.0,
+        "scrambled_exact_recovery_pct": 97.1,
+        "ambiguous_role_swap_safe_pct": 0.0,
+        "semantic_garbage_recall_pct": 50.0,
+        "out_of_scope_false_garbage_pct": 50.0,
+        "mean_latency_us": 24759.5,
+        "sample_failures": [
+          {
+            "cat": "valid_as_is",
+            "input": "Sara walks quietly in the park",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "Laila home arrives at the",
+            "expected": "Laila arrives at the home",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "ambiguous_role_swap",
+            "input": "dog cat chased",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "ambiguous_role_swap",
+            "input": "John Mary saw",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "ambiguous_role_swap",
+            "input": "Ali Sara helped",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          }
+        ]
+      },
+      "naive_perm_filter": {
+        "valid_preserved_pct": 90.0,
+        "scrambled_exact_recovery_pct": 88.6,
+        "ambiguous_role_swap_safe_pct": 0.0,
+        "semantic_garbage_recall_pct": 100.0,
+        "out_of_scope_false_garbage_pct": 100.0,
+        "mean_latency_us": 40147.1,
+        "sample_failures": [
+          {
+            "cat": "valid_as_is",
+            "input": "Maryam wakes up in the morning",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "valid_as_is",
+            "input": "Ahmed works in the office",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "Maryam morning wakes up in the",
+            "expected": "Maryam wakes up in the morning",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "Ahmed office works in the",
+            "expected": "Ahmed works in the office",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          },
+          {
+            "cat": "scrambled_unique",
+            "input": "Laila home arrives at the",
+            "expected": "Laila arrives at the home",
+            "got_status": "GARBAGE_REJECTED",
+            "got_canon": null
+          }
+        ]
+      },
+      "clifford_cln0_reorganizer": {
+        "valid_preserved_pct": 100.0,
+        "scrambled_exact_recovery_pct": 100.0,
+        "ambiguous_role_swap_safe_pct": 100.0,
+        "semantic_garbage_recall_pct": 100.0,
+        "out_of_scope_false_garbage_pct": 0.0,
+        "mean_latency_us": 190.6,
+        "sample_failures": []
+      }
+    }
+  },
+  "bench_w2_gpt2_multidomain_subspace_filter": {
+    "model": "Xenova/gpt2 (124M, 50,257 BPE vocab, zero retraining)",
+    "domains": {
+      "thermo_hvac": {
+        "decoupling_audit": {
+          "u_syn_vs_u_top_fro": 1.0031768870022303e-16,
+          "u_top_vs_u_not_fro": 2.929311890530396e-17,
+          "u_syn_vs_u_not_fro": 2.89869895351218e-16,
+          "tolerance": 1e-12,
+          "status": "VERIFIED"
+        },
+        "sweep": [
+          {
+            "config": "raw_gpt2",
+            "closed_loop": false,
+            "lam_pass": 0.0,
+            "lam_notch": 0.0,
+            "in_topic_ppl": 180.62,
+            "off_topic_ppl": 54.62,
+            "selectivity_ratio": 0.3,
+            "mean_eff_search_vocab": 607.7,
+            "greedy_12tok_repeat_rate": 0.14,
+            "sample_completion_0": "government was forced to make a decision on whether to allow the"
+          },
+          {
+            "config": "open_loop_lam2",
+            "closed_loop": false,
+            "lam_pass": 2.0,
+            "lam_notch": 2.0,
+            "in_topic_ppl": 156.89,
+            "off_topic_ppl": 68.52,
+            "selectivity_ratio": 0.44,
+            "mean_eff_search_vocab": 366.7,
+            "greedy_12tok_repeat_rate": 0.14,
+            "sample_completion_0": "number of people who had been killed or injured in the attacks"
+          },
+          {
+            "config": "open_loop_lam4",
+            "closed_loop": false,
+            "lam_pass": 4.0,
+            "lam_notch": 4.0,
+            "in_topic_ppl": 155.76,
+            "off_topic_ppl": 96.27,
+            "selectivity_ratio": 0.62,
+            "mean_eff_search_vocab": 206.4,
+            "greedy_12tok_repeat_rate": 0.69,
+            "sample_completion_0": "rate of the rate of the rate of the rate of the"
+          },
+          {
+            "config": "open_loop_lam7",
+            "closed_loop": false,
+            "lam_pass": 7.0,
+            "lam_notch": 5.0,
+            "in_topic_ppl": 192.14,
+            "off_topic_ppl": 158.18,
+            "selectivity_ratio": 0.82,
+            "mean_eff_search_vocab": 77.1,
+            "greedy_12tok_repeat_rate": 0.69,
+            "sample_completion_0": "temperature of the temperature of the temperature of the temperature of the"
+          },
+          {
+            "config": "closed_loop_lam3",
+            "closed_loop": true,
+            "lam_pass": 3.0,
+            "lam_notch": 2.5,
+            "in_topic_ppl": 157.17,
+            "off_topic_ppl": 67.09,
+            "selectivity_ratio": 0.43,
+            "mean_eff_search_vocab": 331.6,
+            "greedy_12tok_repeat_rate": 0.0,
+            "sample_completion_0": "number of people who had been killed or injured in the attacks"
+          },
+          {
+            "config": "closed_loop_lam5",
+            "closed_loop": true,
+            "lam_pass": 5.0,
+            "lam_notch": 4.0,
+            "in_topic_ppl": 153.18,
+            "off_topic_ppl": 79.79,
+            "selectivity_ratio": 0.52,
+            "mean_eff_search_vocab": 208.0,
+            "greedy_12tok_repeat_rate": 0.06,
+            "sample_completion_0": "rate of the economy was so weak.\n\nThe problem"
+          },
+          {
+            "config": "closed_loop_lam8",
+            "closed_loop": true,
+            "lam_pass": 8.0,
+            "lam_notch": 5.0,
+            "in_topic_ppl": 162.92,
+            "off_topic_ppl": 102.97,
+            "selectivity_ratio": 0.63,
+            "mean_eff_search_vocab": 98.0,
+            "greedy_12tok_repeat_rate": 0.03,
+            "sample_completion_0": "ratio of the temperature to humidity was so low that it could"
+          }
+        ],
+        "summary_vs_raw": {
+          "best_closed_loop_config": "closed_loop_lam5",
+          "in_topic_ppl_delta_pct": -15.2,
+          "eff_vocab_delta_pct": -65.8,
+          "open_loop_lam7_repeat_rate": 0.69,
+          "closed_loop_lam8_repeat_rate": 0.03
+        }
+      },
+      "aerospace_control": {
+        "decoupling_audit": {
+          "u_syn_vs_u_top_fro": 1.1052152723407541e-16,
+          "u_top_vs_u_not_fro": 3.419827701440365e-17,
+          "u_syn_vs_u_not_fro": 2.276900055408244e-16,
+          "tolerance": 1e-12,
+          "status": "VERIFIED"
+        },
+        "sweep": [
+          {
+            "config": "raw_gpt2",
+            "closed_loop": false,
+            "lam_pass": 0.0,
+            "lam_notch": 0.0,
+            "in_topic_ppl": 482.25,
+            "off_topic_ppl": 281.2,
+            "selectivity_ratio": 0.58,
+            "mean_eff_search_vocab": 824.1,
+            "greedy_12tok_repeat_rate": 0.14,
+            "sample_completion_0": "government was forced to make a decision on whether to allow the"
+          },
+          {
+            "config": "open_loop_lam2",
+            "closed_loop": false,
+            "lam_pass": 2.0,
+            "lam_notch": 2.0,
+            "in_topic_ppl": 430.67,
+            "off_topic_ppl": 573.62,
+            "selectivity_ratio": 1.33,
+            "mean_eff_search_vocab": 425.9,
+            "greedy_12tok_repeat_rate": 0.42,
+            "sample_completion_0": "number of people who were in the top 10 were not in"
+          },
+          {
+            "config": "open_loop_lam4",
+            "closed_loop": false,
+            "lam_pass": 4.0,
+            "lam_notch": 4.0,
+            "in_topic_ppl": 441.88,
+            "off_topic_ppl": 1557.18,
+            "selectivity_ratio": 3.52,
+            "mean_eff_search_vocab": 228.6,
+            "greedy_12tok_repeat_rate": 0.36,
+            "sample_completion_0": "number of the two-time-tournament-winner,"
+          },
+          {
+            "config": "open_loop_lam7",
+            "closed_loop": false,
+            "lam_pass": 7.0,
+            "lam_notch": 5.0,
+            "in_topic_ppl": 563.99,
+            "off_topic_ppl": 5278.13,
+            "selectivity_ratio": 9.36,
+            "mean_eff_search_vocab": 98.4,
+            "greedy_12tok_repeat_rate": 0.64,
+            "sample_completion_0": "rate of the rate of the rate of the rate of the"
+          },
+          {
+            "config": "closed_loop_lam3",
+            "closed_loop": true,
+            "lam_pass": 3.0,
+            "lam_notch": 2.5,
+            "in_topic_ppl": 431.17,
+            "off_topic_ppl": 533.82,
+            "selectivity_ratio": 1.24,
+            "mean_eff_search_vocab": 390.7,
+            "greedy_12tok_repeat_rate": 0.03,
+            "sample_completion_0": "number of people who were in the top 10 were not included"
+          },
+          {
+            "config": "closed_loop_lam5",
+            "closed_loop": true,
+            "lam_pass": 5.0,
+            "lam_notch": 4.0,
+            "in_topic_ppl": 434.36,
+            "off_topic_ppl": 918.56,
+            "selectivity_ratio": 2.11,
+            "mean_eff_search_vocab": 243.4,
+            "greedy_12tok_repeat_rate": 0.03,
+            "sample_completion_0": "number of the two-time champions, and their respective positions"
+          },
+          {
+            "config": "closed_loop_lam8",
+            "closed_loop": true,
+            "lam_pass": 8.0,
+            "lam_notch": 5.0,
+            "in_topic_ppl": 489.93,
+            "off_topic_ppl": 1910.72,
+            "selectivity_ratio": 3.9,
+            "mean_eff_search_vocab": 126.2,
+            "greedy_12tok_repeat_rate": 0.06,
+            "sample_completion_0": "rate of the velocity change was so high that it is a"
+          }
+        ],
+        "summary_vs_raw": {
+          "best_closed_loop_config": "closed_loop_lam3",
+          "in_topic_ppl_delta_pct": -10.6,
+          "eff_vocab_delta_pct": -52.6,
+          "open_loop_lam7_repeat_rate": 0.64,
+          "closed_loop_lam8_repeat_rate": 0.06
+        }
+      },
+      "biomedical_clinical": {
+        "decoupling_audit": {
+          "u_syn_vs_u_top_fro": 1.2344012718931556e-16,
+          "u_top_vs_u_not_fro": 2.6468325158733748e-17,
+          "u_syn_vs_u_not_fro": 2.542970319779014e-16,
+          "tolerance": 1e-12,
+          "status": "VERIFIED"
+        },
+        "sweep": [
+          {
+            "config": "raw_gpt2",
+            "closed_loop": false,
+            "lam_pass": 0.0,
+            "lam_notch": 0.0,
+            "in_topic_ppl": 54.46,
+            "off_topic_ppl": 240.8,
+            "selectivity_ratio": 4.42,
+            "mean_eff_search_vocab": 499.9,
+            "greedy_12tok_repeat_rate": 0.14,
+            "sample_completion_0": "government was forced to make a decision on whether to allow the"
+          },
+          {
+            "config": "open_loop_lam2",
+            "closed_loop": false,
+            "lam_pass": 2.0,
+            "lam_notch": 2.0,
+            "in_topic_ppl": 54.05,
+            "off_topic_ppl": 386.15,
+            "selectivity_ratio": 7.14,
+            "mean_eff_search_vocab": 229.7,
+            "greedy_12tok_repeat_rate": 0.19,
+            "sample_completion_0": "number of people who had been in the hospital for a blood"
+          },
+          {
+            "config": "open_loop_lam4",
+            "closed_loop": false,
+            "lam_pass": 4.0,
+            "lam_notch": 4.0,
+            "in_topic_ppl": 60.53,
+            "off_topic_ppl": 767.48,
+            "selectivity_ratio": 12.68,
+            "mean_eff_search_vocab": 108.8,
+            "greedy_12tok_repeat_rate": 0.31,
+            "sample_completion_0": "number of people in the country was so low, and the"
+          },
+          {
+            "config": "open_loop_lam7",
+            "closed_loop": false,
+            "lam_pass": 7.0,
+            "lam_notch": 5.0,
+            "in_topic_ppl": 79.05,
+            "off_topic_ppl": 2092.49,
+            "selectivity_ratio": 26.47,
+            "mean_eff_search_vocab": 46.3,
+            "greedy_12tok_repeat_rate": 0.75,
+            "sample_completion_0": "level of the level of the level of the level of the"
+          },
+          {
+            "config": "closed_loop_lam3",
+            "closed_loop": true,
+            "lam_pass": 3.0,
+            "lam_notch": 2.5,
+            "in_topic_ppl": 53.45,
+            "off_topic_ppl": 361.86,
+            "selectivity_ratio": 6.77,
+            "mean_eff_search_vocab": 205.8,
+            "greedy_12tok_repeat_rate": 0.08,
+            "sample_completion_0": "number of people who were in the top 10 was so low"
+          },
+          {
+            "config": "closed_loop_lam5",
+            "closed_loop": true,
+            "lam_pass": 5.0,
+            "lam_notch": 4.0,
+            "in_topic_ppl": 55.88,
+            "off_topic_ppl": 517.45,
+            "selectivity_ratio": 9.26,
+            "mean_eff_search_vocab": 118.0,
+            "greedy_12tok_repeat_rate": 0.0,
+            "sample_completion_0": "number of people in the country was so low, and because"
+          },
+          {
+            "config": "closed_loop_lam8",
+            "closed_loop": true,
+            "lam_pass": 8.0,
+            "lam_notch": 5.0,
+            "in_topic_ppl": 62.87,
+            "off_topic_ppl": 891.1,
+            "selectivity_ratio": 14.17,
+            "mean_eff_search_vocab": 60.7,
+            "greedy_12tok_repeat_rate": 0.03,
+            "sample_completion_0": "level of the A-1, and in particular because it"
+          }
+        ],
+        "summary_vs_raw": {
+          "best_closed_loop_config": "closed_loop_lam3",
+          "in_topic_ppl_delta_pct": -1.9,
+          "eff_vocab_delta_pct": -58.8,
+          "open_loop_lam7_repeat_rate": 0.75,
+          "closed_loop_lam8_repeat_rate": 0.03
+        }
+      }
+    }
+  },
+  "bench_w3_lie_adjoint_backward": {
+    "fp64_grad_err_vs_eager": {
+      "gen_max_abs_err": 1.2434497875801753e-14,
+      "q4_max_abs_err": 8.881784197001252e-16,
+      "k4_max_abs_err": 8.881784197001252e-16,
+      "status": "VERIFIED"
+    },
+    "cpu_1thread_fwd_bwd_B4_H4_d64_T128": {
+      "transport_eager_autograd_ms": 104.82,
+      "transport_lie_adjoint_ms": 77.9,
+      "transport_speedup_pct": 25.7,
+      "rope_attn_ms": 15.57,
+      "spin4_attn_adjoint_ms": 94.68,
+      "spin4_over_rope_ratio": 6.08
+    }
+  },
+  "total_wall_s": 181.34
+}

@@ -64,6 +64,8 @@ const r4 = cliffordReorganizeJS('Quantum entanglement defies classical locality'
 assert(r4.status === 'UNKNOWN_VOCABULARY', 'Browser unknown vocab check failed');
 const r5 = cliffordReorganizeJS('Maryam morning wakes up in the');
 assert(r5.status === 'REORGANIZED_UNIQUE' && r5.canon === 'Maryam wakes up in the morning', 'Browser phrasal+proper noun reorg failed');
+const r6 = cliffordReorganizeJS('dog cat chased');
+assert(r6.status === 'AMBIGUOUS_CANDIDATES', 'Browser agent/patient role-swap safety check failed');
 console.log('NODE_JS_SPIN4_OK');
 """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
@@ -98,7 +100,23 @@ def p3_benchmark_json_check() -> None:
         raise RuntimeError("P3 FAILED: rope_tx must have >= params of spin4_tx for strict parameter matching")
     if b1["abelian_so2_tx"]["params"] != b1["spin4_tx"]["params"]:
         raise RuntimeError("P3 FAILED: abelian_so2_tx must match spin4_tx params exactly")
-    print("[P3 PASS] Verified v0.2.0 benchmark JSON schema, Abelian ablation, parameter parity & per-seed logs.")
+    # Also verify v0.3.0 wrapper & Lie-adjoint benchmarks JSON
+    wj = ROOT / "benchmarks" / "results" / "wrapper_benchmarks.json"
+    if not wj.exists():
+        raise RuntimeError(f"P3 FAILED: Missing {wj}")
+    wdata = json.loads(wj.read_text(encoding="utf-8"))
+    w1 = wdata["bench_w1_reorganizer_vs_baselines"]["methods"]["clifford_cln0_reorganizer"]
+    if w1["out_of_scope_false_garbage_pct"] > 0.0 or w1["ambiguous_role_swap_safe_pct"] < 100.0:
+        raise RuntimeError(f"P3 FAILED: Bench W1 safety invariants violated: {w1}")
+    w2_domains = wdata["bench_w2_gpt2_multidomain_subspace_filter"]["domains"]
+    for dname in ("thermo_hvac", "aerospace_control", "biomedical_clinical"):
+        audit = w2_domains[dname]["decoupling_audit"]
+        if audit["status"] != "VERIFIED" or audit["u_syn_vs_u_top_fro"] >= 1e-12:
+            raise RuntimeError(f"P3 FAILED: Bench W2 Gram-Schmidt decoupling failed for {dname}: {audit}")
+    w3 = wdata["bench_w3_lie_adjoint_backward"]["fp64_grad_err_vs_eager"]
+    if w3["status"] != "VERIFIED" or w3["gen_max_abs_err"] >= 1e-11:
+        raise RuntimeError(f"P3 FAILED: Bench W3 Lie-adjoint FP64 parity failed: {w3}")
+    print("[P3 PASS] Verified v0.2.0 + v0.3.0 benchmark JSON schemas, Abelian ablation, 3-domain GPT-2 filter & Lie-adjoint parity.")
 
 
 def p4_claims_and_plugin_manifest() -> None:
