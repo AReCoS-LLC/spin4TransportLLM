@@ -58,6 +58,10 @@ const r1 = cliffordReorganizeJS('John drinks water the');
 assert(r1.status === 'REORGANIZED_UNIQUE' && r1.canon === 'John drinks the water', 'Browser reorganizer failed');
 const r2 = cliffordReorganizeJS('John drinks brick the');
 assert(r2.status === 'GARBAGE_REJECTED', 'Browser garbage reject failed');
+const r3 = cliffordReorganizeJS('The pump sends water to the tank.');
+assert(r3.status === 'VALID_AS_IS', 'Browser valid engineering sentence failed');
+const r4 = cliffordReorganizeJS('Quantum entanglement defies classical locality');
+assert(r4.status === 'UNKNOWN_VOCABULARY', 'Browser unknown vocab check failed');
 console.log('NODE_JS_SPIN4_OK');
 """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:

@@ -485,25 +485,28 @@
           <div class="section-kicker">Clifford Cl(N,0) Input Repair &amp; Training-Data Curation</div>
           <h2>Reorganize Scrambled Sentences &amp; Flag Garbage Before Training or Inference</h2>
           <p class="lead">
-            When a noisy user prompt or corrupted training record produces a zero Clifford inner product (<code>&lt;B_in&dagger; D_struct&gt;&sub0; = 0</code>), role-constrained minimal-swap search recovers the unique canonical structure (<code>+1.0</code>), flags ambiguous ties without silently flipping meaning, or rejects unrecoverable garbage.
+            When a noisy user prompt or corrupted training record produces a zero Clifford inner product (<code>&lt;B<sub>in</sub>&dagger; D<sub>struct</sub>&gt;<sub>0</sub> = 0</code>), role-constrained minimal-swap search recovers the unique canonical structure (<code>+1.0</code>), flags ambiguous ties without silently flipping meaning, marks out-of-lexicon or out-of-grammar inputs honestly (<code>UNKNOWN_VOCABULARY</code> / <code>UNSUPPORTED_STRUCTURE</code>), or rejects proven garbage.
           </p>
         </div>
 
         <div class="studio-card">
           <div class="preset-row">
             <button class="preset-btn active" onclick="loadReorgPreset('John drinks water the', this)">Scrambled: &ldquo;John drinks water the&rdquo;</button>
-            <button class="preset-btn" onclick="loadReorgPreset('quickly John cold water the drinks', this)">6-Token Scrambled</button>
-            <button class="preset-btn" onclick="loadReorgPreset('they tree the water', this)">Polysemy: &ldquo;they tree the water&rdquo;</button>
+            <button class="preset-btn" onclick="loadReorgPreset('The sends pump water tank to the', this)">Engineering: &ldquo;The sends pump water tank to the&rdquo;</button>
+            <button class="preset-btn" onclick="loadReorgPreset('The pump sends water to the tank', this)">Valid: &ldquo;The pump sends water to the tank&rdquo;</button>
+            <button class="preset-btn" onclick="loadReorgPreset('Quantum entanglement defies classical locality', this)">Unfamiliar Vocab</button>
             <button class="preset-btn" onclick="loadReorgPreset('John drinks brick the', this)">Garbage: &ldquo;John drinks brick the&rdquo;</button>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
-            <input id="reorgInput" type="text" value="John drinks water the" aria-label="Scrambled sentence"
+            <input id="reorgInput" type="text" value="John drinks water the" placeholder="Type any sentence to test Clifford Cl(N,0) reorganization..." aria-label="Scrambled sentence"
+              onkeydown="if(event.key==='Enter') runBrowserReorganizer()"
               style="flex:1; min-width:260px; padding:12px 14px; border-radius:10px; border:1.5px solid #CBD5E1; font-family:var(--mono); font-size:1.02rem; font-weight:600; color:var(--navy);" />
             <button class="btn btn-primary btn-sm" onclick="runBrowserReorganizer()">Reorganize via Cl(N,0)</button>
+            <button class="btn btn-teal btn-sm" onclick="focusCustomReorg()">Try Your Own Sentence</button>
           </div>
           <div class="compare-grid" style="margin-bottom:0;">
             <div class="compare-col">
-              <div class="pane-kicker">Input Clifford Inner Product &lt;B_in&dagger; D_struct&gt;&sub0;</div>
+              <div class="pane-kicker">Input Clifford Inner Product &lt;B<sub>in</sub>&dagger; D<sub>struct</sub>&gt;<sub>0</sub></div>
               <div id="reorgInBadge" class="status-badge err">SCORE = 0.0 (MALFORMED ORDER)</div>
               <div id="reorgInDetail" style="font-family:var(--mono); font-size:0.88rem; color:var(--navy);"></div>
             </div>
@@ -1101,39 +1104,59 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
     // =========================================================================
     const REORG_LEX = {
       john:["Person"], mary:["Person"], ali:["Person"], sara:["Person"], they:["Person"], dog:["Person"], boy:["Person"],
-      cook:["Person","FoodVerb"], drinks:["LiquidVerb","Liquid"], pours:["LiquidVerb"], eats:["FoodVerb"], bakes:["FoodVerb"],
-      reads:["ReadVerb"], writes:["ReadVerb"], water:["Liquid","PlantVerb"], tree:["Botany"], flower:["Botany"],
+      cook:["Person","FoodVerb"],
+      pump:["Device","TransferVerb"], compressor:["Device"], fan:["Device"], valve:["Device"], motor:["Device"], heater:["Device"], chiller:["Device"],
+      tank:["Container"], pipe:["Container"], condenser:["Container"], evaporator:["Container"], boiler:["Container"], reservoir:["Container"], system:["Container"],
+      drinks:["LiquidVerb","Liquid"], pours:["LiquidVerb"], eats:["FoodVerb"], bakes:["FoodVerb"],
+      reads:["ReadVerb"], writes:["ReadVerb"], water:["Liquid","PlantVerb","Fluid"], tree:["Botany"], flower:["Botany"],
+      sends:["TransferVerb"], pumps:["TransferVerb"], moves:["TransferVerb"], transfers:["TransferVerb"], feeds:["TransferVerb"], delivers:["TransferVerb"],
+      heats:["ThermalVerb"], cools:["ThermalVerb"],
+      refrigerant:["Fluid"], air:["Fluid"], steam:["Fluid"], oil:["Fluid"], fluid:["Fluid"], coolant:["Fluid"],
       tea:["Liquid"], juice:["Liquid"], bread:["Food"], cake:["Food"], book:["Text","TravelVerb"], letter:["Text"],
-      flight:["Travel"], hotel:["Travel"], the:["Det"], a:["Det"], quickly:["Adv"], quietly:["Adv"],
-      cold:["Adj"], fresh:["Adj"], old:["Adj"], brick:["Inanimate"], rock:["Inanimate"]
+      flight:["Travel"], hotel:["Travel"],
+      to:["Prep"], into:["Prep"], from:["Prep"], through:["Prep"], in:["Prep"], on:["Prep"],
+      the:["Det"], a:["Det"], an:["Det"], quickly:["Adv"], quietly:["Adv"], slowly:["Adv"],
+      cold:["Adj"], fresh:["Adj"], hot:["Adj"], old:["Adj"], warm:["Adj"], brick:["Inanimate"], rock:["Inanimate"]
     };
     const REORG_TMPLS = [
       ["Person","LiquidVerb","Det","Liquid"], ["Person","FoodVerb","Det","Food"],
       ["Person","ReadVerb","Det","Text"], ["Person","PlantVerb","Det","Botany"], ["Person","TravelVerb","Det","Travel"],
+      ["Det","Device","ThermalVerb","Fluid"], ["Det","Device","TransferVerb","Fluid"],
+      ["Det","Device","ThermalVerb","Det","Fluid"], ["Det","Device","TransferVerb","Det","Fluid"],
       ["Person","Adv","LiquidVerb","Det","Liquid"], ["Person","Adv","FoodVerb","Det","Food"],
       ["Person","LiquidVerb","Det","Adj","Liquid"], ["Person","FoodVerb","Det","Adj","Food"],
-      ["Person","Adv","LiquidVerb","Det","Adj","Liquid"], ["Person","Adv","FoodVerb","Det","Adj","Food"]
+      ["Person","Adv","LiquidVerb","Det","Adj","Liquid"], ["Person","Adv","FoodVerb","Det","Adj","Food"],
+      ["Det","Device","TransferVerb","Fluid","Prep","Det","Container"],
+      ["Det","Device","TransferVerb","Liquid","Prep","Det","Container"],
+      ["Det","Device","TransferVerb","Det","Fluid","Prep","Det","Container"],
+      ["Det","Device","TransferVerb","Adj","Fluid","Prep","Det","Container"]
     ];
     function kendallSwaps(perm) {
       let inv = 0;
       for (let i = 0; i < perm.length; i++) for (let j = i + 1; j < perm.length; j++) if (perm[i] > perm[j]) inv++;
       return inv;
     }
+    function cleanTok(t) { return t.replace(/^[.,!?;:"'()\[\]{}]+|[.,!?;:"'()\[\]{}]+$/g, ""); }
     function cliffordReorganizeJS(sentence) {
-      const toks = String(sentence || "").trim().split(/\s+/).filter(Boolean);
+      const toks = String(sentence || "").trim().split(/\s+/).map(cleanTok).filter(Boolean);
       const n = toks.length;
+      if (n === 0) return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT", unknown: [] };
       const rsets = toks.map(t => REORG_LEX[t.toLowerCase()] || []);
-      if (n === 0 || rsets.some(r => r.length === 0)) {
-        return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT" };
+      const unknown = toks.filter((_, i) => rsets[i].length === 0);
+      if (unknown.length > 0) {
+        return { status: "UNKNOWN_VOCABULARY", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNKNOWN_VOCAB_PASS_TO_LLM", unknown };
       }
       for (const tmpl of REORG_TMPLS) {
         if (tmpl.length === n && tmpl.every((r, i) => rsets[i].includes(r))) {
-          return { status: "VALID_AS_IS", origScore: 1, canon: toks.join(" "), swaps: 0, flag: "PASS_VALID_STRUCTURE" };
+          return { status: "VALID_AS_IS", origScore: 1, canon: toks.join(" "), swaps: 0, flag: "PASS_VALID_STRUCTURE", unknown: [] };
         }
       }
+      const matching = REORG_TMPLS.filter(t => t.length === n);
+      if (matching.length === 0) {
+        return { status: "UNSUPPORTED_STRUCTURE", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM", unknown: [] };
+      }
       const found = new Map();
-      for (const tmpl of REORG_TMPLS) {
-        if (tmpl.length !== n) continue;
+      for (const tmpl of matching) {
         const compat = tmpl.map(r => toks.map((_, i) => i).filter(i => rsets[i].includes(r)));
         if (compat.some(c => c.length === 0)) continue;
         const used = new Array(n).fill(false), assign = new Array(n).fill(-1);
@@ -1150,15 +1173,20 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
         })(0);
       }
       if (found.size === 0) {
-        return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT" };
+        const hasInan = rsets.some(r => r.includes("Inanimate"));
+        const hasVerb = rsets.some(r => r.some(x => x.endsWith("Verb")));
+        if (hasInan || !hasVerb) {
+          return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT", unknown: [] };
+        }
+        return { status: "UNSUPPORTED_STRUCTURE", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM", unknown: [] };
       }
       const ranked = Array.from(found.entries()).sort((a, b) => a[1] - b[1]);
       const minSw = ranked[0][1];
       const tied = ranked.filter(x => x[1] === minSw);
       if (tied.length === 1) {
-        return { status: "REORGANIZED_UNIQUE", origScore: 0, canon: tied[0][0], swaps: minSw, flag: "FLAG_REORGANIZED_UNIQUE_RECOVERED" };
+        return { status: "REORGANIZED_UNIQUE", origScore: 0, canon: tied[0][0], swaps: minSw, flag: "FLAG_REORGANIZED_UNIQUE_RECOVERED", unknown: [] };
       }
-      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: tied.map(x => x[0]).join("  |  "), swaps: minSw, flag: "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM" };
+      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: tied.map(x => x[0]).join("  |  "), swaps: minSw, flag: "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM", unknown: [] };
     }
     function loadReorgPreset(txt, btn) {
       document.querySelectorAll("#reorganizer .preset-btn").forEach(b => b.classList.remove("active"));
@@ -1166,20 +1194,36 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       document.getElementById("reorgInput").value = txt;
       runBrowserReorganizer();
     }
+    function focusCustomReorg() {
+      const inp = document.getElementById("reorgInput");
+      document.querySelectorAll("#reorganizer .preset-btn").forEach(b => b.classList.remove("active"));
+      inp.value = "";
+      inp.focus();
+    }
     function runBrowserReorganizer() {
       const inp = document.getElementById("reorgInput").value;
       const r = cliffordReorganizeJS(inp);
       const ib = document.getElementById("reorgInBadge");
-      ib.className = "status-badge " + (r.origScore > 0 ? "ok" : "err");
-      ib.textContent = r.origScore > 0 ? "SCORE = +1.0 (VALID BLADE)" : "SCORE = 0.0 (SCRAMBLED / INVALID)";
+      ib.className = "status-badge " + (r.origScore > 0 ? "ok" : (r.status === "UNKNOWN_VOCABULARY" || r.status === "UNSUPPORTED_STRUCTURE" ? "warn" : "err"));
+      ib.textContent = r.origScore > 0 ? "SCORE = +1.0 (VALID BLADE)" : "SCORE = 0.0 (NO DIRECT TEMPLATE MATCH)";
       document.getElementById("reorgInDetail").textContent = `"${inp.trim()}"`;
       const ob = document.getElementById("reorgOutBadge");
-      ob.className = "status-badge " + (r.status === "GARBAGE_REJECTED" ? "err" : (r.status === "AMBIGUOUS_CANDIDATES" ? "warn" : "ok"));
+      const cls = r.status === "GARBAGE_REJECTED" ? "err" : (r.status === "VALID_AS_IS" || r.status === "REORGANIZED_UNIQUE" ? "ok" : "warn");
+      ob.className = "status-badge " + cls;
       ob.textContent = `${r.status} · ${r.flag}`;
-      document.getElementById("reorgOutDetail").textContent = r.canon ? `"${r.canon}"` : "No valid orthogonal blade exists (rejected)";
-      document.getElementById("reorgOutNote").textContent = r.swaps !== null
-        ? `Canonical Clifford score = +1.0 · Minimal Kendall-tau swaps = ${r.swaps}.`
-        : "Safe to skip during training curation or flag to the user as malformed input.";
+      if (r.status === "UNKNOWN_VOCABULARY") {
+        document.getElementById("reorgOutDetail").textContent = `Unknown tokens: [${r.unknown.join(", ")}]`;
+        document.getElementById("reorgOutNote").textContent = "Not rejected as garbage — pass to LLM or extend the domain lexicon via add_words().";
+      } else if (r.status === "UNSUPPORTED_STRUCTURE") {
+        document.getElementById("reorgOutDetail").textContent = "Sentence pattern outside active template set";
+        document.getElementById("reorgOutNote").textContent = "Not rejected as garbage — pass to LLM or register template via add_template().";
+      } else if (r.canon) {
+        document.getElementById("reorgOutDetail").textContent = `"${r.canon}"`;
+        document.getElementById("reorgOutNote").textContent = `Canonical Clifford score = +1.0 · Minimal Kendall-tau swaps = ${r.swaps}.`;
+      } else {
+        document.getElementById("reorgOutDetail").textContent = "No valid orthogonal blade exists in domain grammar";
+        document.getElementById("reorgOutNote").textContent = "Proven selectional/structural violation — safe to skip during training curation or flag to user.";
+      }
     }
 
     // Export hooks for automated Node.js pre-publish verification

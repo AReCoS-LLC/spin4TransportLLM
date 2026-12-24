@@ -10,15 +10,20 @@ Clifford inner product vanishes (<B_in^dagger * D_struct>_0 == 0), this module:
   2. When the input scores 0.0 (malformed / scrambled word order), solves the
      minimum-inversion-distance (Kendall-tau) valid role-slot assignment to find
      every minimal-swap permutation pi such that <B_{pi(in)}^dagger * D_struct>_0 == +1.
-  3. Distinguishes 4 mathematically rigorous outcomes (zero silent guessing):
+  3. Distinguishes 6 honest, non-false-alarm outcomes (NEVER falsely calling
+     unfamiliar valid English "garbage"):
        - VALID_AS_IS          : input already matches D_struct (+1.0, 0 swaps)
        - REORGANIZED_UNIQUE   : unique minimal-swap reorganization exists (+1.0)
        - AMBIGUOUS_CANDIDATES : multiple distinct valid reorganizations tie at min swaps
                                 (flags the LLM/user to disambiguate rather than flipping meaning!)
-       - GARBAGE_REJECTED     : no permutation yields a valid blade (0.0 -> drop from training!)
+       - UNKNOWN_VOCABULARY   : one or more tokens are outside the active lexicon
+                                (lists unknown_tokens; never falsely labeled garbage)
+       - UNSUPPORTED_STRUCTURE: all tokens are known, but the sentence length or clause
+                                pattern lies outside the active template grammar
+       - GARBAGE_REJECTED     : all tokens known & length/domain covered, yet no valid
+                                permutation exists (e.g. "John drinks brick the")
 
-Works for both (a) fixing noisy/scrambled user prompts before LLM inference and
-(b) curating/flagging noisy training data before spending GPU steps on garbage text.
+Supports dynamic lexicon/template extension via `add_words()` and `add_template()`.
 """
 
 from __future__ import annotations
@@ -27,61 +32,91 @@ from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 
-# Default polysemous English role lexicon (multi-role support: e.g. 'water', 'cook', 'book', 'drinks')
+# Default polysemous English + technical role lexicon (dynamically extendable via add_words)
 DEFAULT_LEXICON: Dict[str, List[str]] = {
-    # Persons / Agents
+    # Persons / Agents / Components
     "john": ["Person"], "mary": ["Person"], "ali": ["Person"], "sara": ["Person"],
     "omar": ["Person"], "elena": ["Person"], "dog": ["Person"], "cat": ["Person"],
     "boy": ["Person"], "girl": ["Person"], "chef": ["Person"], "they": ["Person"],
     "cook": ["Person", "FoodVerb"],
+    "pump": ["Device", "TransferVerb"], "compressor": ["Device"], "fan": ["Device"],
+    "valve": ["Device"], "motor": ["Device"], "heater": ["Device"], "chiller": ["Device"],
+    "sensor": ["Device"], "controller": ["Device"], "engine": ["Device"],
+    # Containers / Destinations / Engineering Nouns
+    "tank": ["Container"], "pipe": ["Container"], "condenser": ["Container"],
+    "evaporator": ["Container"], "boiler": ["Container"], "reservoir": ["Container"],
+    "chamber": ["Container"], "manifold": ["Container"], "loop": ["Container"],
+    "system": ["Container"], "room": ["Container"], "duct": ["Container"],
     # Verbs (including polysemous noun/verb forms)
     "drinks": ["LiquidVerb", "Liquid"], "drink": ["LiquidVerb", "Liquid"],
     "pours": ["LiquidVerb"], "sips": ["LiquidVerb"],
     "eats": ["FoodVerb"], "bakes": ["FoodVerb"], "cooks": ["FoodVerb"],
     "reads": ["ReadVerb"], "writes": ["ReadVerb"],
-    "waters": ["PlantVerb"], "water": ["Liquid", "PlantVerb"],
+    "waters": ["PlantVerb"], "water": ["Liquid", "PlantVerb", "Fluid"],
     "plants": ["PlantVerb", "Botany"], "plant": ["Botany", "PlantVerb"],
     "books": ["TravelVerb", "Text"], "book": ["Text", "TravelVerb"],
     "chased": ["ActionVerb"], "bit": ["ActionVerb"], "saw": ["ActionVerb"], "helped": ["ActionVerb"],
-    # Objects
+    "sends": ["TransferVerb"], "pumps": ["TransferVerb"], "moves": ["TransferVerb"],
+    "transfers": ["TransferVerb"], "feeds": ["TransferVerb"], "delivers": ["TransferVerb"],
+    "supplies": ["TransferVerb"], "carries": ["TransferVerb"], "routes": ["TransferVerb"],
+    "heats": ["ThermalVerb"], "cools": ["ThermalVerb"], "compresses": ["ThermalVerb"],
+    # Objects / Fluids / Substances
     "tea": ["Liquid"], "juice": ["Liquid"], "milk": ["Liquid"], "coffee": ["Liquid"],
+    "refrigerant": ["Fluid"], "air": ["Fluid"], "steam": ["Fluid"], "oil": ["Fluid"],
+    "coolant": ["Fluid"], "gas": ["Fluid"], "fluid": ["Fluid"], "heat": ["Fluid"],
     "bread": ["Food"], "cake": ["Food"], "rice": ["Food"], "soup": ["Food"], "apple": ["Food"],
     "letter": ["Text"], "note": ["Text"], "paper": ["Text"], "report": ["Text"],
     "tree": ["Botany"], "flower": ["Botany"], "garden": ["Botany"],
     "flight": ["Travel"], "hotel": ["Travel"], "ticket": ["Travel"],
-    # Function words & modifiers
+    # Prepositions, Determiners & Modifiers
+    "to": ["Prep"], "into": ["Prep"], "from": ["Prep"], "through": ["Prep"],
+    "in": ["Prep"], "on": ["Prep"], "toward": ["Prep"],
     "the": ["Det"], "a": ["Det"], "an": ["Det"],
-    "quickly": ["Adv"], "quietly": ["Adv"], "slowly": ["Adv"],
-    "cold": ["Adj"], "fresh": ["Adj"], "hot": ["Adj"], "old": ["Adj"], "big": ["Adj"],
+    "quickly": ["Adv"], "quietly": ["Adv"], "slowly": ["Adv"], "steadily": ["Adv"],
+    "cold": ["Adj"], "fresh": ["Adj"], "hot": ["Adj"], "old": ["Adj"], "big": ["Adj"], "warm": ["Adj"],
     "brick": ["Inanimate"], "concrete": ["Inanimate"], "rock": ["Inanimate"],
 }
 
 # Exact structural role templates encoded as Clifford Cl(N,0) slot-indexed blades
 DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
+    # 3-slot bare SVO ("John chased Mary")
+    ("Person", "ActionVerb", "Person"),
     # 4-slot canonical SVO: Person Verb Det Obj
     ("Person", "LiquidVerb", "Det", "Liquid"),
     ("Person", "FoodVerb", "Det", "Food"),
     ("Person", "ReadVerb", "Det", "Text"),
     ("Person", "PlantVerb", "Det", "Botany"),
     ("Person", "TravelVerb", "Det", "Travel"),
-    # 5-slot with Determiner on Subject ("the cook drinks the tea") or Adverb ("John quickly drinks the water")
+    # 4-slot engineering SVO ("the pump heats water", "the heater cools air")
+    ("Det", "Device", "ThermalVerb", "Fluid"),
+    ("Det", "Device", "TransferVerb", "Fluid"),
+    # 5-slot with Determiner on Subject or Adverb/Adjective
     ("Det", "Person", "LiquidVerb", "Det", "Liquid"),
     ("Det", "Person", "FoodVerb", "Det", "Food"),
     ("Det", "Person", "ReadVerb", "Det", "Text"),
     ("Det", "Person", "ActionVerb", "Det", "Person"),
+    ("Det", "Device", "ThermalVerb", "Det", "Fluid"),
+    ("Det", "Device", "TransferVerb", "Det", "Fluid"),
     ("Person", "Adv", "LiquidVerb", "Det", "Liquid"),
     ("Person", "Adv", "FoodVerb", "Det", "Food"),
     ("Person", "Adv", "ReadVerb", "Det", "Text"),
-    # 5-slot with Adjective on Object ("John drinks the cold water")
     ("Person", "LiquidVerb", "Det", "Adj", "Liquid"),
     ("Person", "FoodVerb", "Det", "Adj", "Food"),
     ("Person", "ReadVerb", "Det", "Adj", "Text"),
-    # 6-slot with Adverb + Adjective ("John quickly drinks the cold water")
+    # 6-slot with Adverb + Adjective
     ("Person", "Adv", "LiquidVerb", "Det", "Adj", "Liquid"),
     ("Person", "Adv", "FoodVerb", "Det", "Adj", "Food"),
     ("Person", "Adv", "ReadVerb", "Det", "Adj", "Text"),
-    # 3-slot bare SVO ("John chased Mary")
-    ("Person", "ActionVerb", "Person"),
+    # 7-slot Transfer + Prepositional Phrase ("The pump sends water to the tank")
+    ("Det", "Device", "TransferVerb", "Fluid", "Prep", "Det", "Container"),
+    ("Det", "Device", "TransferVerb", "Liquid", "Prep", "Det", "Container"),
+    ("Person", "TransferVerb", "Fluid", "Prep", "Det", "Container"),
+    # 8-slot Transfer + Det Fluid + PP ("The pump sends the water to the tank")
+    ("Det", "Device", "TransferVerb", "Det", "Fluid", "Prep", "Det", "Container"),
+    ("Det", "Device", "TransferVerb", "Det", "Liquid", "Prep", "Det", "Container"),
+    # 8-slot with Adjective on Fluid ("The pump sends cold water to the tank")
+    ("Det", "Device", "TransferVerb", "Adj", "Fluid", "Prep", "Det", "Container"),
+    ("Det", "Device", "TransferVerb", "Adj", "Liquid", "Prep", "Det", "Container"),
 ]
 
 
@@ -108,6 +143,10 @@ def _kendall_tau_swaps(perm: Sequence[int]) -> int:
     return inv
 
 
+def _clean_token(tok: str) -> str:
+    return tok.strip(".,!?;:\"'()[]{}").lower()
+
+
 @dataclass(frozen=True)
 class ReorgCandidate:
     tokens: Tuple[str, ...]
@@ -118,7 +157,7 @@ class ReorgCandidate:
 
 @dataclass(frozen=True)
 class ReorgResult:
-    status: str  # VALID_AS_IS | REORGANIZED_UNIQUE | AMBIGUOUS_CANDIDATES | GARBAGE_REJECTED
+    status: str  # VALID_AS_IS | REORGANIZED_UNIQUE | AMBIGUOUS_CANDIDATES | UNKNOWN_VOCABULARY | UNSUPPORTED_STRUCTURE | GARBAGE_REJECTED
     original_tokens: Tuple[str, ...]
     original_clifford_score: float
     canonical_tokens: Optional[Tuple[str, ...]]
@@ -126,6 +165,7 @@ class ReorgResult:
     min_swaps: Optional[int]
     llm_flag: str
     candidates: Tuple[ReorgCandidate, ...]
+    unknown_tokens: Tuple[str, ...] = ()
 
     def to_dict(self) -> Dict:
         return {
@@ -136,6 +176,7 @@ class ReorgResult:
             "canonical_clifford_score": self.canonical_clifford_score,
             "min_swaps": self.min_swaps,
             "llm_flag": self.llm_flag,
+            "unknown_tokens": list(self.unknown_tokens),
             "candidates": [
                 {
                     "sentence": " ".join(c.tokens),
@@ -160,13 +201,31 @@ class CliffordSentenceReorganizer:
             k.lower(): tuple(v) for k, v in (lexicon or DEFAULT_LEXICON).items()
         }
         self.templates: List[Tuple[str, ...]] = [tuple(t) for t in (templates or DEFAULT_TEMPLATES)]
-
-        # Assign unique orthogonal basis bit indices to every (slot, role) pair in Cl(N,0)
         self._slot_id: Dict[Tuple[int, str], int] = {}
         self._template_blades: Dict[int, Tuple[str, ...]] = {}
         for tmpl in self.templates:
-            mask = self._make_template_mask(tmpl)
-            self._template_blades[mask] = tmpl
+            self._register_template(tmpl)
+
+    def _register_template(self, tmpl: Tuple[str, ...]) -> None:
+        mask = self._make_template_mask(tmpl)
+        self._template_blades[mask] = tmpl
+
+    def add_words(self, entries: Mapping[str, Sequence[str]]) -> None:
+        """Dynamically extend the role lexicon without rebuilding the reorganizer."""
+        for word, roles in entries.items():
+            key = word.lower()
+            existing = list(self.lexicon.get(key, ()))
+            for r in roles:
+                if r not in existing:
+                    existing.append(r)
+            self.lexicon[key] = tuple(existing)
+
+    def add_template(self, template: Sequence[str]) -> None:
+        """Dynamically add a new orthogonal structural role template blade to D_struct."""
+        tmpl = tuple(template)
+        if tmpl not in self.templates:
+            self.templates.append(tmpl)
+            self._register_template(tmpl)
 
     def _get_slot_bit(self, pos: int, role: str) -> int:
         key = (pos, role)
@@ -181,15 +240,11 @@ class CliffordSentenceReorganizer:
         return mask
 
     def token_roles(self, token: str) -> Tuple[str, ...]:
-        """Return all valid roles for `token` (multi-role polysemy supported)."""
-        return self.lexicon.get(token.lower(), ())
+        """Return all valid roles for `token` (multi-role polysemy supported; strips edge punctuation)."""
+        return self.lexicon.get(_clean_token(token), ())
 
     def clifford_score(self, tokens: Sequence[str]) -> Tuple[float, Optional[Tuple[str, ...]]]:
-        """Compute exact scalar inner product <B_in^dagger * D_struct>_0 in Cl(N,0).
-
-        Returns ``(+1.0, matched_template)`` if ANY valid polysemous role assignment
-        of `tokens` forms a blade present in D_struct; otherwise ``(0.0, None)``.
-        """
+        """Compute exact scalar inner product <B_in^dagger * D_struct>_0 in Cl(N,0)."""
         n = len(tokens)
         role_sets = [self.token_roles(t) for t in tokens]
         if any(len(rs) == 0 for rs in role_sets):
@@ -199,7 +254,6 @@ class CliffordSentenceReorganizer:
             if len(tmpl) != n:
                 continue
             if all(tmpl[pos] in role_sets[pos] for pos in range(n)):
-                # Exact Clifford blade reversion check: B_in^dagger * B_tmpl == +1 (scalar mask 0)
                 b_in = self._make_template_mask(tmpl)
                 _, xor_m = _blade_product_sign(b_in, mask_tmpl)
                 if xor_m == 0:
@@ -207,13 +261,35 @@ class CliffordSentenceReorganizer:
         return 0.0, None
 
     def reorganize(self, tokens: Sequence[str], *, max_candidates: int = 8) -> ReorgResult:
-        """Check exact Cl(N,0) structure; if 0.0, search minimal-swap valid reorganizations.
-
-        Uses role-constrained backtracking (polynomial pruning via role-slot compatibility
-        rather than blind L! enumeration) and ranks by minimum Kendall-tau swap distance.
-        """
-        toks = tuple(tokens)
+        """Check exact Cl(N,0) structure; distinguish unfamiliar vocab/structures from garbage."""
+        toks = tuple(t.strip(".,!?;:\"'()[]{}") for t in tokens if t.strip(".,!?;:\"'()[]{}"))
         n = len(toks)
+        if n == 0:
+            return ReorgResult(
+                status="GARBAGE_REJECTED",
+                original_tokens=toks,
+                original_clifford_score=0.0,
+                canonical_tokens=None,
+                canonical_clifford_score=0.0,
+                min_swaps=None,
+                llm_flag="FLAG_GARBAGE_SKIP_OR_REJECT",
+                candidates=(),
+            )
+
+        unknown = tuple(t for t in toks if len(self.token_roles(t)) == 0)
+        if unknown:
+            return ReorgResult(
+                status="UNKNOWN_VOCABULARY",
+                original_tokens=toks,
+                original_clifford_score=0.0,
+                canonical_tokens=None,
+                canonical_clifford_score=0.0,
+                min_swaps=None,
+                llm_flag="FLAG_UNKNOWN_VOCAB_PASS_TO_LLM_OR_EXTEND_LEXICON",
+                candidates=(),
+                unknown_tokens=unknown,
+            )
+
         orig_score, orig_tmpl = self.clifford_score(toks)
         if orig_score > 0.5 and orig_tmpl is not None:
             cand = ReorgCandidate(tokens=toks, template=orig_tmpl, swaps=0, clifford_score=1.0)
@@ -228,30 +304,27 @@ class CliffordSentenceReorganizer:
                 candidates=(cand,),
             )
 
-        role_sets = [set(self.token_roles(t)) for t in toks]
-        if n == 0 or any(len(rs) == 0 for rs in role_sets):
+        matching_tmpls = [t for t in self.templates if len(t) == n]
+        if not matching_tmpls:
             return ReorgResult(
-                status="GARBAGE_REJECTED",
+                status="UNSUPPORTED_STRUCTURE",
                 original_tokens=toks,
                 original_clifford_score=0.0,
                 canonical_tokens=None,
                 canonical_clifford_score=0.0,
                 min_swaps=None,
-                llm_flag="FLAG_GARBAGE_SKIP_OR_REJECT",
+                llm_flag="FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM",
                 candidates=(),
             )
 
-        # Role-constrained search over matching-length templates (prunes invalid branches immediately)
+        role_sets = [set(self.token_roles(t)) for t in toks]
         found: Dict[Tuple[str, ...], ReorgCandidate] = {}
-        matching_tmpls = [t for t in self.templates if len(t) == n]
 
         for tmpl in matching_tmpls:
-            # Precompute compatible input indices per target slot
             compat: List[List[int]] = [[i for i in range(n) if tmpl[s] in role_sets[i]] for s in range(n)]
             if any(len(c) == 0 for c in compat):
                 continue
 
-            # Order slots by fewest compatible tokens first (MRV heuristic)
             slot_order = sorted(range(n), key=lambda s: len(compat[s]))
             assign = [-1] * n
             used = [False] * n
@@ -280,14 +353,28 @@ class CliffordSentenceReorganizer:
             _dfs(0)
 
         if not found:
+            # Distinguish proven selectional/structural garbage vs unsupported role-combo
+            has_inanimate = any("Inanimate" in rs for rs in role_sets)
+            has_verb = any(any(r.endswith("Verb") for r in rs) for rs in role_sets)
+            if has_inanimate or not has_verb:
+                return ReorgResult(
+                    status="GARBAGE_REJECTED",
+                    original_tokens=toks,
+                    original_clifford_score=0.0,
+                    canonical_tokens=None,
+                    canonical_clifford_score=0.0,
+                    min_swaps=None,
+                    llm_flag="FLAG_GARBAGE_SKIP_OR_REJECT",
+                    candidates=(),
+                )
             return ReorgResult(
-                status="GARBAGE_REJECTED",
+                status="UNSUPPORTED_STRUCTURE",
                 original_tokens=toks,
                 original_clifford_score=0.0,
                 canonical_tokens=None,
                 canonical_clifford_score=0.0,
                 min_swaps=None,
-                llm_flag="FLAG_GARBAGE_SKIP_OR_REJECT",
+                llm_flag="FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM",
                 candidates=(),
             )
 
@@ -308,7 +395,6 @@ class CliffordSentenceReorganizer:
                 candidates=tuple(ranked[:max_candidates]),
             )
 
-        # Multiple semantically distinct valid reorganizations tie at minimum swaps!
         return ReorgResult(
             status="AMBIGUOUS_CANDIDATES",
             original_tokens=toks,
@@ -322,9 +408,17 @@ class CliffordSentenceReorganizer:
 
     def curate_training_corpus(self, sentences: Sequence[Sequence[str]]) -> Dict:
         """Pre-filter and canonicalize a noisy corpus before LLM training."""
-        stats = {"VALID_AS_IS": 0, "REORGANIZED_UNIQUE": 0, "AMBIGUOUS_CANDIDATES": 0, "GARBAGE_REJECTED": 0}
+        stats = {
+            "VALID_AS_IS": 0,
+            "REORGANIZED_UNIQUE": 0,
+            "AMBIGUOUS_CANDIDATES": 0,
+            "UNKNOWN_VOCABULARY": 0,
+            "UNSUPPORTED_STRUCTURE": 0,
+            "GARBAGE_REJECTED": 0,
+        }
         curated: List[Tuple[str, ...]] = []
         flagged_ambiguous: List[Dict] = []
+        pass_through_unverified: List[Dict] = []
         rejected: List[str] = []
         for s in sentences:
             r = self.reorganize(s)
@@ -333,6 +427,8 @@ class CliffordSentenceReorganizer:
                 curated.append(r.canonical_tokens)
             elif r.status == "AMBIGUOUS_CANDIDATES":
                 flagged_ambiguous.append(r.to_dict())
+            elif r.status in ("UNKNOWN_VOCABULARY", "UNSUPPORTED_STRUCTURE"):
+                pass_through_unverified.append(r.to_dict())
             else:
                 rejected.append(" ".join(r.original_tokens))
         return {
@@ -341,5 +437,6 @@ class CliffordSentenceReorganizer:
             "curated_clean_count": len(curated),
             "curated_sentences": [" ".join(c) for c in curated],
             "flagged_ambiguous": flagged_ambiguous,
+            "pass_through_unverified": pass_through_unverified,
             "rejected_garbage": rejected,
         }

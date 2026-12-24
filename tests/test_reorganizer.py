@@ -124,6 +124,29 @@ class TestCliffordSentenceReorganizer(unittest.TestCase):
         self.assertIsNone(r_tie.canonical_tokens)
         self.assertEqual(len(r_tie.candidates), 2)
 
+    def test_pump_sends_water_to_the_tank_valid_and_recoverable(self) -> None:
+        r_ok = self.reorg.reorganize("The pump sends water to the tank.".split())
+        self.assertEqual(r_ok.status, "VALID_AS_IS")
+        self.assertEqual(r_ok.original_clifford_score, 1.0)
+
+        r_scr = self.reorg.reorganize("The sends pump water tank to the".split())
+        self.assertEqual(r_scr.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r_scr.canonical_tokens, ("The", "pump", "sends", "water", "to", "the", "tank"))
+
+    def test_unknown_vocab_and_unsupported_structure_never_labeled_garbage(self) -> None:
+        r_unk = self.reorg.reorganize("Quantum entanglement defies classical locality".split())
+        self.assertEqual(r_unk.status, "UNKNOWN_VOCABULARY")
+        self.assertIn("Quantum", r_unk.unknown_tokens)
+
+        r_unsup = self.reorg.reorganize("John drinks the cold fresh old water quickly slowly quietly".split())
+        self.assertEqual(r_unsup.status, "UNSUPPORTED_STRUCTURE")
+
+    def test_dynamic_lexicon_and_template_extension(self) -> None:
+        custom = CliffordSentenceReorganizer()
+        custom.add_words({"turbine": ["Device"], "expands": ["ThermalVerb"]})
+        r = custom.reorganize("The turbine expands steam".split())
+        self.assertEqual(r.status, "VALID_AS_IS")
+
     def test_garbage_rejected_cleanly(self) -> None:
         r1 = self.reorg.reorganize(["John", "drinks", "brick", "the"])
         self.assertEqual(r1.status, "GARBAGE_REJECTED")
