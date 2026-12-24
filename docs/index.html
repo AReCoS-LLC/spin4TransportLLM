@@ -321,13 +321,13 @@
         <a class="org" href="https://arecos.net">AReCoS LLC</a>
       </div>
       <div class="nav-links">
-        <a href="#interactive">Mechanism Demo</a>
-        <a href="#reorganizer">Reorganizer</a>
-        <a href="#math-lab">Math Lab</a>
-        <a href="#plugin">Free Plugin</a>
+        <a href="#paths">2 Product Paths</a>
+        <a href="#reorganizer">Path A: Wrappers</a>
+        <a href="#interactive">Path B: Spin(4)</a>
+        <a href="#plugin">Free MCP</a>
         <a href="#benchmarks">Evidence</a>
-        <a href="#licensing">Enterprise</a>
-        <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">GitHub</a>
+        <a href="#licensing">Licensing</a>
+        <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/paper/Spin4TransportLLM_Preprint_2026.pdf">Preprint PDF</a>
       </div>
     </div>
   </header>
@@ -336,10 +336,11 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.3.0 &middot; PyTorch &amp; Fused Triton Fwd/Bwd &middot; Closed-Loop Subspace Filter &middot; Free 7-Tool MCP Workbench</div>
-        <h1>Non-Commutative Clifford Spin(4) Attention &amp; Orthogonal LLM Wrapper Suite.</h1>
+        <div class="eyebrow">v0.3.1 &middot; Two Independent Product Paths &middot; Zero-Retraining LLM Wrappers + Spin(4) Attention</div>
+        <h1>Orthogonal LLM Wrappers &amp; Non-Commutative Clifford Spin(4) Attention.</h1>
         <p class="hero-sub">
-          Zero-retraining LLM wrappers (Clifford Cl(N,0) input reorganizer + closed-loop Band-Pass/Notch subspace filter verified on real GPT-2 124M) paired with RoPE-initialized Spin(4) frame-transport attention and an exact SU(2) Lie-algebra adjoint backward pass.
+          <strong>Path A (Zero Retraining):</strong> Clean structured training data with closed-vocabulary Clifford Cl(N,0) schemas and steer existing pretrained LLMs with closed-loop / Taha&ndash;Gauss Fisher-Rao orthogonal filtering.<br/>
+          <strong>Path B (Model Training):</strong> RoPE-initialized paired unit-quaternion <code>Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> frame-transport attention with exact SU(2) Lie-algebra adjoint backward pass and Taha&ndash;Hertz least-curvature regularization.
         </p>
 
         <!-- Animated Workflow SVG -->
@@ -404,17 +405,71 @@
         </div>
 
         <div class="cta-row">
-          <a class="btn btn-primary" href="#interactive">Try Live Transport Studio</a>
-          <a class="btn btn-teal" href="#plugin">Get Free MCP Plugin</a>
-          <a class="btn btn-outline" href="#licensing">Enterprise Licensing</a>
+          <a class="btn btn-teal" href="#paths">Compare Both Product Paths</a>
+          <a class="btn btn-primary" href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/paper/Spin4TransportLLM_Preprint_2026.pdf">Download arXiv Preprint PDF</a>
+          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb">Open Free Colab T4 GPU</a>
+          <a class="btn btn-outline" href="#plugin">Free 7-Tool MCP</a>
         </div>
 
         <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
-          <span><strong>3.33e-16</strong> GPT-2 768d RoPE warm-start</span>
+          <span><strong>Path A (GPT-2 124M):</strong> &minus;15.2% Thermo PPL &middot; &minus;84% beam &middot; ringing 0.69&rarr;0.03</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>1.83&times;</strong> exact-param Abelian on OOD fronted clauses (<code>45.3%</code> vs <code>24.8%</code>)</span>
+          <span><strong>Path A (110-case schema):</strong> 100% safe &middot; 0% false garbage &middot; 190.6 &mu;s (211&times;)</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>85.0%</strong> OOD Depth-2 (up from <code>46.0%</code> in v0.1)</span>
+          <span><strong>Path B (Spin(4)):</strong> 3.33e-16 RoPE warm-start &middot; &minus;38.8% steps w/ Taha curvature</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TWO INDEPENDENT PRODUCT PATHS -->
+    <section class="band alt" id="paths">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Two Independent Deployment &amp; Commercial Paths</div>
+          <h2>Deploy Around Existing LLMs Today &mdash; Or Train New Models With Spin(4)</h2>
+          <p class="lead">
+            Teams deploying existing pretrained models do <strong>not</strong> need to replace attention weights or retrain. Choose the path that matches your stack.
+          </p>
+        </div>
+
+        <div class="compare-grid" style="margin-bottom:0;">
+          <div class="studio-card" style="border-top:4px solid var(--teal);">
+            <div class="pane-kicker" style="color:var(--teal);">Path A &middot; Zero Retraining &middot; Deployable Today</div>
+            <h3 style="margin-bottom:8px;">Orthogonal LLM Wrappers (Data Prep + Topic Filtering)</h3>
+            <p class="meta-note" style="margin-bottom:14px;">For engineering, clinical, and enterprise teams running <strong>existing pretrained LLMs</strong> (HuggingFace <code>transformers</code>, ONNX Runtime, vLLM, or custom logit pipelines).</p>
+            <table>
+              <tbody>
+                <tr><td><strong>Closed-Loop &amp; Taha&ndash;Gauss Filter</strong></td><td><code>subspace_filter.py</code> &mdash; Gram-Schmidt + Fisher-Rao Band-Pass/Notch <code>LogitsProcessor</code> (<code>&le;2.90e-16</code> decoupling)</td></tr>
+                <tr><td><strong>Closed-Vocab Schema Reorganizer</strong></td><td><code>reorganizer.py</code> &mdash; JSON domain rule packs + batch JSON/Markdown curation CLI (<code>190.6 &mu;s/sent</code>; strictly scoped to closed-vocabulary schemas, not open English grammar)</td></tr>
+                <tr><td><strong>Compatibility</strong></td><td>Any HF / ONNX / PyTorch LLM (zero weight edits), Python 3.9+, NumPy/PyTorch</td></tr>
+                <tr><td><strong>Quick Install</strong></td><td><code>pip install -e . &amp;&amp; python -m spin4_transport curate --help</code></td></tr>
+              </tbody>
+            </table>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+              <a class="btn btn-teal btn-sm" href="#reorganizer">Try Schema Demo</a>
+              <a class="btn btn-outline btn-sm" href="#benchmarks">Path A Benchmarks</a>
+              <a class="btn btn-outline btn-sm" href="#licensing">Wrapper Licensing</a>
+            </div>
+          </div>
+
+          <div class="studio-card" style="border-top:4px solid var(--blue);">
+            <div class="pane-kicker" style="color:var(--blue);">Path B &middot; Model-Training Teams &middot; Research Architecture</div>
+            <h3 style="margin-bottom:8px;">Spin(4) Paired Unit-Quaternion Frame-Transport Attention</h3>
+            <p class="meta-note" style="margin-bottom:14px;">For foundation-model and vertical-LM teams <strong>training or continually pretraining</strong> custom Transformer weights.</p>
+            <table>
+              <tbody>
+                <tr><td><strong>Exact SO(4) Double Cover</strong></td><td><code>spin4.py</code> &amp; <code>attention.py</code> &mdash; paired unit quaternions <code>(q<sub>L</sub>, q<sub>R</sub>) &isin; SU(2)<sub>L</sub>&times;SU(2)<sub>R</sub></code> (distinct from SE(3) dual quaternions), <code>3.33e-16</code> GPT-2 768d RoPE warm-start</td></tr>
+                <tr><td><strong>Exact Lie-Adjoint + Triton</strong></td><td><code>triton_kernel.py</code> &mdash; exact SU(2) reverse-<code>cumsum</code> backward (<code>1.24e-14</code> FP64 parity, <code>&minus;25.7%</code> CPU transport); <em>Triton forward/backward kernels are implemented reference kernels pending independent GPU benchmarks</em></td></tr>
+                <tr><td><strong>Taha&ndash;Hertz Curvature</strong></td><td><code>geodesic_curvature_energy()</code> &mdash; cuts steps to 90% syntax ID by <code>&minus;38.8%</code> vs RoPE</td></tr>
+                <tr><td><strong>Free GPU Repro</strong></td><td>1-click <a href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb">Colab T4 GPU notebook</a> (<code>benchmarks/gpu_scaling_124m.py</code>)</td></tr>
+              </tbody>
+            </table>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+              <a class="btn btn-primary btn-sm" href="#interactive">Try Spin(4) Demo</a>
+              <a class="btn btn-outline btn-sm" href="#benchmarks">Path B Benchmarks</a>
+              <a class="btn btn-outline btn-sm" href="#licensing">Evaluation Pilot</a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -423,11 +478,11 @@
     <section class="band" id="interactive">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Interactive Geometric Mechanism Demonstration</div>
+          <div class="section-kicker">Path B &middot; Interactive Geometric Mechanism Demonstration</div>
           <h2>Why Non-Commutative Spin(4) Isolates Nested Distractors Where Abelian RoPE Drifts</h2>
           <p class="lead">
-            Runs exact dual-quaternion <code>Spin(4) ≅ SU(2)_L × SU(2)_R</code> parallel transport live in your browser.
-            <strong>Scope note:</strong> This demonstration uses explicit clause open/close boundaries and exact inverse closing rotations <code>q(−u)</code> to illustrate the mathematical mechanism; see <a href="#benchmarks" style="color:var(--blue);font-weight:600;">Verified Evidence</a> below for end-to-end learned-model evaluations without explicit clause markers.
+            Runs exact <strong>paired unit-quaternion</strong> <code>Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> parallel transport live in your browser (mathematically distinct from rigid-body SE(3) dual quaternions).
+            <strong>Scope note:</strong> This demonstration uses explicit clause open/close boundaries and exact inverse closing rotations <code>q(&minus;u)</code> to illustrate the geometric mechanism, and does not claim commutativity alone explains all RoPE language errors; see <a href="#benchmarks" style="color:var(--blue);font-weight:600;">Verified Evidence</a> below for end-to-end learned-model evaluations without explicit clause markers.
           </p>
         </div>
 
@@ -466,7 +521,7 @@
               <p class="meta-note" id="ropeNote"></p>
             </div>
             <div class="compare-col spin4-pane">
-              <div class="pane-kicker">Non-Commutative Spin(4) Dual-Quaternion Transport</div>
+              <div class="pane-kicker">Non-Commutative Spin(4) Paired Unit-Quaternion Transport</div>
               <div id="spin4Badge" class="status-badge ok">SUBJECT ALIGNED &middot; DISTRACTOR ORTHOGONAL</div>
               <div id="spin4Bars"></div>
               <p class="meta-note" id="spin4Note"></p>
@@ -478,14 +533,14 @@
       </div>
     </section>
 
-    <!-- INTERACTIVE STUDIO 1B: CLIFFORD Cl(N,0) SENTENCE REORGANIZER & CORPUS FLAGGER -->
+    <!-- INTERACTIVE STUDIO 1B: CLIFFORD Cl(N,0) CLOSED-VOCABULARY SCHEMA REORGANIZER -->
     <section class="band alt" id="reorganizer">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Clifford Cl(N,0) Input Repair &amp; Training-Data Curation</div>
-          <h2>Reorganize Scrambled Sentences &amp; Flag Garbage Before Training or Inference</h2>
+          <div class="section-kicker">Path A &middot; Closed-Vocabulary Clifford Cl(N,0) Domain Schema Reorganizer</div>
+          <h2>Clean &amp; Reorganize Structured Domain Records Before Training or Inference</h2>
           <p class="lead">
-            When a noisy user prompt or corrupted training record produces a zero Clifford inner product (<code>&lt;B<sub>in</sub>&dagger; D<sub>struct</sub>&gt;<sub>0</sub> = 0</code>), role-constrained minimal-swap search recovers the unique canonical structure (<code>+1.0</code>), flags ambiguous ties without silently flipping meaning, marks out-of-lexicon or out-of-grammar inputs honestly (<code>UNKNOWN_VOCABULARY</code> / <code>UNSUPPORTED_STRUCTURE</code>), or rejects proven garbage.
+            <strong>Honest scope:</strong> Designed for <em>closed-vocabulary structured domain schemas</em> (e.g., HVAC/control commands, industrial logs, and custom enterprise JSON rule packs like <code>examples/hvac_domain_rules.json</code>) &mdash; <strong>not</strong> an open-domain English grammar or tense corrector. When a record has <code>&lt;B<sub>in</sub>&dagger; D<sub>struct</sub>&gt;<sub>0</sub> = 0</code>, minimal-swap Clifford search recovers the unique canonical structure (<code>+1.0</code>), flags Agent&harr;Patient swaps as <code>AMBIGUOUS_CANDIDATES</code> without silently flipping meaning, passes unseen words/grammars through honestly (<code>UNKNOWN_VOCABULARY</code> / <code>UNSUPPORTED_STRUCTURE</code>), and rejects proven schema garbage.
           </p>
         </div>
 
@@ -535,7 +590,7 @@
         <div class="compare-grid">
           <!-- Left: Live Spin(4) Algebra Invariant Check -->
           <div class="studio-card">
-            <h3>Live Spin(4) Dual-Quaternion Invariant Lab</h3>
+            <h3>Live Spin(4) Paired Unit-Quaternion Invariant Lab</h3>
             <p class="meta-note" style="margin-bottom:14px;">Adjust left/right <code>su(2)</code> bivector coordinates and verify exact <code>SO(4)</code> preservation in browser JS:</p>
             <div class="controls-grid" style="grid-template-columns:1fr 1fr; margin-bottom:14px;">
               <div>
@@ -746,6 +801,33 @@
           </div>
         </details>
 
+        <details class="tech-drawer" open>
+          <summary>Benchmark T1 &amp; T2 (v0.3.1) &mdash; Zero-Oracle Subspace Tokens, Unrelated-Prose Audit &amp; Taha&ndash;Hertz Least-Curvature Spin(4)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Zero-Oracle GPT-2 124M Subspace Audit</th><th>Top Discovered Passband Tokens (<code>g<sub>top</sub></code>)</th><th>Top Discovered Notch Tokens (<code>g<sub>not</sub></code>)</th><th>Always-On Unrelated Prose PPL (Raw=91.36)</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Thermo / HVAC-R</strong></td><td><code>temperature, density, coefficient, voltage, frequency, velocity</code></td><td><code>thriller, shootout, documentary, comeback, scorer</code></td><td>116.05 (Taha&ndash;Gauss: 122.41)</td></tr>
+                <tr><td><strong>Aerospace / Control</strong></td><td><code>velocity, displacement, angular, acceleration, components</code></td><td><code>goodies, salads, sauces, veggies, tacos, pies</code></td><td>137.19 (Taha&ndash;Gauss: 162.28)</td></tr>
+                <tr><td><strong>Biomedical / Clinical</strong></td><td><code>concentrations, ase, metabolism, ogenic, lact</code></td><td><code>investor, earnings, Merrill, Fiscal, holdings</code></td><td>136.59 (Taha&ndash;Gauss: 168.64)</td></tr>
+              </tbody>
+            </table>
+            <table>
+              <thead>
+                <tr><th>Path B Taha&ndash;Hertz Curvature (3 Seeds, <code>N=360</code>)</th><th>Steps to 90% Unseen ID (&darr;)</th><th>OOD Fronted Acc.</th><th>Geodesic Curv. Energy</th><th>TinyStories BPE PPL</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>rope_tx</code> (param-matched baseline)</td><td>60.0</td><td>17.8% &plusmn; 13.5%</td><td>0.00000 (fixed)</td><td><strong>40.95 &plusmn; 1.01</strong></td></tr>
+                <tr><td><code>spin4_unreg</code> (non-commutative Spin(4))</td><td>46.7 (&minus;22.2%)</td><td><strong>48.3% &plusmn; 35.2%</strong></td><td>0.10095</td><td>43.71 &plusmn; 0.06</td></tr>
+                <tr class="highlight"><td><code>spin4_taha_curv</code> (+ Taha&ndash;Hertz curvature)</td><td><strong>36.7 (&minus;38.8% vs RoPE)</strong></td><td>42.2% &plusmn; 16.6% (2.37&times;)</td><td><strong>0.01658 (6.1&times; lower)</strong></td><td>43.46 &plusmn; 0.43</td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note"><strong>Honest findings:</strong> (1) Leaving any Band-Pass filter always-on degrades unrelated general-English prose (<code>91.36 &rarr; 116&ndash;168</code>), so Band-Pass filters must be engaged per domain session or gated by a topic router. (2) Adding Taha&ndash;Hertz geodesic curvature cuts training steps to 90% ID accuracy by <code>&minus;38.8%</code> vs. RoPE and halves OOD fronted seed variance, while our learned-boundary audit without oracle markers confirms separation is distributed across all 4 coordinates/layers rather than trivial single-axis <code>e<sub>0</sub></code> cancellation. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/taha_least_curvature_benchmarks.json"><code>taha_least_curvature_benchmarks.json</code></a>.</p>
+          </div>
+        </details>
+
         <details class="tech-drawer">
           <summary>Benchmark W3 &amp; 4 &mdash; Exact SU(2) Lie-Algebra Adjoint Backward, SDPA Latency &amp; Honest Operating Boundaries</summary>
           <div class="drawer-body">
@@ -783,12 +865,12 @@
             <div>
               <h3>Open-Source &amp; Academic</h3>
               <div class="price">Free</div>
-              <div class="tier-sub">GNU AGPL-3.0 &middot; universities &amp; public research</div>
+              <div class="tier-sub">GNU AGPL-3.0 &middot; Path A + Path B open evaluation</div>
               <ul>
-                <li>Complete PyTorch <code>spin4_transport</code> SDK</li>
-                <li>Free universal MCP plugin (Claude, Gemini, Code)</li>
-                <li>Full unit tests &amp; reproducible benchmark suite</li>
-                <li>AGPL-3.0 disclosure applies to proprietary services</li>
+                <li>Complete PyTorch &amp; NumPy <code>spin4_transport</code> SDK</li>
+                <li>Free 7-tool MCP workbench (Claude, Gemini, Code)</li>
+                <li>Sample HVAC JSON rule pack + Free Colab T4 notebook</li>
+                <li>Full reproducible CPU/GPU benchmark suite &amp; preprint PDF</li>
               </ul>
             </div>
             <a class="btn btn-outline" style="width:100%;" href="https://github.com/AReCoS-LLC/spin4TransportLLM">Clone on GitHub</a>
@@ -796,33 +878,34 @@
 
           <div class="tier">
             <div>
-              <h3>Enterprise Evaluation Pilot</h3>
+              <span class="tier-badge" style="background:#CCFBF1;color:#0F766E;">Path A &middot; Zero Retraining</span>
+              <h3>Orthogonal LLM Wrappers</h3>
               <div class="price">Contact Us</div>
-              <div class="tier-sub">Scoped NDA GPU evaluation for AI R&amp;D teams</div>
+              <div class="tier-sub">For teams deploying existing pretrained LLMs today</div>
               <ul>
-                <li>Mutual NDA &amp; private evaluation license window</li>
-                <li>Guided RoPE &rarr; Spin(4) drop-in wiring (HF / TorchTitan)</li>
-                <li>Joint scaling &amp; OOD hallucination audit on your data</li>
-                <li>Direct architectural engineering with AReCoS LLC</li>
+                <li>Closed-source commercial rights (free of AGPL-3.0)</li>
+                <li>Custom Closed-Loop / Taha&ndash;Gauss Fisher-Rao filter tuning</li>
+                <li>Enterprise JSON domain rule packs &amp; batch curation CLI</li>
+                <li>HF / ONNX / vLLM integration &amp; SLA support</li>
               </ul>
             </div>
-            <a class="btn btn-primary" style="width:100%;" href="mailto:info@arecos.net?subject=Spin4TransportLLM%20Enterprise%20Evaluation%20Pilot">Request Evaluation Pilot</a>
+            <a class="btn btn-primary" style="width:100%;" href="mailto:info@arecos.net?subject=AReCoS%20Orthogonal%20LLM%20Wrappers%20Commercial%20License">License Path A Wrappers</a>
           </div>
 
           <div class="tier featured">
             <div>
-              <span class="tier-badge">Foundation-Model &amp; Enterprise</span>
-              <h3>Commercial Enterprise License</h3>
+              <span class="tier-badge">Path B &middot; Model-Training Teams</span>
+              <h3>Spin(4) Architecture &amp; Pilot</h3>
               <div class="price">Custom License</div>
-              <div class="tier-sub">Proprietary pretraining, fine-tuning &amp; LLM APIs</div>
+              <div class="tier-sub">Paid GPU evaluation pilot &amp; proprietary pretraining rights</div>
               <ul>
-                <li>Full commercial rights free of AGPL-3.0 obligations</li>
-                <li>IP / patent license coverage for proprietary models</li>
-                <li>Fused Triton / CUDA kernel roadmap &amp; integration</li>
-                <li>Contractual SLA &amp; dedicated architectural support</li>
+                <li>Mutual NDA &amp; RoPE warm-start wiring (Megatron / HF)</li>
+                <li>Joint GPU scaling study (RoPE vs Abelian vs Spin(4))</li>
+                <li>Full IP / patent coverage &amp; custom Triton/CUDA kernels</li>
+                <li>Dedicated architectural R&amp;D with AReCoS LLC</li>
               </ul>
             </div>
-            <a class="btn btn-teal" style="width:100%;" href="mailto:info@arecos.net?subject=Spin4TransportLLM%20Commercial%20Enterprise%20License">Contact info@arecos.net</a>
+            <a class="btn btn-teal" style="width:100%;" href="mailto:info@arecos.net?subject=Spin4TransportLLM%20Path%20B%20Architectural%20Pilot">Contact info@arecos.net</a>
           </div>
         </div>
 

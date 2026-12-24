@@ -1,14 +1,19 @@
-# Spin(4) Transport LLM (`spin4TransportLLM` v0.3.0)
+# Spin(4) Transport LLM (`spin4TransportLLM` v0.3.1)
 
-**Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Frame-Transport Attention (with exact $\mathrm{SU}(2)$ Lie-algebra adjoint backward pass & fused Triton forward/backward kernels) + Immediately Deployable LLM Wrapper Suite: Control-Theory Orthogonal Band-Pass/Notch Subspace Filter & Enterprise Clifford $\mathrm{Cl}(N,0)$ Deterministic Input Reorganizer.**
+**Two Independent Geometric LLM Paths — Path A (Zero-Retraining Orthogonal LLM Wrappers for Data Preparation & Topic Steering) and Path B (Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Paired Unit-Quaternion Frame-Transport Attention with Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward & Taha–Hertz Least-Curvature Regularization).**
 
 Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@arecos.net`).
 
 [![CI](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml)
+[![arXiv Preprint PDF](https://img.shields.io/badge/Preprint%20PDF-Spin4TransportLLM__2026-B42318.svg)](paper/Spin4TransportLLM_Preprint_2026.pdf)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb)
 [![Dual License: AGPL-3.0 OR Commercial](https://img.shields.io/badge/license-AGPL--3.0%20OR%20Commercial-1F4E9E.svg)](COMMERCIAL_LICENSE.md)
 [![Interactive Studio & Plugin](https://img.shields.io/badge/Live%20Studio-GitHub%20Pages-0F766E.svg)](https://arecos-llc.github.io/spin4TransportLLM/)
-[![Free MCP Workbench](https://img.shields.io/badge/Free%20MCP-Claude%20%7C%20Gemini%20%7C%20VS%20Code-14212A.svg)](plugin/README.md)
-[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](pyproject.toml)
+[![Free 7-Tool MCP](https://img.shields.io/badge/Free%20MCP-Claude%20%7C%20Gemini%20%7C%20VS%20Code-14212A.svg)](plugin/README.md)
+
+> **Mathematical Distinction:** $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ uses a **pair of independent unit quaternions** $(q_L, q_R) \in S^3 \times S^3$ covering 4D rotations — mathematically distinct from conventional rigid-body $\mathrm{SE}(3)$ dual quaternions ($\mathbb{H} + \varepsilon \mathbb{H},\; \varepsilon^2 = 0$).
+>
+> **Triton GPU Status:** Both forward (`_spin4_fused_fwd_kernel`) and backward (`_spin4_fused_bwd_kernel`) Triton SRAM kernels are **implemented reference kernels** in `python/spin4_transport/triton_kernel.py`; independent CUDA GPU throughput measurements are runnable at $0 cost via our 1-click [Google Colab T4 GPU Notebook](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb).
 
 ![Spin(4) Transport LLM Overview](docs/banner.png)
 

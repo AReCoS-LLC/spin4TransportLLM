@@ -20,9 +20,10 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
+from spin4_transport.attention import Spin4FrameTransportAttention
 from spin4_transport.reorganizer import CliffordSentenceReorganizer
 from spin4_transport.spin4 import cayley_unit_quaternion, quat_parallel_prefix, spin4_apply
-from spin4_transport.subspace_filter import OrthogonalSubspaceFilter
+from spin4_transport.subspace_filter import OrthogonalSubspaceFilter, TahaGaussLeastCurvatureFilter
 from spin4_transport.triton_kernel import fused_spin4_transport_qk
 
 
@@ -110,6 +111,36 @@ class TestOrthogonalSubspaceFilter(unittest.TestCase):
         ids = torch.tensor([[1, 2, 3, 4], [7, 7, 7, 7]])
         out = proc(ids, scores)
         self.assertEqual(out.shape, (2, V))
+
+    def test_taha_gauss_fisher_appellian_self_gating_and_curvature_zero(self) -> None:
+        rng = np.random.default_rng(77)
+        V = 256
+        syn_z = [rng.normal(size=V) for _ in range(4)]
+        top_z = [rng.normal(size=V) for _ in range(5)]
+        not_z = [rng.normal(size=V) for _ in range(4)]
+
+        base = OrthogonalSubspaceFilter.fit_from_logit_profiles(syn_z, top_z, not_z)
+        taha = TahaGaussLeastCurvatureFilter.from_base_filter(
+            base, lam_pass_max=5.0, lam_notch_max=4.0, gamma=0.008
+        )
+        # 1. Confident sharp distribution -> Fisher variance G_t -> 0 -> lam* -> 0 (zero distortion!)
+        z_sharp = np.full(V, -15.0)
+        z_sharp[5] = 15.0
+        _, s_sharp, lam_sharp = taha.solve_appellian_step(z_sharp)
+        self.assertLess(float(lam_sharp[0]), 1e-4)
+        self.assertLess(s_sharp, 1e-6)
+
+        # 2. Uncertain in-topic distribution -> large Fisher variance G_t -> strong positive passband gain!
+        z_unc = np.zeros(V)
+        dz_unc, s_unc, lam_unc = taha.solve_appellian_step(z_unc)
+        self.assertGreater(float(lam_unc[0]), 1.0)
+        self.assertGreater(s_unc, 0.0)
+        self.assertEqual(dz_unc.shape, (V,))
+
+        # 3. Verify Taha-Hertz geodesic curvature energy is identically 0 at step-0 RoPE initialization
+        attn = Spin4FrameTransportAttention(d_model=32, n_heads=2, causal=True)
+        x = torch.randn(2, 10, 32)
+        self.assertAlmostEqual(float(attn.geodesic_curvature_energy(x).item()), 0.0, places=10)
 
 
 class TestEnterpriseRulesAndReports(unittest.TestCase):

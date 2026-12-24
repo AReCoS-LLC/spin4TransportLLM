@@ -4,7 +4,7 @@
 plus Control-Theory Orthogonal Subspace Filtering & Cl(N,0) Deterministic Reorganizer.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 from .spin4 import (
     cayley_unit_quaternion,
@@ -30,6 +30,7 @@ from .reorganizer import (
 from .subspace_filter import (
     DecouplingAudit,
     OrthogonalSubspaceFilter,
+    TahaGaussLeastCurvatureFilter,
     gram_schmidt_perp,
     orthonormal_basis,
     shannon_entropy_and_eff_vocab,
@@ -56,6 +57,7 @@ __all__ = [
     "ReorgResult",
     "DecouplingAudit",
     "OrthogonalSubspaceFilter",
+    "TahaGaussLeastCurvatureFilter",
     "gram_schmidt_perp",
     "orthonormal_basis",
     "shannon_entropy_and_eff_vocab",

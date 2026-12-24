@@ -285,3 +285,141 @@ class OrthogonalSubspaceFilter:
                 return out
 
         return _Spin4SubspaceLogitsProcessor()
+
+
+class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
+    """Fisher-Rao Appellian Least-Curvature Subspace Filter (Taha-Gauss PMPG Adoption).
+
+    Adapts Haithem Taha's Principle of Minimum Pressure Gradient / Gauss's Principle
+    of Least Constraint (Taha & Gonzalez 2022 JFM; Taha, Gonzalez & Shorbagy 2023
+    Physics of Fluids) to LLM probability geometry on the simplex Delta^{V-1}:
+
+      - Strictly syntax-orthogonal basis B = [g_top, -g_not] (U_syn^T B = 0)
+        so syntax directions are never directly penalized.
+      - Instantaneous metric (kinetic mass density): Fisher-Rao metric
+            M_t = diag(p_t) - p_t p_t^T   (exact Hessian of D_KL(p || p_0))
+            G_t = B^T M_t B  in R^{2 x 2} (live Fisher covariance of pass/stop bands)
+      - Maximize expected subspace alignment minus Appellian KL-curvature energy
+        plus Tikhonov damping:
+            max_{lam}  w^T G_t lam  -  (1 / (2*beta)) * lam^T G_t lam  -  (gamma / 2) * ||lam||^2
+        whose exact closed-form first-principles KKT solution is the Wiener-Taha gain:
+            (G_t + beta * gamma * I) lam*(t) = beta * G_t w
+            dz*(t) = B @ lam*(t).
+
+    All four operating regimes emerge automatically from this single closed-form law:
+      1. Confident syntax tokens (sharp p_t -> G_t -> 0)       => lam*(t) -> 0 (zero syntax harm).
+      2. Unrelated general-English prose (low topic var G_t)   => lam*(t) -> 0 (minimal unrelated degradation).
+      3. High-Q repetition onset (collapsed p_t -> G_t -> 0)   => lam*(t) -> 0 (automatic anti-ringing).
+      4. Uncertain in-topic technical steps (high G_t)         => lam*(t) -> beta * w (full band-pass focus).
+    """
+
+    def __init__(
+        self,
+        U_syn: np.ndarray,
+        U_top: np.ndarray,
+        U_not: np.ndarray,
+        topic_pass_gain: np.ndarray,
+        notch_stop_gain: np.ndarray,
+        *,
+        lam_pass_max: float = 5.0,
+        lam_notch_max: float = 4.0,
+        gamma: float = 0.008,
+        k_visc: float = 1.25,
+        window: int = 12,
+    ) -> None:
+        super().__init__(
+            U_syn=U_syn,
+            U_top=U_top,
+            U_not=U_not,
+            topic_pass_gain=topic_pass_gain,
+            notch_stop_gain=notch_stop_gain,
+            lam_pass=lam_pass_max,
+            lam_notch=lam_notch_max,
+            closed_loop=True,
+            k_visc=k_visc,
+            window=window,
+        )
+        self.lam_pass_max = float(lam_pass_max)
+        self.lam_notch_max = float(lam_notch_max)
+        self.gamma = float(gamma)
+
+        self._has_notch = bool(np.linalg.norm(self.notch_stop_gain) > 1e-12)
+        if self._has_notch:
+            self._B = np.stack([self.topic_pass_gain, -self.notch_stop_gain], axis=1)  # (V, 2)
+            self._w = np.array([self.lam_pass_max, self.lam_notch_max], dtype=np.float64)
+        else:
+            self._B = self.topic_pass_gain[:, None]  # (V, 1)
+            self._w = np.array([self.lam_pass_max], dtype=np.float64)
+
+    @classmethod
+    def from_base_filter(
+        cls,
+        base: OrthogonalSubspaceFilter,
+        *,
+        lam_pass_max: float = 5.0,
+        lam_notch_max: float = 4.0,
+        gamma: float = 0.008,
+        k_visc: float = 1.25,
+        window: int = 12,
+    ) -> "TahaGaussLeastCurvatureFilter":
+        return cls(
+            U_syn=base.U_syn,
+            U_top=base.U_top,
+            U_not=base.U_not,
+            topic_pass_gain=base.topic_pass_gain,
+            notch_stop_gain=base.notch_stop_gain,
+            lam_pass_max=lam_pass_max,
+            lam_notch_max=lam_notch_max,
+            gamma=gamma,
+            k_visc=k_visc,
+            window=window,
+        )
+
+    def solve_appellian_step(self, logits: np.ndarray) -> Tuple[np.ndarray, float, np.ndarray]:
+        """Solve the exact 2x2 Wiener-Taha Fisher-Rao Appellian normal equations.
+
+        Returns ``(dz, appellian_S, lam_star)``.
+        """
+        p = _softmax(logits)  # (V,)
+        B = self._B           # (V, K) where K in {1, 2}
+        K = B.shape[1]
+
+        # Exact live Fisher-Rao covariance G_t = B^T (diag(p) - p p^T) B in O(V * K)
+        mu = B.T @ p                        # (K,)
+        Bp = B * p[:, None]                 # (V, K)
+        G_t = B.T @ Bp - np.outer(mu, mu)   # (K, K) symmetric PSD
+
+        # Exact KKT normal equation: (G_t + gamma * I) lam* = G_t @ w
+        lhs = G_t + self.gamma * np.eye(K, dtype=np.float64)
+        rhs = G_t @ self._w
+        lam_star = np.linalg.solve(lhs, rhs)
+        # Preserve passband/stopband sign conventions (no sign inversion from cross-covariance noise)
+        lam_star = np.clip(lam_star, 0.0, self._w)
+
+        dz = B @ lam_star
+        s_eff = max(0.5 * float(lam_star @ (G_t @ lam_star)), 0.0)
+        return dz, s_eff, lam_star
+
+    def filter_logits(
+        self,
+        logits: np.ndarray,
+        recent_token_ids: Optional[Sequence[int]] = None,
+    ) -> np.ndarray:
+        """Apply exact Fisher-Rao Taha-Gauss Least-Curvature steering + passband damping."""
+        z = np.asarray(logits, dtype=np.float64)
+        dz, _, lam_star = self.solve_appellian_step(z)
+        out = z + dz
+
+        if recent_token_ids and self.k_visc > 0.0:
+            tail = list(recent_token_ids)[-self.window:]
+            counts: Dict[int, int] = {}
+            for tid in tail:
+                it = int(tid)
+                if 0 <= it < out.shape[0]:
+                    counts[it] = counts.get(it, 0) + 1
+            lam_p_eff = float(lam_star[0])
+            for tid, cnt in counts.items():
+                g_p = float(self.topic_pass_gain[tid])
+                if g_p > 0.0:
+                    out[tid] -= self.k_visc * max(lam_p_eff, 0.5) * g_p * float(cnt)
+        return out

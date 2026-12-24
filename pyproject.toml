@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spin4-transport-llm"
-version = "0.3.0"
+version = "0.3.1"
 description = "Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention, Control-Theory Orthogonal Subspace Filter, and Cl(N,0) Sentence Reorganizer"
 readme = "README.md"
 license = {text = "AGPL-3.0-only OR Commercial"}

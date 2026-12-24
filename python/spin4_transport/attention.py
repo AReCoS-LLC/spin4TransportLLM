@@ -174,6 +174,33 @@ class Spin4FrameTransportAttention(nn.Module):
         U_both = quat_parallel_prefix(q_both, dim=-2)
         return q_both[0], q_both[1], U_both[0], U_both[1]
 
+    def geodesic_curvature_energy(
+        self,
+        x: torch.Tensor,
+        *,
+        cue_ids: Optional[torch.Tensor] = None,
+        smoothness_weight: float = 0.5,
+    ) -> torch.Tensor:
+        """Compute discrete Taha-Hertz Appellian geodesic curvature of the Spin(4) connection.
+
+        Measures mean squared deviation from the flat constant-velocity Abelian RoPE geodesic
+        plus discrete second-difference acceleration (trajectory bending energy) along T:
+            A_Spin4 = 0.5 * E[||gen_t - b_RoPE||^2] + 0.5 * w * E[||gen_{t+1} - 2 gen_t + gen_{t-1}||^2].
+        Minimizing A_Spin4 keeps transport on the flat RoPE geodesic on routine prose and
+        concentrates non-commutative curvature at true structural boundaries.
+        """
+        gen = self._compute_generators(x, cue_ids=cue_ids)  # (B, H, NB, T, 6)
+        b_rope = self.rope_bias.reshape(1, self.n_heads, self.n_blocks, 1, 6)
+        if self.abelian_only:
+            b_rope = b_rope * self._abelian_mask.to(dtype=gen.dtype, device=gen.device)
+        dev = gen - b_rope
+        e_dev = 0.5 * torch.mean(dev * dev)
+        if gen.shape[-2] >= 3 and smoothness_weight > 0.0:
+            accel = dev[..., 2:, :] - 2.0 * dev[..., 1:-1, :] + dev[..., :-2, :]
+            e_acc = 0.5 * float(smoothness_weight) * torch.mean(accel * accel)
+            return e_dev + e_acc
+        return e_dev
+
     def forward(
         self,
         x: torch.Tensor,

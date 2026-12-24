@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR Commercial
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
-"""Exact Clifford Spin(4) ~= SU(2)_L x SU(2)_R -> SO(4) dual-quaternion algebra.
+"""Exact Clifford Spin(4) ~= SU(2)_L x SU(2)_R -> SO(4) paired unit-quaternion algebra.
 
 Every rotation R in SO(4) is represented cleanly and without matrix inversion by
-a pair of unit quaternions (q_L, q_R) in S^3 x S^3 acting on v in R^4 ~= H via:
+a pair of independent unit quaternions (q_L, q_R) in S^3 x S^3 ~= SU(2)_L x SU(2)_R
+acting on v in R^4 ~= H via:
 
     R_{(q_L, q_R)}(v) = q_L * v * conj(q_R).
+
+Mathematical distinction:
+    (q_L, q_R) in SU(2)_L x SU(2)_R is a *pair of unit quaternions* covering SO(4),
+    NOT a conventional rigid-body SE(3) dual quaternion (q_real + eps * q_dual, eps^2 = 0).
 
 Key mathematical properties guaranteed unconditionally:
   1. Exact isometry (zero residual erasure): ||R(v)||_2 == ||v||_2 and

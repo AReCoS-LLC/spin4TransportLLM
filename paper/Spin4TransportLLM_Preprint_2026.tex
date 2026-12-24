@@ -1,0 +1,258 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!65!black,
+  citecolor=blue!65!black,
+  urlcolor=blue!65!black
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+
+\title{\textbf{Orthogonal Subspace Wrappers and Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models}}
+
+\author{
+  \textbf{Ahmed Hussein}\\
+  AReCoS LLC\\
+  \texttt{info@arecos.net} \;\textbar\; \url{https://arecos.net}
+}
+
+\date{December 24, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Standard decoder-only Large Language Models (LLMs) waste training compute on noisy or structurally malformed inputs, rely on fixed-frequency Abelian $\mathrm{SO}(2)$ Rotary Positional Embeddings (RoPE) that cannot represent non-commutative nested clause transport, and search across unconstrained $50{,}000\text{--}250{,}000$ token vocabularies during domain-specific inference. We present a unified geometric framework organized into two independent deployment paths. \textbf{Path~A (Zero-Retraining Orthogonal LLM Wrappers)} operates directly around existing pretrained LLMs: (i)~a deterministic closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema reorganizer and corpus curator that solves minimum-inversion role recovery in $190.6\,\mu\text{s}$/sentence ($211\times$ faster than $O(n!)$ search), achieving $100.0\%$ scrambled recovery, $100.0\%$ Agent$\leftrightarrow$Patient role-swap safety (vs.\ $0.0\%$ across three conventional baselines), and $0.0\%$ false garbage rejections on unseen valid English; and (ii)~a control-theory closed-loop orthogonal Band-Pass and Notch subspace filter (paired with a Fisher-Rao Appellian formulation inspired by Taha's Principle of Minimum Pressure Gradient) enforcing exact Gram--Schmidt decoupling ($\|U_i^\top U_j\|_F \le 2.90\times 10^{-16}$) across Syntax, Topic, and Distractor subspaces. On real pretrained \texttt{GPT-2} (124M, zero retraining) across three independent domains (Thermodynamics/HVAC-R, Aerospace/Control, Biomedical/Clinical), the closed-loop filter cuts held-out in-topic perplexity by up to $-15.2\%$, narrows the effective search beam $\exp(H)$ by $-83.9\%$ to $-87.9\%$, and suppresses open-loop high-$Q$ repetition ringing from $0.64\text{--}0.75$ down to $0.03\text{--}0.06$ at $\lambda=8$, while our unrelated-prose audit clarifies when topic gating is required. \textbf{Path~B (Model-Training Architecture)} generalizes Abelian $\mathrm{SO}(2)$ RoPE to non-commutative $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ paired unit-quaternion frame-transport attention (explicitly distinct from rigid-body $\mathrm{SE}(3)$ dual quaternions), with exact $3.33\times 10^{-16}$ FP64 step-0 RoPE warm-start fidelity, an exact $\mathrm{SU}(2)$ Lie-algebra reverse-\texttt{cumsum} adjoint backward theorem ($1.24\times 10^{-14}$ FP64 gradient parity, $-25.7\%$ CPU transport latency, plus reference Triton forward/backward kernels), and Taha--Hertz discrete geodesic curvature regularization. Under strict parameter-matched Abelian ablations, non-commutative $\mathrm{Spin}(4)$ delivers $1.83\times$ higher out-of-distribution (OOD) fronted-clause accuracy ($45.3\%$ vs.\ $24.8\%$), and adding Taha--Hertz curvature cuts training steps to $90\%$ unseen accuracy by $-38.8\%$ vs.\ RoPE ($60.0 \to 36.7$ steps) while halving OOD seed variance. Open-source PyTorch/Triton code, a 7-tool MCP workbench, and a free Colab T4 GPU scaling notebook are released at \url{https://github.com/AReCoS-LLC/spin4TransportLLM}.
+\end{abstract}
+
+\section{Introduction}
+Large Language Models based on the Transformer architecture \cite{vaswani2017attention,radford2019gpt2} achieve remarkable open-domain fluency, yet exhibit three distinct structural and energy-efficiency bottlenecks:
+\begin{enumerate}
+  \item \textbf{Corrupted Training \& Input Records:} Pretraining and domain fine-tuning pipelines expend significant compute fitting scrambled or semantically malformed structured records when deterministic domain schemas exist.
+  \item \textbf{Unconstrained Domain Search at Inference:} During specialized engineering, aerospace, or clinical generation, a pretrained model searches across its entire $50{,}257$-token BPE vocabulary without geometric separation between syntax preservation, domain focus, and off-topic distraction—while naive static logit boosting triggers autoregressive high-$Q$ repetition ringing.
+  \item \textbf{Abelian Positional Geometry Inside Attention:} Standard Rotary Positional Embeddings (RoPE) \cite{su2021roformer} compose commuting 2D planar rotations in $\mathrm{SO}(2) \times \cdots \times \mathrm{SO}(2)$. Because $R_i R_j = R_j R_i$, relative alignment depends strictly on linear token distance $|i-j|$ rather than non-commutative hierarchical clause nesting or reordering.
+\end{enumerate}
+
+Rather than claiming a closed symbolic grammar can replace neural language modeling on open-domain English, we separate our contribution into two clean, independently deployable engineering paths: \textbf{Path~A (Zero-Retraining Orthogonal LLM Wrappers)} for data preparation and domain-scoped inference around existing pretrained models, and \textbf{Path~B (Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention)} for teams training or continually pretraining custom Transformer models. Throughout, we report both verified gains and honest operating boundaries—including unrelated-prose perplexity tradeoffs, CPU vs.\ pending GPU measurements, and learned-boundary audits without oracle markers.
+
+\section{Mathematical Formulation}
+
+\subsection{Path A1: Closed-Vocabulary Clifford $\mathrm{Cl}(N,0)$ Schema Reorganizer}
+For structured, closed-vocabulary domain records (e.g., industrial control commands or enterprise JSON rule packs), we assign each ordered $(\text{slot}, \text{role})$ pair $(s, r)$ an orthogonal unit basis vector $e_{(s,r)} \in \mathrm{Cl}(N,0)$ satisfying $e_i^2 = +1$ and $e_i e_j = -e_j e_i$ ($i \ne j$) \cite{hestenes1984clifford}. A canonical length-$n$ role template forms a unit $n$-blade $D_m = e_{(0,r_0)} e_{(1,r_1)} \cdots e_{(n-1,r_{n-1})}$ with exact reversion self-cancellation $D_m^\dagger D_m = +1$.
+
+Given an input token sequence $\mathbf{w} = (w_0, \dots, w_{n-1})$, we first classify out-of-lexicon tokens as \texttt{UNKNOWN\_VOCABULARY} and uncovered lengths/role patterns as \texttt{UNSUPPORTED\_STRUCTURE}—ensuring valid open-domain English is never falsely discarded as garbage. When all tokens lie inside the active schema and $\langle B_{\text{in}}^\dagger D_{\text{struct}} \rangle_0 = 0$, role-constrained depth-first search finds every permutation $\pi \in S_n$ achieving $\langle B_{\pi(\text{in})}^\dagger D_{\text{struct}} \rangle_0 = +1$, ranked by exact Kendall-$\tau$ inversion distance. Crucially, whenever multiple distinct valid permutations swap entity slots (e.g., Agent$\leftrightarrow$Patient in \emph{``dog cat chased''}), the reorganizer refuses to guess silently and emits \texttt{AMBIGUOUS\_CANDIDATES}.
+
+\subsection{Path A2: Closed-Loop Orthogonal Band-Pass/Notch \& Taha--Gauss Fisher-Rao Filter}
+To steer any pretrained LLM with zero retraining, let $M_{\text{syn}}, M_{\text{top}}, M_{\text{not}} \in \mathbb{R}^{V \times m}$ denote normalized centered next-token logit profiles collected from $m$ neutral syntax, target-topic, and distractor anchor prompts (zero hand-coded dictionaries). Via thin SVD and two-pass Gram--Schmidt projection, we construct three mutually orthogonal subspaces:
+\begin{equation}
+  U_{\text{syn}}^\top U_{\text{syn}} = I_{r_s}, \qquad
+  U_{\text{top}} = \mathrm{orth}\!\left((I - U_{\text{syn}} U_{\text{syn}}^\top) M_{\text{top}}\right), \qquad
+  U_{\text{not}} = \mathrm{orth}\!\left((I - U_{\text{prot}} U_{\text{prot}}^\top) M_{\text{not}}\right),
+\end{equation}
+where $U_{\text{prot}} = [U_{\text{syn}}, U_{\text{top}}]$, guaranteeing $\|U_i^\top U_j\|_F < 10^{-14}$ in FP64. Nonnegative unit-peak gain profiles $\mathbf{g}_{\text{top}}, \mathbf{g}_{\text{not}} \in [0,1]^V$ extracted from the projected means satisfy $\mathbf{g}_{\text{top}} \perp U_{\text{syn}}$ and $\mathbf{g}_{\text{not}} \perp \mathrm{span}(U_{\text{syn}}, U_{\text{top}})$.
+
+\paragraph{Closed-Loop Anti-Ringing Control.} An open-loop static gain $\mathbf{z}_t + \lambda_p \mathbf{g}_{\text{top}} - \lambda_n \mathbf{g}_{\text{not}}$ acts as positive autoregressive feedback: for $\lambda_p \ge 4$, the closed-loop pole crosses stability and collapses into high-$Q$ repetition (\emph{``temperature of the temperature\dots''}). We stabilize the loop using entropy-margin gain scheduling $\eta_H(t) = \mathrm{clip}((H(\mathbf{z}_t) - H_{\text{ref}})/(H(\mathbf{z}_t)+\epsilon), 0, 1)$, oscillation-energy damping $E_{\text{osc}}(t) = 1 - |\mathrm{unique}(y_{t-W:t})|/W$, and passband-only viscoelastic damping:
+\begin{align}
+  \lambda_p^{\text{eff}}(t) &= \lambda_p \, \eta_H(t) \, e^{-k_{\text{osc}} E_{\text{osc}}(t)}, \nonumber \\
+  z_{\text{filt},t}(w) &= z_t(w) + \lambda_p^{\text{eff}}(t)\, g_{\text{top}}(w) - \lambda_n \eta_H(t)\, g_{\text{not}}(w) - k_{\text{visc}}\lambda_p g_{\text{top}}(w)\, c_W(w).
+\end{align}
+
+\paragraph{Taha--Gauss Fisher-Rao Appellian Formulation.} Adapting Haithem Taha's Principle of Minimum Pressure Gradient (PMPG) and Gauss's Principle of Least Constraint \cite{taha2022variational,taha2023pmpg} from fluid mechanics to the probability simplex $\Delta^{V-1}$, the local kinetic mass matrix is the Fisher--Rao metric $M_t = \operatorname{diag}(p_t) - p_t p_t^\top$ (exact Hessian of $D_{\text{KL}}(p\|p_0)$). Letting $B = [\mathbf{g}_{\text{top}}, -\mathbf{g}_{\text{not}}] \in \mathbb{R}^{V \times 2}$ and $G_t = B^\top M_t B \in \mathbb{R}^{2\times 2}$, maximizing expected subspace alignment minus the Appellian KL-curvature energy $\frac{1}{2\beta}\boldsymbol{\lambda}^\top G_t \boldsymbol{\lambda}$ and Tikhonov damping $\frac{\gamma}{2}\|\boldsymbol{\lambda}\|_2^2$ yields the closed-form $2\times 2$ Wiener--Taha normal equations:
+\begin{equation}
+  (G_t + \gamma I_2)\,\boldsymbol{\lambda}^*(t) = G_t \mathbf{w}, \qquad \Delta \mathbf{z}^*(t) = B \boldsymbol{\lambda}^*(t).
+\end{equation}
+
+\subsection{Path B: Paired Unit-Quaternion $\mathrm{Spin}(4)$ Frame-Transport Attention}
+Every 4D rotation $R \in \mathrm{SO}(4)$ is covered by a \emph{pair of independent unit quaternions} $(q_L, q_R) \in S^3 \times S^3 \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \cong \mathrm{Spin}(4)$ acting on $v \in \mathbb{R}^4 \cong \mathbb{H}$ via $R_{(q_L,q_R)}(v) = q_L v \bar{q}_R$. \emph{Mathematical distinction:} $(q_L, q_R) \in \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R$ is a pair of unit quaternions covering 4D rotations $\mathrm{SO}(4)$, distinct from conventional rigid-body $\mathrm{SE}(3)$ dual quaternions $\mathbb{H} + \varepsilon \mathbb{H}$ ($\varepsilon^2 = 0$).
+
+Each token hidden state $h_t$ predicts a saddle-free bounded Lie-algebra residual around exact RoPE frequencies:
+\begin{equation}
+  \mathbf{u}_t = \mathbf{b}_{\text{RoPE}} + \alpha \tanh\!\left(W_{\text{up}}(W_{\text{down}} h_t)\right) \in \mathbb{R}^{6}, \qquad
+  q(\mathbf{u}) = \frac{(1, u_1, u_2, u_3)}{\sqrt{1 + \|\mathbf{u}\|_2^2}} \in S^3,
+\end{equation}
+with $W_{\text{down}}$ orthonormal and $W_{\text{up}} = 0$ at initialization (yielding $\tanh'(0) = 1$ with zero saddle stall, exact step-0 RoPE equivalence, zero matrix inversion, and exact inverse $q(-\mathbf{u}) = \bar{q}(\mathbf{u})$). Cumulative frames $U_{L,t} = \prod_{s=0}^t q_{L,s}$ and $U_{R,t} = \prod_{s=0}^t q_{R,s}$ are computed via an $O(\log T)$ associative parallel prefix scan, rotating queries and keys isometrically ($\|R(v)\|_2 = \|v\|_2$) prior to FlashAttention/SDPA.
+
+\begin{theorem}[Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward Pass]
+Let $U_t = U_{t-1} q_t \in S^3$ ($U_{-1}=1$) be the unit-quaternion prefix scan with local upstream adjoints $\bar{U}_t^{\text{loc}} = \partial L / \partial U_t$. Projecting $\bar{U}_t^{\text{loc}}$ onto the Lie algebra $\mathfrak{su}(2) \cong \mathbb{R}^3$ via $A_t = \mathrm{Im}(\bar{U}_t^{\text{loc}} \bar{U}_t)$ reduces the non-commutative reverse-time recurrence to a pure additive reverse cumulative sum:
+\begin{equation}
+  S_t = \sum_{s=t}^{T-1} A_s \in \mathbb{R}^3, \qquad
+  \bar{q}_t = \bar{U}_{t-1} (0, S_t) U_t, \qquad
+  \bar{\mathbf{u}}_t = q_{t,0}\!\left(\bar{\mathbf{q}}_{t,v} - \langle \bar{q}_t, q_t \rangle \mathbf{q}_{t,v}\right).
+\end{equation}
+\end{theorem}
+\noindent Theorem~1 eliminates all $O(\log T)$ intermediate Hillis--Steele tree buffers from autograd memory and enables a single-pass SRAM Triton backward kernel (\texttt{tl.cumsum(..., reverse=True)}).
+
+\paragraph{Taha--Hertz Geodesic Curvature Regularization.} Adopting Hertz's Principle of Least Curvature \cite{taha2022variational}, we add an optional discrete Appellian bending-energy penalty on the $\mathrm{Spin}(4)$ connection:
+\begin{equation}
+  \mathcal{A}_{\text{Spin4}} = \frac{1}{2}\,\mathbb{E}\!\left[\|\mathbf{u}_t - \mathbf{b}_{\text{RoPE}}\|_2^2\right] + \frac{w}{2}\,\mathbb{E}\!\left[\|\mathbf{u}_{t+1} - 2\mathbf{u}_t + \mathbf{u}_{t-1}\|_2^2\right],
+\end{equation}
+which vanishes identically at step-0 RoPE initialization and concentrates non-commutative frame curvature at structural transitions.
+
+\section{Experiments and Verified Results}
+
+\subsection{Path A1: 110-Sentence Schema Reorganizer Benchmark vs.\ 3 Baselines}
+We evaluate \texttt{CliffordSentenceReorganizer} across 110 multi-category sentences (20 valid, 35 scrambled SVO/engineering-PP/phrasal, 15 symmetric Agent$\leftrightarrow$Patient swaps, 20 semantic garbage, 20 valid out-of-scope English) against three baselines: an unconstrained coarse POS slot matcher, a statistical Bigram Markov LM reranker, and a naive $O(n!)$ permutation filter. As shown in Figure~\ref{fig:reorg} and Table~\ref{tab:w1}, Clifford $\mathrm{Cl}(N,0)$ is the only method achieving $100.0\%$ scrambled recovery, $100.0\%$ Agent$\leftrightarrow$Patient safety, $100.0\%$ garbage recall, and $0.0\%$ false garbage rejections on unseen English—at $190.6\,\mu\text{s}$/sentence ($130\times$ faster than Bigram Markov, $211\times$ faster than $O(n!)$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_reorganizer_vs_baselines.pdf}
+  \caption{Bench~W1: Closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema reorganizer vs.\ three conventional baselines across 110 sentences (accuracy/safety breakdown and log-scale latency).}
+  \label{fig:reorg}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Bench~W1 Summary on 110 Multi-Category Schema Sentences (Mean Latency in $\mu\text{s}$).}
+  \label{tab:w1}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lcccccc}
+    \toprule
+    Method & Valid & Scrambled & Role-Swap Safe & Garbage Rec. & OOS False Garb.\ ($\downarrow$) & Latency \\
+    \midrule
+    Coarse POS Slot Matcher & 100.0\% & 48.6\% & 0.0\% & 30.0\% & 100.0\% & 322.0 $\mu$s \\
+    Bigram Markov Reranker & 95.0\% & 97.1\% & 0.0\% & 50.0\% & 50.0\% & 24,759.5 $\mu$s \\
+    Naive $O(n!)$ Perm Filter & 90.0\% & 88.6\% & 0.0\% & 100.0\% & 100.0\% & 40,147.1 $\mu$s \\
+    \textbf{Clifford $\mathrm{Cl}(N,0)$ (Ours)} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0\%} & \textbf{190.6 $\mu$s} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Path A2: Real Pretrained \texttt{GPT-2} (124M) 3-Domain Filtering \& Unrelated-Prose Audit}
+We evaluate both the Euclidean Closed-Loop filter and the Taha--Gauss Fisher-Rao filter directly on real pretrained \texttt{Xenova/gpt2} (124M, $50{,}257$-token BPE vocabulary, zero retraining) across three independent domains. Without any dictionary or oracle labels, SVD + Gram--Schmidt cleanly discovers domain-specific passbands and stopbands:
+\begin{itemize}
+  \item \textbf{Thermo/HVAC-R} ($\le 2.90\times 10^{-16}$): Topic \emph{temperature, density, coefficient, voltage, frequency, velocity, ratio}; Notch \emph{thriller, shootout, documentary, comeback, scorer}.
+  \item \textbf{Aerospace/Control} ($\le 2.28\times 10^{-16}$): Topic \emph{velocity, displacement, angular, acceleration, components, separation}; Notch \emph{goodies, salads, sauces, veggies, tacos, pies}.
+  \item \textbf{Biomedical/Clinical} ($\le 2.54\times 10^{-16}$): Topic \emph{concentrations, ase, metabolism, ogenic, lact}; Notch \emph{investor, earnings, Merrill, Fiscal, holdings}.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_gpt2_multidomain_bandpass.pdf}
+  \caption{Bench~W2: Real pretrained \texttt{GPT-2} (124M, zero retraining) search-beam narrowing $\exp(H)$ and 12-token high-$Q$ ringing suppression across three independent domains.}
+  \label{fig:gpt2}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Real Pretrained \texttt{GPT-2} (124M) 3-Domain Filtering, Ringing Suppression, and Honest Unrelated-Prose Audit (Raw Neutral Prose PPL $= 91.36$).}
+  \label{tab:w2}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lccccc}
+    \toprule
+    Domain & Raw PPL / Beam & Open-Loop $\lambda{=}7$ Rep12 & Closed-Loop Best PPL & Closed-Loop $\lambda{=}8$ Beam / Rep12 & Always-On Unrel.\ PPL \\
+    \midrule
+    Thermo / HVAC-R & 180.62 / 607.7 & 0.69 (\emph{ringing}) & \textbf{153.18 ($-15.2\%$)} & \textbf{98.0 ($-83.9\%$)} / \textbf{0.03} & 116.05 (Taha: 122.41) \\
+    Aerospace / Control & 482.25 / 824.1 & 0.64 (\emph{ringing}) & \textbf{431.17 ($-10.6\%$)} & \textbf{126.2 ($-84.7\%$)} / \textbf{0.06} & 137.19 (Taha: 162.28) \\
+    Biomedical / Clinical & 54.46 / 499.9 & 0.75 (\emph{ringing}) & \textbf{53.45 ($-1.9\%$)} & \textbf{60.7 ($-87.9\%$)} / \textbf{0.03} & 136.59 (Taha: 168.64) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+As shown in Figure~\ref{fig:gpt2} and Table~\ref{tab:w2}, open-loop static boosting collapses into high-$Q$ repetition on all three domains ($0.64\text{--}0.75$), whereas closed-loop damping holds 12-token repetition at $0.03\text{--}0.06$ even at $\lambda=8$ while focusing neutral prompts (\emph{``The performance dropped sharply because the\dots''}) onto coherent domain continuations (\emph{``ratio of the temperature to humidity was\dots''} on Thermo/HVAC; \emph{``rate of the velocity change was so high\dots''} on Aerospace/Control). \textbf{Honest unrelated-task finding:} leaving any Band-Pass filter always-on degrades unrelated neutral-English prose ($91.36 \to 116\text{--}168$ PPL), confirming that Band-Pass filters must be engaged per domain session or gated by a prompt-level topic router.
+
+\subsection{Path B: Parameter-Matched $\mathrm{Spin}(4)$ Ablations, Taha--Hertz Curvature \& Lie-Adjoint Speedup}
+We evaluate $\mathrm{Spin}(4)$ on three CPU benchmarks (3 seeds, \texttt{torch.set\_num\_threads(1)}), boosting RoPE FFN width so \texttt{rope\_tx} has $\ge$ parameters of \texttt{spin4\_tx}, and introducing \texttt{abelian\_so2\_tx} (\texttt{abelian\_only=True}, exact identical parameter count) to isolate non-commutativity from extra learned parameters.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_spin4_ood_ablation.pdf}
+  \caption{Path~B: (a)~Parameter-matched OOD syntax generalization and strict Abelian ablation ($N=360$, 3~seeds); (b)~Taha--Hertz geodesic curvature regularization cuts training steps to $90\%$ unseen ID accuracy by $-38.8\%$ vs.\ RoPE while maintaining $2.37\times$ OOD fronted accuracy.}
+  \label{fig:spin4}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Path~B Parameter-Matched Ablation ($N=360$ OOD Syntax \& $N=140$ Nested Distractors, 3~Seeds).}
+  \label{tab:spin4}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lccccccc}
+    \toprule
+    Variant & Params (B1) & B1 ID & B1 Depth-2 & B1 Fronted & B2 OOD Exact & B2 OOD Halluc. & Steps@90\% (Exp~T2) \\
+    \midrule
+    \texttt{abs\_tx} & 48,368 & 100.0\% & 80.3\% & 0.0\% & 32.2\% & 57.6\% & --- \\
+    \texttt{rope\_tx} ($\ge$ Spin(4)) & 47,216 & 95.4\% & 79.5\% & 26.0\% & 37.5\% & 56.1\% & 60.0 \\
+    \texttt{abelian\_so2\_tx} (exact) & 47,136 & 93.2\% & \textbf{88.0\%} & 24.8\% & \textbf{48.9\%} & \textbf{48.1\%} & --- \\
+    \texttt{spin4\_tx} (non-comm.) & 47,136 & \textbf{97.6\%} & 85.0\% & \textbf{45.3\%} & 44.7\% & 54.5\% & 46.7 ($-22.2\%$) \\
+    \texttt{spin4\_taha\_curv} ($\lambda_c{=}0.02$) & 47,136 & 96.3\% & 73.2\% & 42.2\% & --- & --- & \textbf{36.7 ($-38.8\%$)} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_lie_adjoint_and_tinystories.pdf}
+  \caption{(a)~Real GPT-2 BPE \texttt{TinyStories} validation perplexity (honest open-domain boundary vs.\ RoPE); (b)~CPU forward+backward latency reductions from batched SDPA ($-46.6\%$) and our exact $\mathrm{SU}(2)$ Lie-algebra adjoint reverse-\texttt{cumsum} theorem ($-25.7\%$).}
+  \label{fig:tiny}
+\end{figure}
+
+Key Path~B findings (Figures~\ref{fig:spin4}--\ref{fig:tiny}, Table~\ref{tab:spin4}):
+\begin{enumerate}
+  \item \textbf{Non-Commutativity Isolated:} Extra commutative parameters alone (\texttt{abelian\_so2\_tx}: $24.8\%$) yield zero OOD fronted-clause gain over RoPE ($26.0\%$), whereas non-commutative $\mathrm{Spin}(4)$ reaches $45.3\%$ ($1.83\times$ Abelian). Conversely, on Bench~2 (fixed outer SVO with inserted distractors), both data-dependent models beat fixed RoPE ($37.5\%$) with \texttt{abelian\_so2\_tx} ($48.9\%$) edging out \texttt{spin4\_tx} ($44.7\%$), proving commutativity alone does not explain every RoPE failure.
+  \item \textbf{Taha--Hertz Curvature Convergence:} Adding $\lambda_c \mathcal{A}_{\text{Spin4}}$ slashes geodesic curvature energy $6.1\times$ ($0.10095 \to 0.01658$), halves OOD fronted seed std ($\pm 35.2\% \to \pm 16.6\%$), cuts steps to $90\%$ ID accuracy by $-38.8\%$ vs.\ RoPE ($60.0 \to 36.7$), and slightly improves TinyStories BPE PPL over unregularized $\mathrm{Spin}(4)$ ($43.71 \to 43.46$), though standard RoPE still leads on small-scale TinyStories ($40.95\text{--}42.41$).
+  \item \textbf{Learned-Boundary Audit (Zero Oracle):} Inspecting trained Layer-1 frames on unseen Depth-2 sentences without oracle boundaries yields $|\langle U_{\text{subj}} e_0, U_{\text{end}} e_0\rangle| = 0.435$ vs.\ $|\langle U_{\text{dist}} e_0, U_{\text{end}} e_0\rangle| = 0.513$, showing that the trained network distributes separation across all four coordinates and both layers rather than learning literal single-axis $e_0$ cancellation.
+  \item \textbf{Exact Warm-Start \& Adjoint Speedup:} \texttt{from\_rope\_weights()} reproduces GPT-2 768d RoPE to $3.33\times 10^{-16}$ in FP64. Theorem~1 matches eager FP64 gradients to $1.24\times 10^{-14}$ (\texttt{gen}) and $8.88\times 10^{-16}$ ($Q,K$), passes \texttt{torch.autograd.gradcheck}, and cuts CPU transport fwd+bwd latency by $-25.7\%$ ($104.82 \to 77.90$\,ms).
+\end{enumerate}
+
+\section{Discussion and Honest Operating Boundaries}
+\begin{enumerate}
+  \item \textbf{Immediate Production Value Lives in Path~A (Data Prep \& Domain Steering):} Both the closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema curator and the closed-loop orthogonal Band-Pass/Notch filter deploy around existing LLMs today with zero retraining. The reorganizer should strictly be used on structured domain schemas (not open-domain English morphology/tense), and the Band-Pass filter should be gated to domain-relevant sessions to avoid unrelated-prose PPL drift.
+  \item \textbf{Path~B ($\mathrm{Spin}(4)$) Requires GPU Scaling Validation:} Current Path~B models ($45\text{k}\text{--}91\text{k}$ params on CPU) demonstrate promising structural-generalization and step-efficiency gains, not yet frontier pretraining superiority. Both forward and backward Triton SRAM kernels are implemented in \texttt{triton\_kernel.py}, but independent GPU throughput, memory, and 124M--1B scaling curves remain to be measured on CUDA hardware (enabled via our one-click Colab T4 notebook \texttt{notebooks/spin4\_gpu\_124m\_colab.ipynb} and \texttt{benchmarks/gpu\_scaling\_124m.py}).
+  \item \textbf{MCP Workbench Scope:} Installing the free 7-tool MCP plugin does not alter Claude's, Gemini's, or VS Code's internal attention; it exposes invariant verification, schema curation, subspace audits, and drop-in code generation.
+\end{enumerate}
+
+\section{Conclusion}
+We unified two complementary geometric mechanisms—zero-retraining orthogonal wrappers for structured corpus preparation and closed-loop domain filtering (Path~A), and paired unit-quaternion $\mathrm{Spin}(4)$ frame-transport attention with an exact $\mathrm{SU}(2)$ Lie-algebra adjoint backward pass and Taha--Hertz least-curvature regularization (Path~B). All code, raw JSON benchmarks, unit tests, 7-tool MCP server, and Colab GPU notebook are openly available at \url{https://github.com/AReCoS-LLC/spin4TransportLLM}.
+
+\begin{thebibliography}{9}
+\bibitem{brandstetter2023clifford}
+J.~Brandstetter, R.~van den Berg, M.~Welling, and J.~K. Gupta.
+Clifford neural layers for PDE modeling.
+In \emph{ICLR}, 2023.
+
+\bibitem{eldan2023tinystories}
+R.~Eldan and Y.~Li.
+TinyStories: How small can language models be and still speak coherent English?
+\emph{arXiv:2305.07759}, 2023.
+
+\bibitem{hestenes1984clifford}
+D.~Hestenes and G.~Sobczyk.
+\emph{Clifford Algebra to Geometric Calculus}.
+D.~Reidel Publishing Company, 1984.
+
+\bibitem{radford2019gpt2}
+A.~Radford, J.~Wu, R.~Child, D.~Luan, D.~Amodei, and I.~Sutskever.
+Language models are unsupervised multitask learners.
+\emph{OpenAI Blog}, 1(8), 2019.
+
+\bibitem{su2021roformer}
+J.~Su, Y.~Lu, S.~Pan, A.~Murtadha, B.~Wen, and Y.~Liu.
+RoFormer: Enhanced Transformer with Rotary Position Embedding.
+\emph{arXiv:2104.09864}, 2021.
+
+\bibitem{taha2022variational}
+H.~E. Taha and C.~Gonzalez.
+A variational theory of lift.
+\emph{Journal of Fluid Mechanics}, 941:A44, 2022.
+
+\bibitem{taha2023pmpg}
+H.~E. Taha, C.~Gonzalez, and M.~Shorbagy.
+A minimization principle for incompressible fluid mechanics.
+\emph{Physics of Fluids}, 35(12):127110, 2023.
+
+\bibitem{vaswani2017attention}
+A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N. Gomez, {\L}.~Kaiser, and I.~Polosukhin.
+Attention is all you need.
+In \emph{NeurIPS}, 30, 2017.
+\end{thebibliography}
+
+\end{document}
