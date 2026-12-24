@@ -492,9 +492,9 @@
         <div class="studio-card">
           <div class="preset-row">
             <button class="preset-btn active" onclick="loadReorgPreset('John drinks water the', this)">Scrambled: &ldquo;John drinks water the&rdquo;</button>
+            <button class="preset-btn" onclick="loadReorgPreset('Maryam morning wakes up in the', this)">Phrasal: &ldquo;Maryam morning wakes up in the&rdquo;</button>
             <button class="preset-btn" onclick="loadReorgPreset('The sends pump water tank to the', this)">Engineering: &ldquo;The sends pump water tank to the&rdquo;</button>
             <button class="preset-btn" onclick="loadReorgPreset('The pump sends water to the tank', this)">Valid: &ldquo;The pump sends water to the tank&rdquo;</button>
-            <button class="preset-btn" onclick="loadReorgPreset('Quantum entanglement defies classical locality', this)">Unfamiliar Vocab</button>
             <button class="preset-btn" onclick="loadReorgPreset('John drinks brick the', this)">Garbage: &ldquo;John drinks brick the&rdquo;</button>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
@@ -1111,23 +1111,36 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       reads:["ReadVerb"], writes:["ReadVerb"], water:["Liquid","PlantVerb","Fluid"], tree:["Botany"], flower:["Botany"],
       sends:["TransferVerb"], pumps:["TransferVerb"], moves:["TransferVerb"], transfers:["TransferVerb"], feeds:["TransferVerb"], delivers:["TransferVerb"],
       heats:["ThermalVerb"], cools:["ThermalVerb"],
+      wakes:["IntransVerb"], wake:["IntransVerb"], woke:["IntransVerb"], gets:["IntransVerb"], sits:["IntransVerb"],
+      stands:["IntransVerb"], walks:["IntransVerb"], runs:["IntransVerb"], goes:["IntransVerb"], comes:["IntransVerb"],
+      arrives:["IntransVerb"], sleeps:["IntransVerb"], works:["IntransVerb"], plays:["IntransVerb"], lives:["IntransVerb"],
+      morning:["Noun"], evening:["Noun"], night:["Noun"], afternoon:["Noun"], park:["Noun"], house:["Noun"], home:["Noun"],
+      office:["Noun"], school:["Noun"], kitchen:["Noun"], city:["Noun"], room:["Container","Noun"],
       refrigerant:["Fluid"], air:["Fluid"], steam:["Fluid"], oil:["Fluid"], fluid:["Fluid"], coolant:["Fluid"],
       tea:["Liquid"], juice:["Liquid"], bread:["Food"], cake:["Food"], book:["Text","TravelVerb"], letter:["Text"],
       flight:["Travel"], hotel:["Travel"],
-      to:["Prep"], into:["Prep"], from:["Prep"], through:["Prep"], in:["Prep"], on:["Prep"],
-      the:["Det"], a:["Det"], an:["Det"], quickly:["Adv"], quietly:["Adv"], slowly:["Adv"],
+      to:["Prep"], into:["Prep"], from:["Prep"], through:["Prep"], in:["Prep","Particle"], on:["Prep","Particle"],
+      at:["Prep"], with:["Prep"], by:["Prep"], after:["Prep"], before:["Prep"], for:["Prep"],
+      up:["Particle"], down:["Particle"], out:["Particle"], off:["Particle"], away:["Particle"], back:["Particle"],
+      the:["Det"], a:["Det"], an:["Det"], this:["Det"], that:["Det"], my:["Det"], her:["Det"], his:["Det"],
+      quickly:["Adv"], quietly:["Adv"], slowly:["Adv"], early:["Adv"], late:["Adv"],
       cold:["Adj"], fresh:["Adj"], hot:["Adj"], old:["Adj"], warm:["Adj"], brick:["Inanimate"], rock:["Inanimate"]
     };
     const REORG_TMPLS = [
+      ["Person","IntransVerb","Particle"],
       ["Person","LiquidVerb","Det","Liquid"], ["Person","FoodVerb","Det","Food"],
       ["Person","ReadVerb","Det","Text"], ["Person","PlantVerb","Det","Botany"], ["Person","TravelVerb","Det","Travel"],
       ["Det","Device","ThermalVerb","Fluid"], ["Det","Device","TransferVerb","Fluid"],
       ["Det","Device","ThermalVerb","Det","Fluid"], ["Det","Device","TransferVerb","Det","Fluid"],
+      ["Person","IntransVerb","Prep","Det","Noun"], ["Person","IntransVerb","Prep","Det","Container"],
       ["Person","Adv","LiquidVerb","Det","Liquid"], ["Person","Adv","FoodVerb","Det","Food"],
       ["Person","LiquidVerb","Det","Adj","Liquid"], ["Person","FoodVerb","Det","Adj","Food"],
+      ["Person","IntransVerb","Particle","Prep","Det","Noun"], ["Person","IntransVerb","Particle","Prep","Det","Container"],
+      ["Person","Adv","IntransVerb","Prep","Det","Noun"],
       ["Person","Adv","LiquidVerb","Det","Adj","Liquid"], ["Person","Adv","FoodVerb","Det","Adj","Food"],
       ["Det","Device","TransferVerb","Fluid","Prep","Det","Container"],
       ["Det","Device","TransferVerb","Liquid","Prep","Det","Container"],
+      ["Person","IntransVerb","Particle","Adv","Prep","Det","Noun"],
       ["Det","Device","TransferVerb","Det","Fluid","Prep","Det","Container"],
       ["Det","Device","TransferVerb","Adj","Fluid","Prep","Det","Container"]
     ];
@@ -1137,11 +1150,20 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       return inv;
     }
     function cleanTok(t) { return t.replace(/^[.,!?;:"'()\[\]{}]+|[.,!?;:"'()\[\]{}]+$/g, ""); }
+    function tokenRolesJS(raw) {
+      const low = raw.toLowerCase();
+      if (REORG_LEX[low]) return REORG_LEX[low];
+      if (!/^[A-Za-z]{2,}$/.test(raw) || !/[aeiouy]/.test(low)) return [];
+      if (/^[A-Z][a-z]+$/.test(raw)) return ["Person"];
+      if (low.endsWith("ly") && low.length >= 4) return ["Adv"];
+      if ((low.endsWith("ed") || low.endsWith("es")) && low.length >= 4) return ["IntransVerb", "ActionVerb"];
+      return [];
+    }
     function cliffordReorganizeJS(sentence) {
       const toks = String(sentence || "").trim().split(/\s+/).map(cleanTok).filter(Boolean);
       const n = toks.length;
       if (n === 0) return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT", unknown: [] };
-      const rsets = toks.map(t => REORG_LEX[t.toLowerCase()] || []);
+      const rsets = toks.map(t => tokenRolesJS(t));
       const unknown = toks.filter((_, i) => rsets[i].length === 0);
       if (unknown.length > 0) {
         return { status: "UNKNOWN_VOCABULARY", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNKNOWN_VOCAB_PASS_TO_LLM", unknown };

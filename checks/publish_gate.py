@@ -62,6 +62,8 @@ const r3 = cliffordReorganizeJS('The pump sends water to the tank.');
 assert(r3.status === 'VALID_AS_IS', 'Browser valid engineering sentence failed');
 const r4 = cliffordReorganizeJS('Quantum entanglement defies classical locality');
 assert(r4.status === 'UNKNOWN_VOCABULARY', 'Browser unknown vocab check failed');
+const r5 = cliffordReorganizeJS('Maryam morning wakes up in the');
+assert(r5.status === 'REORGANIZED_UNIQUE' && r5.canon === 'Maryam wakes up in the morning', 'Browser phrasal+proper noun reorg failed');
 console.log('NODE_JS_SPIN4_OK');
 """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:

@@ -133,10 +133,15 @@ class TestCliffordSentenceReorganizer(unittest.TestCase):
         self.assertEqual(r_scr.status, "REORGANIZED_UNIQUE")
         self.assertEqual(r_scr.canonical_tokens, ("The", "pump", "sends", "water", "to", "the", "tank"))
 
+    def test_maryam_wakes_up_in_the_morning_proper_noun_and_phrasal_verb(self) -> None:
+        r = self.reorg.reorganize("Maryam morning wakes up in the".split())
+        self.assertEqual(r.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r.canonical_tokens, ("Maryam", "wakes", "up", "in", "the", "morning"))
+
     def test_unknown_vocab_and_unsupported_structure_never_labeled_garbage(self) -> None:
         r_unk = self.reorg.reorganize("Quantum entanglement defies classical locality".split())
         self.assertEqual(r_unk.status, "UNKNOWN_VOCABULARY")
-        self.assertIn("Quantum", r_unk.unknown_tokens)
+        self.assertIn("entanglement", r_unk.unknown_tokens)
 
         r_unsup = self.reorg.reorganize("John drinks the cold fresh old water quickly slowly quietly".split())
         self.assertEqual(r_unsup.status, "UNSUPPORTED_STRUCTURE")

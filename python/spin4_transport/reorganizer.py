@@ -68,19 +68,33 @@ DEFAULT_LEXICON: Dict[str, List[str]] = {
     "letter": ["Text"], "note": ["Text"], "paper": ["Text"], "report": ["Text"],
     "tree": ["Botany"], "flower": ["Botany"], "garden": ["Botany"],
     "flight": ["Travel"], "hotel": ["Travel"], "ticket": ["Travel"],
-    # Prepositions, Determiners & Modifiers
+    # Prepositions, Particles, Determiners & Modifiers
     "to": ["Prep"], "into": ["Prep"], "from": ["Prep"], "through": ["Prep"],
-    "in": ["Prep"], "on": ["Prep"], "toward": ["Prep"],
-    "the": ["Det"], "a": ["Det"], "an": ["Det"],
-    "quickly": ["Adv"], "quietly": ["Adv"], "slowly": ["Adv"], "steadily": ["Adv"],
-    "cold": ["Adj"], "fresh": ["Adj"], "hot": ["Adj"], "old": ["Adj"], "big": ["Adj"], "warm": ["Adj"],
+    "in": ["Prep", "Particle"], "on": ["Prep", "Particle"], "at": ["Prep"],
+    "toward": ["Prep"], "with": ["Prep"], "by": ["Prep"], "during": ["Prep"],
+    "after": ["Prep"], "before": ["Prep"], "for": ["Prep"],
+    "up": ["Particle"], "down": ["Particle"], "out": ["Particle"],
+    "off": ["Particle"], "away": ["Particle"], "back": ["Particle"],
+    "the": ["Det"], "a": ["Det"], "an": ["Det"], "this": ["Det"], "that": ["Det"], "my": ["Det"], "her": ["Det"], "his": ["Det"],
+    "quickly": ["Adv"], "quietly": ["Adv"], "slowly": ["Adv"], "steadily": ["Adv"], "early": ["Adv"], "late": ["Adv"],
+    "cold": ["Adj"], "fresh": ["Adj"], "hot": ["Adj"], "old": ["Adj"], "big": ["Adj"], "warm": ["Adj"], "classical": ["Adj"], "quantum": ["Adj", "Noun"],
+    # Everyday intransitive/phrasal verbs & time/place nouns
+    "wakes": ["IntransVerb"], "wake": ["IntransVerb"], "woke": ["IntransVerb"],
+    "gets": ["IntransVerb"], "sits": ["IntransVerb"], "stands": ["IntransVerb"],
+    "walks": ["IntransVerb"], "runs": ["IntransVerb"], "goes": ["IntransVerb"],
+    "comes": ["IntransVerb"], "arrives": ["IntransVerb"], "sleeps": ["IntransVerb"],
+    "works": ["IntransVerb"], "plays": ["IntransVerb"], "lives": ["IntransVerb"],
+    "morning": ["Noun"], "evening": ["Noun"], "night": ["Noun"], "afternoon": ["Noun"],
+    "park": ["Noun"], "house": ["Noun"], "home": ["Noun"], "office": ["Noun"],
+    "school": ["Noun"], "kitchen": ["Noun"], "city": ["Noun"], "room": ["Container", "Noun"],
     "brick": ["Inanimate"], "concrete": ["Inanimate"], "rock": ["Inanimate"],
 }
 
 # Exact structural role templates encoded as Clifford Cl(N,0) slot-indexed blades
 DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
-    # 3-slot bare SVO ("John chased Mary")
+    # 3-slot bare SVO ("John chased Mary") or Subject + Phrasal Verb ("Maryam wakes up")
     ("Person", "ActionVerb", "Person"),
+    ("Person", "IntransVerb", "Particle"),
     # 4-slot canonical SVO: Person Verb Det Obj
     ("Person", "LiquidVerb", "Det", "Liquid"),
     ("Person", "FoodVerb", "Det", "Food"),
@@ -90,20 +104,25 @@ DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
     # 4-slot engineering SVO ("the pump heats water", "the heater cools air")
     ("Det", "Device", "ThermalVerb", "Fluid"),
     ("Det", "Device", "TransferVerb", "Fluid"),
-    # 5-slot with Determiner on Subject or Adverb/Adjective
+    # 5-slot with Determiner on Subject, Adverb/Adjective, or Intransitive + PP ("Maryam works in the office")
     ("Det", "Person", "LiquidVerb", "Det", "Liquid"),
     ("Det", "Person", "FoodVerb", "Det", "Food"),
     ("Det", "Person", "ReadVerb", "Det", "Text"),
     ("Det", "Person", "ActionVerb", "Det", "Person"),
     ("Det", "Device", "ThermalVerb", "Det", "Fluid"),
     ("Det", "Device", "TransferVerb", "Det", "Fluid"),
+    ("Person", "IntransVerb", "Prep", "Det", "Noun"),
+    ("Person", "IntransVerb", "Prep", "Det", "Container"),
     ("Person", "Adv", "LiquidVerb", "Det", "Liquid"),
     ("Person", "Adv", "FoodVerb", "Det", "Food"),
     ("Person", "Adv", "ReadVerb", "Det", "Text"),
     ("Person", "LiquidVerb", "Det", "Adj", "Liquid"),
     ("Person", "FoodVerb", "Det", "Adj", "Food"),
     ("Person", "ReadVerb", "Det", "Adj", "Text"),
-    # 6-slot with Adverb + Adjective
+    # 6-slot Phrasal Verb + PP ("Maryam wakes up in the morning") or Adv + Adj SVO
+    ("Person", "IntransVerb", "Particle", "Prep", "Det", "Noun"),
+    ("Person", "IntransVerb", "Particle", "Prep", "Det", "Container"),
+    ("Person", "Adv", "IntransVerb", "Prep", "Det", "Noun"),
     ("Person", "Adv", "LiquidVerb", "Det", "Adj", "Liquid"),
     ("Person", "Adv", "FoodVerb", "Det", "Adj", "Food"),
     ("Person", "Adv", "ReadVerb", "Det", "Adj", "Text"),
@@ -111,10 +130,10 @@ DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
     ("Det", "Device", "TransferVerb", "Fluid", "Prep", "Det", "Container"),
     ("Det", "Device", "TransferVerb", "Liquid", "Prep", "Det", "Container"),
     ("Person", "TransferVerb", "Fluid", "Prep", "Det", "Container"),
-    # 8-slot Transfer + Det Fluid + PP ("The pump sends the water to the tank")
+    ("Person", "IntransVerb", "Particle", "Adv", "Prep", "Det", "Noun"),
+    # 8-slot Transfer + Det/Adj Fluid + PP ("The pump sends the/cold water to the tank")
     ("Det", "Device", "TransferVerb", "Det", "Fluid", "Prep", "Det", "Container"),
     ("Det", "Device", "TransferVerb", "Det", "Liquid", "Prep", "Det", "Container"),
-    # 8-slot with Adjective on Fluid ("The pump sends cold water to the tank")
     ("Det", "Device", "TransferVerb", "Adj", "Fluid", "Prep", "Det", "Container"),
     ("Det", "Device", "TransferVerb", "Adj", "Liquid", "Prep", "Det", "Container"),
 ]
@@ -239,14 +258,32 @@ class CliffordSentenceReorganizer:
             mask ^= self._get_slot_bit(pos, role)
         return mask
 
-    def token_roles(self, token: str) -> Tuple[str, ...]:
-        """Return all valid roles for `token` (multi-role polysemy supported; strips edge punctuation)."""
-        return self.lexicon.get(_clean_token(token), ())
+    def token_roles(self, token: str, *, allow_morphology: bool = True) -> Tuple[str, ...]:
+        """Return valid roles for `token` from lexicon, plus transparent English morphology
+        for proper nouns (capitalized names like 'Maryam', 'Ahmed') and regular -ly/-ed/-s endings.
+        """
+        raw = token.strip(".,!?;:\"'()[]{}")
+        low = raw.lower()
+        if low in self.lexicon:
+            return self.lexicon[low]
+        if not allow_morphology or not raw.isalpha() or len(raw) < 2:
+            return ()
+        # Require at least one vowel so gibberish like "zxqvw" stays UNKNOWN_VOCABULARY
+        if not any(ch in "aeiouy" for ch in low):
+            return ()
+        # Capitalized proper noun (e.g., "Maryam", "Ahmed", "Sarah")
+        if raw[0].isupper() and raw[1:].islower():
+            return ("Person",)
+        if low.endswith("ly") and len(low) >= 4:
+            return ("Adv",)
+        if low.endswith(("ed", "es")) and len(low) >= 4:
+            return ("IntransVerb", "ActionVerb")
+        return ()
 
-    def clifford_score(self, tokens: Sequence[str]) -> Tuple[float, Optional[Tuple[str, ...]]]:
+    def clifford_score(self, tokens: Sequence[str], *, allow_morphology: bool = True) -> Tuple[float, Optional[Tuple[str, ...]]]:
         """Compute exact scalar inner product <B_in^dagger * D_struct>_0 in Cl(N,0)."""
         n = len(tokens)
-        role_sets = [self.token_roles(t) for t in tokens]
+        role_sets = [self.token_roles(t, allow_morphology=allow_morphology) for t in tokens]
         if any(len(rs) == 0 for rs in role_sets):
             return 0.0, None
 
@@ -260,7 +297,7 @@ class CliffordSentenceReorganizer:
                     return 1.0, tmpl
         return 0.0, None
 
-    def reorganize(self, tokens: Sequence[str], *, max_candidates: int = 8) -> ReorgResult:
+    def reorganize(self, tokens: Sequence[str], *, max_candidates: int = 8, allow_morphology: bool = True) -> ReorgResult:
         """Check exact Cl(N,0) structure; distinguish unfamiliar vocab/structures from garbage."""
         toks = tuple(t.strip(".,!?;:\"'()[]{}") for t in tokens if t.strip(".,!?;:\"'()[]{}"))
         n = len(toks)
@@ -276,7 +313,7 @@ class CliffordSentenceReorganizer:
                 candidates=(),
             )
 
-        unknown = tuple(t for t in toks if len(self.token_roles(t)) == 0)
+        unknown = tuple(t for t in toks if len(self.token_roles(t, allow_morphology=allow_morphology)) == 0)
         if unknown:
             return ReorgResult(
                 status="UNKNOWN_VOCABULARY",
@@ -290,7 +327,7 @@ class CliffordSentenceReorganizer:
                 unknown_tokens=unknown,
             )
 
-        orig_score, orig_tmpl = self.clifford_score(toks)
+        orig_score, orig_tmpl = self.clifford_score(toks, allow_morphology=allow_morphology)
         if orig_score > 0.5 and orig_tmpl is not None:
             cand = ReorgCandidate(tokens=toks, template=orig_tmpl, swaps=0, clifford_score=1.0)
             return ReorgResult(
@@ -317,7 +354,7 @@ class CliffordSentenceReorganizer:
                 candidates=(),
             )
 
-        role_sets = [set(self.token_roles(t)) for t in toks]
+        role_sets = [set(self.token_roles(t, allow_morphology=allow_morphology)) for t in toks]
         found: Dict[Tuple[str, ...], ReorgCandidate] = {}
 
         for tmpl in matching_tmpls:
