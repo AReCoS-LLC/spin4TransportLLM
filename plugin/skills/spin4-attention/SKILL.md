@@ -8,16 +8,15 @@ description: Drop-in Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport At
 Use the `spin4-transport` MCP server tools (`python -m spin4_transport mcp`) or the Python SDK (`spin4_transport`) to:
 
 1. **Verify exact mathematical invariants** (`verify_spin4_invariants`):
-   - Exact $\mathrm{SO}(4)$ orthogonality & $\det = +1$ (FP64 `< 1e-13`)
-   - Exact isometry $\|U_t x\|_2 = \|x\|_2$ (zero residual erasure)
-   - Exact clause open/close cancellation $q(\mathbf{u}) q(-\mathbf{u}) = 1$
-   - Exact step-0 RoPE equivalence ($\mathrm{SO}(2) \times \mathrm{SO}(2) \subset \mathrm{SO}(4)$)
+   - Enforces strict numerical FP64 acceptance tolerances (`<= 1e-11` error, `>= 1e-3` non-commutativity) and returns `VERIFIED` or `FAILED` with per-check pass/fail status.
 2. **Audit RoPE $\to$ Spin(4) migration overhead** (`audit_rope_to_spin4`):
    - Computes exact parameter overhead for any `(d_model, n_heads, d_ff, n_layers, vocab_size, bivector_rank)` without shrinking FFN capacity.
-3. **Simulate nested-clause frame transport** (`simulate_clause_transport`):
-   - Contrasts Abelian $\mathrm{SO}(2)$ RoPE linear phase drift against non-commutative $\mathrm{Spin}(4)$ clause push/pop isolation.
+3. **Demonstrate nested-clause frame transport** (`simulate_clause_transport`):
+   - Mathematical mechanism demonstration contrasting Abelian $\mathrm{SO}(2)$ RoPE linear phase drift vs. $\mathrm{Spin}(4)$ transport using explicit caller-supplied clause boundaries and exact inverse closing rotations (illustrates geometry; does not prove learned cancellation).
 4. **Generate drop-in PyTorch blocks** (`generate_dropin_snippet`):
-   - Emits a ready-to-train `Spin4TransformerBlock` with `W_up = 0` exact RoPE initialization.
+   - Emits a ready-to-train `Spin4TransformerBlock` with `W_up = 0` exact RoPE initialization (plus `from_rope_weights` warm-start support).
+
+> **Scope note:** This plugin does not change Claude's or Gemini's own internal attention; architectural gains require training or fine-tuning models with `spin4_transport`.
 
 ## Quick Install
 ```bash

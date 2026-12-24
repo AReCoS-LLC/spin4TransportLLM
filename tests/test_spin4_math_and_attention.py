@@ -106,12 +106,48 @@ class TestSpin4MathAndAttention(unittest.TestCase):
         y2 = blk(x2)
         self.assertLess((y1[:, :-1, :] - y2[:, :-1, :]).abs().max().item(), 1e-6)
 
-        # All parameters receive finite non-NaN gradients
+        # First-step gradient into biv_up MUST be non-zero (no zero-gradient saddle stall on biv_up!)
         loss = y1.pow(2).mean()
         loss.backward()
+        self.assertGreater(blk.attn.biv_up.weight.grad.abs().max().item(), 1e-6)
         for name, p in blk.named_parameters():
             self.assertIsNotNone(p.grad, f"Missing gradient for {name}")
             self.assertTrue(torch.isfinite(p.grad).all(), f"Non-finite gradient for {name}")
+
+    def test_abelian_ablation_is_strictly_commutative_and_param_matched(self) -> None:
+        m_ab = Spin4FrameTransportAttention(d_model=32, n_heads=2, causal=True, bivector_rank=8, abelian_only=True)
+        m_s4 = Spin4FrameTransportAttention(d_model=32, n_heads=2, causal=True, bivector_rank=8, abelian_only=False)
+        self.assertEqual(
+            sum(p.numel() for p in m_ab.parameters()),
+            sum(p.numel() for p in m_s4.parameters()),
+        )
+        # Perturb biv_up to non-zero random weights: Abelian must stay strictly commutative (0.0), Spin(4) non-zero!
+        with torch.no_grad():
+            m_ab.biv_up.weight.normal_(0.0, 0.5)
+            m_s4.biv_up.weight.copy_(m_ab.biv_up.weight)
+            m_s4.biv_down.weight.copy_(m_ab.biv_down.weight)
+        x = torch.randn(2, 10, 32)
+        _, d_ab = m_ab(x, return_diagnostics=True)
+        _, d_s4 = m_s4(x, return_diagnostics=True)
+        self.assertLess(d_ab["mean_adjacent_noncommutativity"].item(), 1e-6)
+        self.assertGreater(d_s4["mean_adjacent_noncommutativity"].item(), 0.05)
+
+    def test_rope_warm_start_exact_equivalence(self) -> None:
+        d_model, n_heads, T = 48, 3, 12
+        qkv_w = torch.randn(3 * d_model, d_model, dtype=torch.float64) * 0.1
+        out_w = torch.randn(d_model, d_model, dtype=torch.float64) * 0.1
+        x = torch.randn(2, T, d_model, dtype=torch.float64)
+
+        # Reference RoPE forward
+        qkv = (x @ qkv_w.T).reshape(2, T, 3, n_heads, d_model // n_heads).permute(2, 0, 3, 1, 4)
+        qr, kr = apply_rope_so2(qkv[0], qkv[1])
+        ref_out = torch.nn.functional.scaled_dot_product_attention(qr, kr, qkv[2], is_causal=True)
+        ref_y = ref_out.transpose(1, 2).reshape(2, T, d_model) @ out_w.T
+
+        # Warm-started Spin(4) forward at step 0
+        s4_attn = Spin4FrameTransportAttention.from_rope_weights(qkv_w, out_w, n_heads=n_heads, causal=True)
+        s4_y = s4_attn(x)
+        self.assertLess((s4_y - ref_y).abs().max().item(), 1e-11)
 
 
 if __name__ == "__main__":

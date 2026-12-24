@@ -30,6 +30,7 @@ class TestSpin4MCPServer(unittest.TestCase):
                 "audit_rope_to_spin4",
                 "simulate_clause_transport",
                 "generate_dropin_snippet",
+                "reorganize_scrambled_sentence",
             },
         )
 
@@ -39,6 +40,7 @@ class TestSpin4MCPServer(unittest.TestCase):
             ("audit_rope_to_spin4", {"d_model": 768, "n_heads": 12, "d_ff": 3072, "n_layers": 12}),
             ("simulate_clause_transport", {}),
             ("generate_dropin_snippet", {"d_model": 768, "n_heads": 12}),
+            ("reorganize_scrambled_sentence", {"sentence": "John drinks water the"}),
         ]
         for idx, (tool_name, args) in enumerate(calls, start=10):
             resp = handle_jsonrpc(
@@ -54,11 +56,29 @@ class TestSpin4MCPServer(unittest.TestCase):
             data = json.loads(resp["result"]["content"][0]["text"])
             if tool_name == "verify_spin4_invariants":
                 self.assertEqual(data["status"], "VERIFIED")
+                self.assertEqual(data["failed_checks"], [])
+                self.assertTrue(all(data["checks"].values()))
                 self.assertLess(data["step0_exact_rope_equivalence_err_fp64"], 1e-11)
             elif tool_name == "audit_rope_to_spin4":
                 self.assertLess(data["parameter_overhead_pct"], 1.0)
+                self.assertIn("mcp_scope_note", data)
             elif tool_name == "simulate_clause_transport":
+                self.assertEqual(data["mode"], "mathematical_mechanism_demonstration")
+                self.assertIn("disclaimer", data)
                 self.assertEqual(data["non_commutative_spin4"]["closer_to_verb"], "subject")
+
+    def test_verify_invariants_fails_when_threshold_violated(self) -> None:
+        resp = handle_jsonrpc(
+            {
+                "jsonrpc": "2.0",
+                "id": 99,
+                "method": "tools/call",
+                "params": {"name": "verify_spin4_invariants", "arguments": {"d_model": 32, "n_heads": 2, "tol_fp64": 1e-20, "min_noncomm": 999.0}},
+            }
+        )
+        data = json.loads(resp["result"]["content"][0]["text"])
+        self.assertEqual(data["status"], "FAILED")
+        self.assertIn("mean_non_commutativity_norm", data["failed_checks"])
 
 
 if __name__ == "__main__":

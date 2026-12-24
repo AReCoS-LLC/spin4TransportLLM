@@ -1,20 +1,20 @@
 # AReCoS LLC Commercial & Enterprise License Agreement
 
-**Effective Software:** `spin4TransportLLM` (`spin4-transport-llm` v0.1.0+ — Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Dual-Quaternion Frame-Transport Attention, PyTorch SDK, Parallel Prefix Scan, Benchmarks, and Companion Integration Utilities)  
+**Effective Software:** `spin4TransportLLM` (`spin4-transport-llm` v0.2.0+ — Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Dual-Quaternion Frame-Transport Attention, Fused Triton GPU Kernel, PyTorch SDK, Strict Abelian Ablation Suite, 124M GPU Scaling Harness, and Developer MCP Workbench)  
 **Licensor:** AReCoS LLC (Ahmed Hussein) · [https://arecos.net](https://arecos.net) · [`info@arecos.net`](mailto:info@arecos.net)  
 **License Model:** Dual License — `AGPL-3.0-only OR Commercial`
 
 ---
 
-## 1. Licensing Model (Enterprise & AI Foundation-Model Teams)
+## 1. Commercial Offer: Paid Architectural Evaluation for Model-Training Teams
 
-`spin4TransportLLM` is dual-licensed so academic researchers and AI lab engineers can evaluate, inspect, and reproduce every mathematical invariant and benchmark openly under **GNU AGPL-3.0**, while commercial training, proprietary fine-tuning, API serving, or closed-source model deployment is covered by a custom **AReCoS LLC Commercial / Enterprise License**.
+`spin4TransportLLM` is positioned specifically for teams **training, continually pretraining, or fine-tuning their own Transformer weights**. (For an immediately deployable deterministic verifier around existing LLMs without retraining, see our companion product [`orthogAndphysGuardLLM`](https://github.com/AReCoS-LLC/orthogAndphysGuardLLM).)
 
-| Track | Scope & Eligibility | What Is Included | Licensing |
+| Track | Scope & Eligibility | Concrete Deliverables & Success Criteria | Licensing |
 | :--- | :--- | :--- | :---: |
-| **Open-Source / Academic Evaluation** | GNU AGPL-3.0 (`LICENSE`) — universities, public benchmarks, and AGPL-compliant open-source projects | Complete PyTorch SDK (`spin4_transport`), mathematical verification CLI, unit tests, and reproducible benchmark suite (AGPL-3.0 source-disclosure applies to network/API/SaaS deployments and derivative models). | **Free (AGPL-3.0)** |
-| **Enterprise Evaluation Pilot** | Foundation-model labs, vertical-LM builders, and R&D teams running private GPU scaling evaluations | Mutual NDA evaluation window, integration guidance for Megatron / TorchTitan / NanoGPT / Hugging Face Transformers, custom RoPE-to-$\mathrm{Spin}(4)$ drop-in migration, and joint scaling-law & OOD hallucination evaluation on your training corpus. | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Enterprise%20Evaluation%20Pilot)** |
-| **Commercial / Enterprise License** | Closed-source pretraining, post-training, proprietary APIs, on-prem/cloud LLM serving, and OEM model distribution | Full commercial rights free of AGPL-3.0 obligations, patent/IP license coverage, custom fused Triton/CUDA kernel roadmap access, priority architectural engineering support, and contractual SLA. | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Commercial%20Enterprise%20License)** |
+| **Open-Source / Academic Evaluation** | GNU AGPL-3.0 (`LICENSE`) — universities, public benchmarks, and AGPL-compliant open-source projects | Complete PyTorch SDK (`spin4_transport`), Triton reference kernel, MCP developer workbench (`verify_spin4_invariants`, `audit_rope_to_spin4`, mechanism demo, codegen), unit tests, and reproducible benchmarks. | **Free (AGPL-3.0)** |
+| **Paid Architectural Evaluation Pilot** | Teams training custom LLMs (124M–70B) seeking a fixed-scope empirical go/no-go decision before committing compute | **Defined deliverables:** (1) Mutual NDA + RoPE-to-$\mathrm{Spin}(4)$ drop-in / warm-start wiring into Megatron, TorchTitan, or Hugging Face; (2) Strict parameter-matched GPU scaling comparison (`RoPE` vs. `Abelian SO(2)` vs. `Spin(4)`) on your corpus; (3) Explicit go/no-go report covering tokens-to-loss, OOD structural/distractor benchmarks, and wall-clock throughput. | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Paid%20Architectural%20Evaluation%20Pilot)** |
+| **Commercial / Enterprise License** | Closed-source pretraining, proprietary fine-tuning, API serving, and OEM model distribution | Full commercial rights free of AGPL-3.0 obligations, IP/patent coverage, custom fused Triton/CUDA backward+forward kernel optimization, priority architectural support, and contractual SLA. | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Commercial%20Enterprise%20License)** |
 
 ---
 

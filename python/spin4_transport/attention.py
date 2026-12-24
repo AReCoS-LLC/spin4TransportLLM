@@ -14,9 +14,11 @@ import torch.nn.functional as F
 from .spin4 import (
     cayley_unit_quaternion,
     exact_rope_spin4_bias,
+    quat_mul,
     quat_parallel_prefix,
     spin4_apply,
 )
+from .triton_kernel import fused_spin4_transport_qk
 
 
 def apply_rope_so2(q: torch.Tensor, k: torch.Tensor, *, base: float = 10000.0) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -42,19 +44,18 @@ class Spin4FrameTransportAttention(nn.Module):
     Generalizes standard Abelian SO(2) RoPE to input-dependent non-commutative
     SO(4) parallel transport via the exact double cover Spin(4) ~= SU(2)_L x SU(2)_R:
 
-      1. Each token hidden state ``h_t`` predicts 6 Clifford bivector / su(2)xsu(2)
-         generators ``(u_{L,t}, u_{R,t})`` per 4D head block via a lightweight
-         low-rank bottleneck (zero-initialized around exact RoPE frequencies!).
-      2. The exact rational Cayley map converts ``(u_{L,t}, u_{R,t})`` to unit
-         quaternions ``(q_{L,t}, q_{R,t}) in S^3 x S^3`` with ZERO matrix inversion.
-      3. An O(log T) associative parallel prefix scan builds path-ordered frames
-         ``(U_{L,t}, U_{R,t})`` so attention inner products depend strictly on the
-         relative non-commutative orthogonal transport ``U_i^T U_j in SO(4)``:
-             ``<U_i q_i, U_j k_j> = q_i^T (U_i^T U_j) k_j``.
-      4. At initialization (step 0), ``W_up == 0`` makes this layer mathematically
-         identical to standard RoPE (SO(2) x SO(2) subset SO(4)) to machine
-         precision, then smoothly unlocks non-commutative clause/role transport
-         during training without shrinking FFN width or erasing residual energy.
+      1. Each token hidden state ``h_t`` predicts a bounded Lie-algebra residual
+             ``gen_t = b_RoPE + max_delta * tanh(W_up (W_down h_t))``
+         with ``W_down`` orthonormal and ``W_up = 0`` at step 0, giving exact
+         RoPE equivalence (``< 1e-11`` FP64) with immediate non-zero first-step
+         gradient (``tanh'(0) = 1``) and bounded phase drift on OOD tokens.
+      2. Exact rational Cayley unit quaternions ``(q_{L,t}, q_{R,t}) in S^3 x S^3``
+         (zero matrix inversion) are composed via an O(log T) associative parallel
+         prefix scan (using fused Triton SRAM kernels on CUDA inference when available).
+      3. Setting ``abelian_only=True`` zeroes only the 4 cross-plane non-commutative
+         bivector channels ``(u_L2, u_L3, u_R2, u_R3)`` while keeping the exact same
+         parameter count, enabling a strict confound-free ablation isolating
+         non-commutativity from extra learned parameters.
     """
 
     def __init__(
@@ -65,6 +66,8 @@ class Spin4FrameTransportAttention(nn.Module):
         causal: bool = True,
         bivector_rank: int = 16,
         rope_base: float = 10000.0,
+        max_bivector_delta: float = 1.5,
+        abelian_only: bool = False,
         n_structural_cues: int = 0,
         dropout: float = 0.0,
         dtype: Optional[torch.dtype] = None,
@@ -82,26 +85,31 @@ class Spin4FrameTransportAttention(nn.Module):
         self.causal = bool(causal)
         self.bivector_rank = int(bivector_rank)
         self.rope_base = float(rope_base)
+        self.max_bivector_delta = float(max_bivector_delta)
+        self.abelian_only = bool(abelian_only)
         self.dropout = float(dropout)
         factory = {"dtype": dtype, "device": device}
 
         self.qkv = nn.Linear(self.d_model, 3 * self.d_model, bias=False, **factory)
         self.out_proj = nn.Linear(self.d_model, self.d_model, bias=False, **factory)
 
-        # Low-rank bivector generator bottleneck: tiny param overhead (<2% at GPT scale)
-        # Zero-init W_up so at step 0 the layer reproduces standard RoPE EXACTLY!
+        # Saddle-free bounded Lie-algebra residual around exact RoPE frequencies:
+        #   gen = rope_bias + max_bivector_delta * tanh(biv_up(biv_down(x)))
+        # Exact step-0 RoPE (W_up = 0) with immediate non-zero gradient (tanh'(0) = 1).
         self.n_gen = self.n_heads * self.n_blocks * 6
         self.biv_down = nn.Linear(self.d_model, self.bivector_rank, bias=False, **factory)
-        self.biv_up = nn.Linear(self.bivector_rank, self.n_gen, bias=True, **factory)
-        nn.init.normal_(self.biv_down.weight, mean=0.0, std=1.0 / math.sqrt(self.d_model))
+        self.biv_up = nn.Linear(self.bivector_rank, self.n_gen, bias=False, **factory)
+        nn.init.orthogonal_(self.biv_down.weight)
         nn.init.zeros_(self.biv_up.weight)
 
-        # Exact RoPE SO(2) x SO(2) subset SO(4) bias initialization
         bias_dtype = dtype if dtype is not None else torch.float32
         rope_bias = exact_rope_spin4_bias(self.head_dim, base=self.rope_base, dtype=bias_dtype, device=device)
-        full_bias = rope_bias.unsqueeze(0).expand(self.n_heads, self.n_blocks, 6).reshape(-1)
-        with torch.no_grad():
-            self.biv_up.bias.copy_(full_bias)
+        full_bias = rope_bias.unsqueeze(0).expand(self.n_heads, self.n_blocks, 6).reshape(-1).clone()
+        self.rope_bias = nn.Parameter(full_bias)
+
+        # Channel mask for strict Abelian SO(2)xSO(2) ablation: keeps ONLY (u_L1, u_R1) at indices (0, 3)
+        ab_mask = torch.tensor([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], dtype=bias_dtype, device=device)
+        self.register_buffer("_abelian_mask", ab_mask, persistent=False)
 
         if n_structural_cues > 0:
             self.cue_emb = nn.Embedding(n_structural_cues, self.n_gen, **factory)
@@ -109,26 +117,62 @@ class Spin4FrameTransportAttention(nn.Module):
         else:
             self.cue_emb = None
 
+    @classmethod
+    def from_rope_weights(
+        cls,
+        qkv_weight: torch.Tensor,
+        out_weight: torch.Tensor,
+        n_heads: int,
+        *,
+        causal: bool = True,
+        bivector_rank: int = 16,
+        rope_base: float = 10000.0,
+        max_bivector_delta: float = 1.5,
+        abelian_only: bool = False,
+    ) -> "Spin4FrameTransportAttention":
+        """Warm-start a Spin(4) attention layer from pretrained RoPE QKV & output weights.
+
+        At step 0 after loading, forward outputs match the source RoPE layer to machine
+        precision (zero warm-start loss spike), ready for Spin(4) continual pretraining or fine-tuning.
+        """
+        d_model = out_weight.shape[0]
+        mod = cls(
+            d_model=d_model,
+            n_heads=n_heads,
+            causal=causal,
+            bivector_rank=bivector_rank,
+            rope_base=rope_base,
+            max_bivector_delta=max_bivector_delta,
+            abelian_only=abelian_only,
+            dtype=qkv_weight.dtype,
+            device=qkv_weight.device,
+        )
+        with torch.no_grad():
+            mod.qkv.weight.copy_(qkv_weight)
+            mod.out_proj.weight.copy_(out_weight)
+        return mod
+
+    def _compute_generators(self, x: torch.Tensor, cue_ids: Optional[torch.Tensor] = None) -> torch.Tensor:
+        B, T, _ = x.shape
+        delta = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(x)))
+        if self.cue_emb is not None and cue_ids is not None:
+            delta = delta + self.cue_emb(cue_ids)
+        gen = (self.rope_bias + delta).reshape(B, T, self.n_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
+        if self.abelian_only:
+            gen = gen * self._abelian_mask.to(dtype=gen.dtype, device=gen.device)
+        return gen
+
     def compute_transport_frames(
         self,
         x: torch.Tensor,
         cue_ids: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Compute per-step and cumulative Spin(4) frames ``(q_l, q_r, U_l, U_r)``."""
-        B, T, _ = x.shape
-        # Low-rank input-dependent Clifford bivector generators (zero-init delta around RoPE)
-        gen = self.biv_up(F.silu(self.biv_down(x)))  # (B, T, H*NB*6)
-        if self.cue_emb is not None and cue_ids is not None:
-            gen = gen + self.cue_emb(cue_ids)
-        gen = gen.reshape(B, T, self.n_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
-        u_l = gen[..., :3]  # (B, H, NB, T, 3)
-        u_r = gen[..., 3:]  # (B, H, NB, T, 3)
-        q_l = cayley_unit_quaternion(u_l)
-        q_r = cayley_unit_quaternion(u_r)
-        # Parallel prefix product: U_t = q_0 * q_1 * ... * q_t
-        U_l = quat_parallel_prefix(q_l, dim=-2)
-        U_r = quat_parallel_prefix(q_r, dim=-2)
-        return q_l, q_r, U_l, U_r
+        gen = self._compute_generators(x, cue_ids=cue_ids)
+        u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+        q_both = cayley_unit_quaternion(u_both)
+        U_both = quat_parallel_prefix(q_both, dim=-2)
+        return q_both[0], q_both[1], U_both[0], U_both[1]
 
     def forward(
         self,
@@ -139,28 +183,19 @@ class Spin4FrameTransportAttention(nn.Module):
     ) -> Union[torch.Tensor, Tuple[torch.Tensor, Dict[str, torch.Tensor]]]:
         B, T, D = x.shape
         qkv = self.qkv(x).reshape(B, T, 3, self.n_heads, self.head_dim).permute(2, 0, 3, 1, 4)
-        q, k, v = qkv[0], qkv[1], qkv[2]  # (B, H, T, Dh)
+        q, k, v = qkv[0], qkv[1], qkv[2]
 
-        q_l, q_r, U_l, U_r = self.compute_transport_frames(x, cue_ids=cue_ids)
-
-        # Reshape (B, H, T, Dh) -> (B, H, NB, T, 4) and apply exact Spin(4) isometry
+        gen = self._compute_generators(x, cue_ids=cue_ids)
         q4 = q.reshape(B, self.n_heads, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
         k4 = k.reshape(B, self.n_heads, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
-        q_rot = spin4_apply(U_l, U_r, q4).permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
-        k_rot = spin4_apply(U_l, U_r, k4).permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
 
-        scores = torch.matmul(q_rot, k_rot.transpose(-1, -2)) / math.sqrt(self.head_dim)
-        if self.causal:
-            causal_mask = torch.triu(
-                torch.full((T, T), float("-inf"), device=x.device, dtype=x.dtype),
-                diagonal=1,
-            )
-            scores = scores + causal_mask
-        attn = F.softmax(scores, dim=-1)
-        if self.dropout > 0.0 and self.training:
-            attn = F.dropout(attn, p=self.dropout)
-        out = torch.matmul(attn, v).transpose(1, 2).reshape(B, T, D)
-        y = self.out_proj(out)
+        q_rot4, k_rot4, _, _ = fused_spin4_transport_qk(gen, q4, k4)
+        q_rot = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+        k_rot = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+
+        drop_p = self.dropout if self.training else 0.0
+        out = F.scaled_dot_product_attention(q_rot, k_rot, v, dropout_p=drop_p, is_causal=self.causal)
+        y = self.out_proj(out.transpose(1, 2).reshape(B, T, D))
 
         if not return_diagnostics:
             return y
@@ -169,9 +204,9 @@ class Spin4FrameTransportAttention(nn.Module):
             .abs()
             .max()
         )
-        # Measure non-commutativity across adjacent tokens (zero at pure-RoPE step 0)
         if T >= 2:
-            from .spin4 import quat_mul
+            q_l = cayley_unit_quaternion(gen[..., :3])
+            q_r = cayley_unit_quaternion(gen[..., 3:])
             c_l = quat_mul(q_l[..., :-1, :], q_l[..., 1:, :]) - quat_mul(q_l[..., 1:, :], q_l[..., :-1, :])
             c_r = quat_mul(q_r[..., :-1, :], q_r[..., 1:, :]) - quat_mul(q_r[..., 1:, :], q_r[..., :-1, :])
             noncomm = (c_l.norm(dim=-1).mean() + c_r.norm(dim=-1).mean()) * 0.5
@@ -192,6 +227,8 @@ class Spin4TransformerBlock(nn.Module):
         causal: bool = True,
         bivector_rank: int = 16,
         rope_base: float = 10000.0,
+        max_bivector_delta: float = 1.5,
+        abelian_only: bool = False,
         n_structural_cues: int = 0,
         dropout: float = 0.0,
     ) -> None:
@@ -204,6 +241,8 @@ class Spin4TransformerBlock(nn.Module):
             causal=causal,
             bivector_rank=bivector_rank,
             rope_base=rope_base,
+            max_bivector_delta=max_bivector_delta,
+            abelian_only=abelian_only,
             n_structural_cues=n_structural_cues,
             dropout=dropout,
         )

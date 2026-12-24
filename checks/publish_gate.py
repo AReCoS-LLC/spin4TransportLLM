@@ -54,6 +54,10 @@ const c = quatMul(qL, cayleyUnitQuat([-0.4, -0.7, 0.3]));
 assert(Math.hypot(c[0]-1, c[1], c[2], c[3]) < 1e-12, 'Browser clause cancel failed');
 const comp = computeClauseComparison(CLAUSE_PRESETS.comma_dist, 0.45, 1.0, true);
 assert(Math.abs(comp.spin4Subj) > Math.abs(comp.spin4Dist) + 0.5, 'Browser clause isolation check failed');
+const r1 = cliffordReorganizeJS('John drinks water the');
+assert(r1.status === 'REORGANIZED_UNIQUE' && r1.canon === 'John drinks the water', 'Browser reorganizer failed');
+const r2 = cliffordReorganizeJS('John drinks brick the');
+assert(r2.status === 'GARBAGE_REJECTED', 'Browser garbage reject failed');
 console.log('NODE_JS_SPIN4_OK');
 """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
@@ -73,13 +77,22 @@ def p3_benchmark_json_check() -> None:
     if not bj.exists():
         raise RuntimeError(f"P3 FAILED: Missing {bj}")
     data = json.loads(bj.read_text(encoding="utf-8"))
-    for key in ("math_verification", "bench1_noshortcut_syntax", "bench2_distractor_hallucination", "bench3_tinystories_open_domain", "bench4_throughput"):
+    for key in ("math_verification", "bench1_noshortcut_syntax", "bench2_distractor_hallucination", "bench3_tinystories_bpe", "bench4_throughput_and_warmstart"):
         if key not in data:
             raise RuntimeError(f"P3 FAILED: Missing key {key} in spin4_benchmarks.json")
     mv = data["math_verification"]
     if mv["so4_orthogonality_err"] >= 1e-5 or mv["step0_exact_rope_score_err"] >= 1e-4:
         raise RuntimeError(f"P3 FAILED: Invariant residual too large: {mv}")
-    print("[P3 PASS] Verified benchmark JSON schema & invariants.")
+    # Verify strict Abelian non-commutativity ablation and per-seed logs are published!
+    b1 = data["bench1_noshortcut_syntax"]["N_360"]
+    for v in ("rope_tx", "abelian_so2_tx", "spin4_tx"):
+        if v not in b1 or "per_seed" not in b1[v] or len(b1[v]["per_seed"]) < 3:
+            raise RuntimeError(f"P3 FAILED: Missing per_seed logs for {v} in bench1")
+    if b1["rope_tx"]["params"] < b1["spin4_tx"]["params"]:
+        raise RuntimeError("P3 FAILED: rope_tx must have >= params of spin4_tx for strict parameter matching")
+    if b1["abelian_so2_tx"]["params"] != b1["spin4_tx"]["params"]:
+        raise RuntimeError("P3 FAILED: abelian_so2_tx must match spin4_tx params exactly")
+    print("[P3 PASS] Verified v0.2.0 benchmark JSON schema, Abelian ablation, parameter parity & per-seed logs.")
 
 
 def p4_claims_and_plugin_manifest() -> None:

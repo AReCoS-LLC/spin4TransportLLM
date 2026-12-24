@@ -1,6 +1,8 @@
 # Free Universal Plugin — Claude, Gemini, VS Code, Cursor & Codex
 
-Install the **free `spin4-transport-llm` MCP plugin + Agent Skill** in under 60 seconds to inspect $\mathrm{Spin}(4)$ mathematical invariants, audit RoPE-to-$\mathrm{Spin}(4)$ parameter overhead on your Transformer configs, simulate nested-clause parallel transport, and generate drop-in PyTorch blocks directly inside your AI coding assistant.
+Install the **free `spin4-transport-llm` MCP plugin + Agent Skill** in under 60 seconds to inspect $\mathrm{Spin}(4)$ mathematical invariants, audit RoPE-to-$\mathrm{Spin}(4)$ parameter overhead on your Transformer configs, run mathematical mechanism demonstrations, and generate drop-in PyTorch blocks directly inside your AI coding assistant.
+
+> **Important scope clarification:** Installing this MCP plugin does **not** alter Claude's, Gemini's, or VS Code's own internal attention weights. Architectural benefits require training or fine-tuning your own PyTorch/GPU model using `spin4_transport` (`Spin4TransformerBlock`). The MCP plugin is a developer workbench for verifying invariants, auditing configs, and generating integration code.
 
 ## Step 1 — Install the Python Package (Required Once)
 ```bash
@@ -58,7 +60,8 @@ Copy [`configs/vscode_mcp.json`](configs/vscode_mcp.json) into `.vscode/mcp.json
 ## Included MCP Tools
 | Tool | What It Does |
 | :--- | :--- |
-| `verify_spin4_invariants` | Runs live FP64 proofs of $\mathrm{SO}(4)$ isometry, $\det=+1$, clause cancellation, non-commutativity, and step-0 RoPE equivalence. |
+| `verify_spin4_invariants` | Runs live FP64 proofs of $\mathrm{SO}(4)$ isometry, $\det=+1$, clause cancellation, non-commutativity, and step-0 RoPE equivalence with strict numerical pass/fail thresholds (`VERIFIED` / `FAILED`). |
 | `audit_rope_to_spin4` | Calculates exact parameter overhead and migration summary for any `(d_model, n_heads, d_ff, n_layers, vocab_size)` config. |
-| `simulate_clause_transport` | Contrasts Abelian $\mathrm{SO}(2)$ RoPE linear phase drift vs. non-commutative $\mathrm{Spin}(4)$ clause push/pop transport on any English sentence. |
-| `generate_dropin_snippet` | Emits clean, ready-to-train `Spin4TransformerBlock` PyTorch code. |
+| `simulate_clause_transport` | Mathematical mechanism demonstration contrasting Abelian $\mathrm{SO}(2)$ RoPE linear drift vs. $\mathrm{Spin}(4)$ transport with explicit caller-supplied clause boundaries and exact inverse closing rotations. |
+| `generate_dropin_snippet` | Emits clean, ready-to-train `Spin4TransformerBlock` PyTorch code (and `from_rope_weights` warm-start). |
+| `reorganize_scrambled_sentence` | Evaluates exact Clifford $\mathrm{Cl}(N,0)$ structure; if `0.0` (scrambled), searches minimal-swap valid role reorganizations and returns `VALID_AS_IS`, `REORGANIZED_UNIQUE`, `AMBIGUOUS_CANDIDATES`, or `GARBAGE_REJECTED`. |

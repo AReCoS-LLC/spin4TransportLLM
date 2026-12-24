@@ -321,7 +321,8 @@
         <a class="org" href="https://arecos.net">AReCoS LLC</a>
       </div>
       <div class="nav-links">
-        <a href="#interactive">Live Studio</a>
+        <a href="#interactive">Mechanism Demo</a>
+        <a href="#reorganizer">Reorganizer</a>
         <a href="#math-lab">Math Lab</a>
         <a href="#plugin">Free Plugin</a>
         <a href="#benchmarks">Evidence</a>
@@ -335,10 +336,10 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.1.0 &middot; PyTorch Drop-In &middot; Free Claude / Gemini / VS Code MCP Plugin</div>
-        <h1>Non-Commutative Clifford Spin(4) Attention for Stronger LLM Generalization.</h1>
+        <div class="eyebrow">v0.2.0 &middot; PyTorch &amp; Triton Kernel &middot; Free Claude / Gemini / VS Code MCP Workbench</div>
+        <h1>Non-Commutative Clifford Spin(4) Attention for Structural LLM Generalization.</h1>
         <p class="hero-sub">
-          A zero-inversion, RoPE-initialized generalization of Abelian SO(2) RoPE to non-commutative SO(4) dual-quaternion frame transport &mdash; built to lower structural hallucinations and improve training efficiency alongside standard Transformers, not replace them.
+          A zero-inversion, RoPE-initialized generalization of Abelian SO(2) RoPE to non-commutative SO(4) dual-quaternion frame transport &mdash; paired with Clifford Cl(N,0) input reorganization and strict parameter-matched Abelian ablations.
         </p>
 
         <!-- Animated Workflow SVG -->
@@ -409,11 +410,11 @@
         </div>
 
         <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
-          <span><strong>&lt; 1e-11</strong> FP64 step-0 RoPE match</span>
+          <span><strong>3.33e-16</strong> GPT-2 768d RoPE warm-start</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>2.28&times;</strong> RoPE on OOD fronted clauses (<code>57.5%</code> vs <code>25.2%</code>)</span>
+          <span><strong>1.83&times;</strong> exact-param Abelian on OOD fronted clauses (<code>45.3%</code> vs <code>24.8%</code>)</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>&minus;25.4 pts</strong> OOD distractor hallucinations vs RoPE (<code>41.3%</code> vs <code>66.7%</code>)</span>
+          <span><strong>85.0%</strong> OOD Depth-2 (up from <code>46.0%</code> in v0.1)</span>
         </div>
       </div>
     </section>
@@ -422,11 +423,11 @@
     <section class="band" id="interactive">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Interactive Spin(4) Geometry Studio</div>
+          <div class="section-kicker">Interactive Geometric Mechanism Demonstration</div>
           <h2>Why Non-Commutative Spin(4) Isolates Nested Distractors Where Abelian RoPE Drifts</h2>
           <p class="lead">
             Runs exact dual-quaternion <code>Spin(4) ≅ SU(2)_L × SU(2)_R</code> parallel transport live in your browser.
-            Pick an English nested-clause sentence and toggle <strong>Exact Clause Pop <code>q(−u)</code></strong> to see how non-commutative orthogonal transport preserves subject&ndash;verb alignment while pushing inner distractors toward orthogonality.
+            <strong>Scope note:</strong> This demonstration uses explicit clause open/close boundaries and exact inverse closing rotations <code>q(−u)</code> to illustrate the mathematical mechanism; see <a href="#benchmarks" style="color:var(--blue);font-weight:600;">Verified Evidence</a> below for end-to-end learned-model evaluations without explicit clause markers.
           </p>
         </div>
 
@@ -477,8 +478,48 @@
       </div>
     </section>
 
+    <!-- INTERACTIVE STUDIO 1B: CLIFFORD Cl(N,0) SENTENCE REORGANIZER & CORPUS FLAGGER -->
+    <section class="band alt" id="reorganizer">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Clifford Cl(N,0) Input Repair &amp; Training-Data Curation</div>
+          <h2>Reorganize Scrambled Sentences &amp; Flag Garbage Before Training or Inference</h2>
+          <p class="lead">
+            When a noisy user prompt or corrupted training record produces a zero Clifford inner product (<code>&lt;B_in&dagger; D_struct&gt;&sub0; = 0</code>), role-constrained minimal-swap search recovers the unique canonical structure (<code>+1.0</code>), flags ambiguous ties without silently flipping meaning, or rejects unrecoverable garbage.
+          </p>
+        </div>
+
+        <div class="studio-card">
+          <div class="preset-row">
+            <button class="preset-btn active" onclick="loadReorgPreset('John drinks water the', this)">Scrambled: &ldquo;John drinks water the&rdquo;</button>
+            <button class="preset-btn" onclick="loadReorgPreset('quickly John cold water the drinks', this)">6-Token Scrambled</button>
+            <button class="preset-btn" onclick="loadReorgPreset('they tree the water', this)">Polysemy: &ldquo;they tree the water&rdquo;</button>
+            <button class="preset-btn" onclick="loadReorgPreset('John drinks brick the', this)">Garbage: &ldquo;John drinks brick the&rdquo;</button>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+            <input id="reorgInput" type="text" value="John drinks water the" aria-label="Scrambled sentence"
+              style="flex:1; min-width:260px; padding:12px 14px; border-radius:10px; border:1.5px solid #CBD5E1; font-family:var(--mono); font-size:1.02rem; font-weight:600; color:var(--navy);" />
+            <button class="btn btn-primary btn-sm" onclick="runBrowserReorganizer()">Reorganize via Cl(N,0)</button>
+          </div>
+          <div class="compare-grid" style="margin-bottom:0;">
+            <div class="compare-col">
+              <div class="pane-kicker">Input Clifford Inner Product &lt;B_in&dagger; D_struct&gt;&sub0;</div>
+              <div id="reorgInBadge" class="status-badge err">SCORE = 0.0 (MALFORMED ORDER)</div>
+              <div id="reorgInDetail" style="font-family:var(--mono); font-size:0.88rem; color:var(--navy);"></div>
+            </div>
+            <div class="compare-col spin4-pane">
+              <div class="pane-kicker">Clifford Minimal-Swap Outcome &amp; LLM Flag</div>
+              <div id="reorgOutBadge" class="status-badge ok">REORGANIZED_UNIQUE (+1.0)</div>
+              <div id="reorgOutDetail" style="font-family:var(--mono); font-size:0.95rem; font-weight:700; color:var(--teal); margin-bottom:6px;"></div>
+              <div id="reorgOutNote" class="meta-note" style="margin-top:0;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- INTERACTIVE STUDIO 2: INVARIANTS & RoPE-TO-SPIN(4) OVERHEAD CALCULATOR -->
-    <section class="band alt" id="math-lab">
+    <section class="band" id="math-lab">
       <div class="wrap">
         <div class="section-head">
           <div class="section-kicker">First-Principles Mathematics &amp; Architecture Audit</div>
@@ -524,13 +565,14 @@
     </section>
 
     <!-- FREE UNIVERSAL MCP PLUGIN SECTION -->
-    <section class="band" id="plugin">
+    <section class="band alt" id="plugin">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Free Developer Plugin &middot; Claude, Gemini, VS Code &amp; Codex</div>
+          <div class="section-kicker">Free Developer MCP Workbench &middot; Claude, Gemini, VS Code &amp; Codex</div>
           <h2>Download the Free Universal MCP Plugin &amp; Add It in 30 Seconds</h2>
           <p class="lead">
-            Zero-dependency Python MCP server (<code>python -m spin4_transport mcp</code>) supporting both <code>Content-Length</code> and newline JSON-RPC 2.0 framing, plus an agent skill (<code>SKILL.md</code>) and ready-to-paste configs for every major AI coding tool.
+            Zero-dependency Python MCP server (<code>python -m spin4_transport mcp</code>) supporting both <code>Content-Length</code> and newline JSON-RPC 2.0 framing, plus <code>SKILL.md</code> and ready-to-paste configs.
+            <strong>Important clarification:</strong> Installing this MCP plugin does <em>not</em> modify Claude&rsquo;s, Gemini&rsquo;s, or VS Code&rsquo;s own internal attention; it verifies Spin(4) invariants, audits model configs, runs mechanism/reorganizer demos, and generates PyTorch/Triton code for teams training their own models.
           </p>
         </div>
 
@@ -556,19 +598,19 @@
           <div class="grid-4" style="margin-top:20px;">
             <div class="tool-card">
               <h3><code>verify_spin4_invariants</code></h3>
-              <p class="metric-cond">Runs live FP64 checks for SO(4) isometry, det=+1, clause cancellation, non-commutativity, and step-0 RoPE equivalence.</p>
+              <p class="metric-cond">Runs live FP64 checks with strict pass/fail thresholds (<code>&le; 1e-11</code>) for SO(4) isometry, det=+1, cancellation &amp; RoPE match.</p>
             </div>
             <div class="tool-card">
               <h3><code>audit_rope_to_spin4</code></h3>
-              <p class="metric-cond">Computes exact parameter overhead %, memory footprint, and zero-shrinkage migration summary for any LLM config.</p>
+              <p class="metric-cond">Computes exact parameter overhead % and zero-shrinkage migration plan for any Transformer config.</p>
             </div>
             <div class="tool-card">
               <h3><code>simulate_clause_transport</code></h3>
-              <p class="metric-cond">Contrasts Abelian SO(2) RoPE phase drift vs. non-commutative Spin(4) clause push/pop isolation on custom English sentences.</p>
+              <p class="metric-cond">Mathematical mechanism demonstration contrasting Abelian SO(2) RoPE vs. Spin(4) with explicit clause open/close boundaries.</p>
             </div>
             <div class="tool-card">
-              <h3><code>generate_dropin_snippet</code></h3>
-              <p class="metric-cond">Emits ready-to-train PyTorch <code>Spin4TransformerBlock</code> code initialized identically to standard RoPE.</p>
+              <h3><code>reorganize_scrambled_sentence</code></h3>
+              <p class="metric-cond">Checks Clifford Cl(N,0) structure; reorganizes scrambled prompts via min-swap search or flags ambiguity/garbage (plus <code>generate_dropin_snippet</code>).</p>
             </div>
           </div>
         </div>
@@ -576,7 +618,7 @@
     </section>
 
     <!-- VERIFIED BENCHMARKS & HONEST EVIDENCE -->
-    <section class="band alt" id="benchmarks">
+    <section class="band" id="benchmarks">
       <div class="wrap">
         <div class="section-head">
           <div class="section-kicker">Verified Reproducible Benchmarks</div>
@@ -589,100 +631,97 @@
         <!-- BENCHMARK_CARDS_START -->
         <div class="metric-grid" id="benchMetricCards">
           <div class="metric-card teal">
-            <div class="metric-val">&lt; 1e-11</div>
-            <div class="metric-title">Step-0 Exact RoPE Match</div>
-            <div class="metric-cond">FP64 attention score residual vs. standard RoPE at step 0 (<code>SO(2)&times;SO(2) &sub; SO(4)</code>), zero matrix inversion.</div>
+            <div class="metric-val">3.33e-16</div>
+            <div class="metric-title">GPT-2 768d Warm-Start Err</div>
+            <div class="metric-cond">FP64 max abs diff when warm-starting pretrained RoPE weights into <code>Spin4FrameTransportAttention</code>.</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">57.5% vs 25.2%</div>
-            <div class="metric-title">OOD Fronted-Clause Acc</div>
-            <div class="metric-cond">Bench 1 (<code>N=360</code>, 3 seeds): <code>spin4_tx</code> doubles <code>RoPE</code> (<code>2.28&times;</code>) while <code>AbsPos</code> collapses to <code>0.0%</code>.</div>
+            <div class="metric-val">45.3% vs 24.8%</div>
+            <div class="metric-title">Non-Commutativity Ablation</div>
+            <div class="metric-cond">Bench 1 (<code>N=360</code>, exact <code>47,136</code> params): <code>spin4_tx</code> beats exact-param <code>abelian_so2_tx</code> by <code>1.83&times;</code> on OOD fronted clauses &amp; hits <code>85.0%</code> Depth-2.</div>
           </div>
           <div class="metric-card teal">
-            <div class="metric-val">41.3% vs 66.7%</div>
-            <div class="metric-title">OOD Long-Clause Halluc.</div>
-            <div class="metric-cond">Bench 2 (<code>N=140</code>, zero hard mask, 3 seeds): <code>&minus;25.4 pts</code> hallucinations &amp; <code>2.1&times;</code> exact accuracy (<code>52.7%</code> vs <code>25.0%</code>) vs RoPE.</div>
+            <div class="metric-val">44.7% &amp; 48.9%</div>
+            <div class="metric-title">OOD Long-Clause Exact</div>
+            <div class="metric-cond">Bench 2 (<code>N=140</code>, zero hard mask): both <code>spin4_tx</code> (<code>44.7%</code>) and <code>abelian_so2_tx</code> (<code>48.9%</code>) beat <code>RoPE</code> (<code>37.5%</code>) and <code>AbsPos</code> (<code>32.2%</code>).</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">37.84 PPL</div>
-            <div class="metric-title">TinyStories (V=1024)</div>
-            <div class="metric-cond">Bench 3 (3 seeds, zero oracle): beats <code>AbsPos</code> (<code>45.55</code>, <code>&minus;16.9%</code>); trails <code>RoPE</code> (<code>36.63</code>) by <code>+1.21</code> PPL on 16k tokens.</div>
+            <div class="metric-val">43.95 vs 42.41</div>
+            <div class="metric-title">GPT-2 BPE TinyStories PPL</div>
+            <div class="metric-cond">Bench 3 (20k BPE tokens, 3 seeds): beats <code>AbsPos</code> (<code>53.36</code>, <code>&minus;17.6%</code>); <code>abelian_so2_tx</code> hits <code>42.70</code> (<code>&plusmn;0.03</code>), <code>RoPE</code> leads at <code>42.41</code>.</div>
           </div>
         </div>
         <!-- BENCHMARK_CARDS_END -->
 
         <!-- BENCHMARK_DRAWERS_START -->
         <details class="tech-drawer" open>
-          <summary>Benchmark 1 &mdash; No-Shortcut English Role-Swap, Relative Clauses, Depth-2 &amp; Fronted-Clause OOD (3 Seeds)</summary>
+          <summary>Benchmark 1 &mdash; Parameter-Matched OOD Syntax + Strict Abelian Non-Commutativity Ablation (N=360, 3 Seeds)</summary>
           <div class="drawer-body">
             <table>
               <thead>
-                <tr><th>Regime</th><th>Variant</th><th>Params</th><th>Unseen ID Mix</th><th>OOD Depth-2 Center</th><th>OOD Fronted Clause</th></tr>
+                <tr><th>Variant</th><th>Params</th><th>Unseen ID Mix</th><th>OOD Depth-2 Center</th><th>OOD Fronted Clause</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>N = 120</code></td><td><code>abs_tx</code></td><td>45,264</td><td>99.0% &plusmn; 1.4%</td><td>73.7% &plusmn; 34.8%</td><td>10.2% &plusmn; 14.4%</td></tr>
-                <tr><td><code>N = 120</code></td><td><code>rope_tx</code> (SO(2))</td><td>44,112</td><td>72.2% &plusmn; 7.4%</td><td>38.8% &plusmn; 8.2%</td><td>45.8% &plusmn; 5.9%</td></tr>
-                <tr class="highlight"><td><code>N = 120</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>47,136</td><td>86.7% &plusmn; 18.9%</td><td>54.7% &plusmn; 31.4%</td><td>22.5% &plusmn; 21.9%</td></tr>
-                <tr><td><code>N = 360</code></td><td><code>abs_tx</code></td><td>45,264</td><td>100.0% &plusmn; 0.0%</td><td>76.5% &plusmn; 24.3%</td><td>0.0% &plusmn; 0.0%</td></tr>
-                <tr><td><code>N = 360</code></td><td><code>rope_tx</code> (SO(2))</td><td>44,112</td><td>93.6% &plusmn; 6.1%</td><td>65.2% &plusmn; 25.9%</td><td>25.2% &plusmn; 10.2%</td></tr>
-                <tr class="highlight"><td><code>N = 360</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>47,136</td><td>88.4% &plusmn; 16.3%</td><td>46.0% &plusmn; 15.7%</td><td><strong>57.5% &plusmn; 10.1%</strong></td></tr>
+                <tr><td><code>abs_tx</code> (boosted FFN)</td><td>48,368</td><td>100.0% &plusmn; 0.0%</td><td>80.3% &plusmn; 20.8%</td><td>0.0% &plusmn; 0.0%</td></tr>
+                <tr><td><code>rope_tx</code> (boosted FFN &ge; Spin(4))</td><td>47,216</td><td>95.4% &plusmn; 6.4%</td><td>79.5% &plusmn; 26.2%</td><td>26.0% &plusmn; 19.4%</td></tr>
+                <tr><td><code>abelian_so2_tx</code> (exact param match, commutative)</td><td>47,136</td><td>93.2% &plusmn; 7.6%</td><td><strong>88.0% &plusmn; 14.5%</strong></td><td>24.8% &plusmn; 14.4%</td></tr>
+                <tr class="highlight"><td><code>spin4_tx</code> (non-commutative Spin(4))</td><td>47,136</td><td><strong>97.6% &plusmn; 3.2%</strong></td><td>85.0% &plusmn; 14.9%</td><td><strong>45.3% &plusmn; 21.7%</strong></td></tr>
               </tbody>
             </table>
-            <p class="meta-note">Random variable-length preambles prevent positional shortcuts. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json"><code>spin4_benchmarks.json</code></a>.</p>
+            <p class="meta-note">Extra commutative parameters alone (<code>abelian_so2_tx</code>: <code>24.8%</code>) gave zero OOD fronted-clause gain over RoPE (<code>26.0%</code>); enabling non-commutative Spin(4) cross-planes lifted OOD fronted accuracy to <code>45.3%</code> (<code>1.83&times;</code>). Individual seeds &amp; failure examples: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json"><code>spin4_benchmarks.json</code></a>.</p>
           </div>
         </details>
 
         <details class="tech-drawer">
-          <summary>Benchmark 2 &mdash; Scarce-Data Nested-Clause Distractor Hallucination (Zero Hard Mask, 3 Seeds)</summary>
+          <summary>Benchmark 2 &mdash; Parameter-Matched Nested-Clause Distractor Hallucination (N=140, Zero Hard Mask, 3 Seeds)</summary>
           <div class="drawer-body">
             <table>
               <thead>
-                <tr><th>Regime</th><th>Variant</th><th>Params</th><th>Unseen ID Exact</th><th>Unseen ID Halluc.</th><th>OOD Long-Clause Exact</th><th>OOD Long-Clause Halluc.</th></tr>
+                <tr><th>Variant</th><th>Params</th><th>Unseen ID Exact / Halluc.</th><th>OOD Long-Clause Exact</th><th>OOD Long-Clause Halluc.</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>N = 60</code></td><td><code>abs_tx</code></td><td>43,008</td><td>87.1%</td><td>4.9%</td><td>31.8% &plusmn; 14.4%</td><td>61.4% &plusmn; 8.9%</td></tr>
-                <tr><td><code>N = 60</code></td><td><code>rope_tx</code> (SO(2))</td><td>41,856</td><td>83.9%</td><td>3.2%</td><td>25.0% &plusmn; 9.8%</td><td>63.6% &plusmn; 8.9%</td></tr>
-                <tr class="highlight"><td><code>N = 60</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>44,880</td><td>74.7%</td><td>7.5%</td><td><strong>32.6% &plusmn; 11.3%</strong></td><td><strong>61.0% &plusmn; 11.2%</strong></td></tr>
-                <tr><td><code>N = 140</code></td><td><code>abs_tx</code></td><td>43,008</td><td>100.0%</td><td>0.0%</td><td>36.7% &plusmn; 12.9%</td><td>55.3% &plusmn; 3.9%</td></tr>
-                <tr><td><code>N = 140</code></td><td><code>rope_tx</code> (SO(2))</td><td>41,856</td><td>100.0%</td><td>0.0%</td><td>25.0% &plusmn; 12.3%</td><td>66.7% &plusmn; 7.8%</td></tr>
-                <tr class="highlight"><td><code>N = 140</code></td><td><code>spin4_tx</code> (Zero Oracle)</td><td>44,880</td><td>99.7%</td><td>0.0%</td><td><strong>52.7% &plusmn; 19.7%</strong></td><td><strong>41.3% &plusmn; 12.8%</strong></td></tr>
+                <tr><td><code>abs_tx</code></td><td>46,112</td><td>100.0% / 0.0%</td><td>32.2% &plusmn; 10.8%</td><td>57.6% &plusmn; 5.4%</td></tr>
+                <tr><td><code>rope_tx</code> (boosted FFN &ge; Spin(4))</td><td>44,960</td><td>99.7% / 0.0%</td><td>37.5% &plusmn; 14.9%</td><td>56.1% &plusmn; 7.6%</td></tr>
+                <tr class="highlight"><td><code>abelian_so2_tx</code> (exact param match, commutative)</td><td>44,880</td><td>100.0% / 0.0%</td><td><strong>48.9% &plusmn; 7.0%</strong></td><td><strong>48.1% &plusmn; 4.4%</strong></td></tr>
+                <tr><td><code>spin4_tx</code> (non-commutative Spin(4))</td><td>44,880</td><td>100.0% / 0.0%</td><td>44.7% &plusmn; 4.8%</td><td>54.5% &plusmn; 4.6%</td></tr>
               </tbody>
             </table>
-            <p class="meta-note">Pure neural decoding with zero hard masks and zero oracle labels. At <code>N=140</code>, <code>spin4_tx</code> more than doubles RoPE exact accuracy (<code>52.7%</code> vs <code>25.0%</code>) and cuts distractor hallucinations by <code>25.4</code> percentage points.</p>
+            <p class="meta-note"><strong>Honest ablation insight:</strong> Both data-dependent phase models outperform fixed-frequency RoPE (<code>37.5%</code>), with <code>abelian_so2_tx</code> leading on simple distractor skipping while non-commutative <code>spin4_tx</code> leads on unseen clause reordering (Bench 1).</p>
           </div>
         </details>
 
         <details class="tech-drawer">
-          <summary>Benchmark 3 &mdash; Real Open-Domain English (TinyStories V=1024, Zero Oracle, 3 Seeds)</summary>
+          <summary>Benchmark 3 &mdash; Real Open-Domain TinyStories with Standard GPT-2 BPE Tokenizer (20k BPE Tokens, 3 Seeds)</summary>
           <div class="drawer-body">
             <table>
               <thead>
-                <tr><th>Variant</th><th>Params</th><th>Best Val PPL</th><th>Ep 2</th><th>Ep 4</th><th>Ep 6</th><th>Ep 8</th><th>Ep 12</th></tr>
+                <tr><th>Variant</th><th>Params</th><th>Best Val PPL</th><th>Ep 2</th><th>Ep 6</th><th>Ep 12</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>abs_tx</code></td><td>137,088</td><td>45.55 &plusmn; 0.91</td><td>129.61</td><td>64.59</td><td>48.38</td><td>45.55</td><td>56.30</td></tr>
-                <tr><td><code>rope_tx</code> (SO(2))</td><td>135,936</td><td><strong>36.63 &plusmn; 0.24</strong></td><td>70.45</td><td>43.09</td><td>36.63</td><td>37.89</td><td>53.69</td></tr>
-                <tr class="highlight"><td><code>spin4_tx</code> (Zero Oracle)</td><td>138,960</td><td>37.84 &plusmn; 0.27</td><td>71.18</td><td>43.57</td><td>37.84</td><td>39.97</td><td>56.83</td></tr>
+                <tr><td><code>abs_tx</code></td><td>91,040</td><td>53.36 &plusmn; 0.09</td><td>269.38</td><td>76.87</td><td>53.36</td></tr>
+                <tr><td><code>rope_tx</code> (boosted FFN &ge; Spin(4))</td><td>89,888</td><td><strong>42.41 &plusmn; 1.16</strong></td><td>205.47</td><td>52.15</td><td>42.77</td></tr>
+                <tr><td><code>abelian_so2_tx</code> (exact param match)</td><td>89,808</td><td>42.70 &plusmn; 0.03</td><td>218.13</td><td>53.43</td><td>42.70</td></tr>
+                <tr class="highlight"><td><code>spin4_tx</code> (non-commutative Spin(4))</td><td>89,808</td><td>43.95 &plusmn; 0.16</td><td>212.40</td><td>53.37</td><td>43.95</td></tr>
               </tbody>
             </table>
-            <p class="meta-note"><strong>Honest open-domain finding:</strong> On 16k real TinyStories tokens (<code>&lt;UNK&gt; = 1.74%</code> train / <code>8.97%</code> val), <code>spin4_tx</code> beats <code>abs_tx</code> by <code>&minus;7.71</code> PPL (<code>&minus;16.9%</code>) and tracks <code>rope_tx</code> within <code>0.48&ndash;0.73</code> PPL in early epochs, while <code>rope_tx</code> edges ahead by <code>1.21</code> PPL at peak epoch 6.</p>
+            <p class="meta-note">Uses standard <code>Xenova/gpt2</code> BPE tokenization (top-1024 active subword IDs for CPU softmax). <code>spin4_tx</code> cuts perplexity by <code>&minus;17.6%</code> vs <code>abs_tx</code>, while <code>rope_tx</code> leads at <code>42.41</code> and <code>abelian_so2_tx</code> matches closely at <code>42.70 &plusmn; 0.03</code>. Run 124M GPU scaling via <code>benchmarks/gpu_scaling_124m.py</code>.</p>
           </div>
         </details>
 
         <details class="tech-drawer">
-          <summary>Benchmark 4 &mdash; CPU Throughput &amp; Honest Operating Boundaries</summary>
+          <summary>Benchmark 4 &amp; 5 &mdash; Apples-to-Apples SDPA Latency, Triton Kernel &amp; Honest Operating Boundaries</summary>
           <div class="drawer-body">
             <table>
               <thead>
-                <tr><th>Operation (<code>B=16, T=64, D=128, H=4</code>, 1-Thread CPU)</th><th>Mean Latency (Fwd + Bwd)</th><th>Engineering Note</th></tr>
+                <tr><th>Benchmark (<code>B=16, T=64, D=128, H=4</code>, 1-Thread CPU)</th><th>Measured Result</th><th>Engineering Note</th></tr>
               </thead>
               <tbody>
-                <tr><td>Standard <code>RoPE</code> Transformer Block</td><td><code>75.74 ms</code></td><td>Single-pass planar trig rotation</td></tr>
-                <tr><td>Naive <code>4&times;4</code> Cayley <code>linalg.solve</code> step only</td><td><code>169.02 ms</code></td><td>Excludes prefix scan &amp; attention</td></tr>
-                <tr class="highlight"><td><code>Spin(4)</code> Eager PyTorch Block (zero <code>solve</code>)</td><td><code>592.96 ms</code></td><td>Eager Python tensor overhead; motivates fused Triton/CUDA kernel</td></tr>
+                <tr><td>Standard <code>RoPE</code> SDPA Block (Fwd + Bwd)</td><td><code>61.77 ms</code></td><td>Single-pass planar trig rotation</td></tr>
+                <tr class="highlight"><td><code>Spin(4)</code> v0.2 Batched SDPA Block (Fwd + Bwd)</td><td><code>316.45 ms (5.12&times;)</code></td><td><code>&minus;46.6%</code> faster than v0.1 (<code>592.96 ms</code>); fused Triton forward kernel included in <code>triton_kernel.py</code></td></tr>
+                <tr><td>GPT-2 124M (<code>d=768, H=12</code>) Warm-Start Fidelity</td><td><code>3.33e-16</code> (FP64)</td><td>Exact step-0 equivalence via <code>Spin4FrameTransportAttention.from_rope_weights</code></td></tr>
               </tbody>
             </table>
-            <p class="meta-note"><strong>Honest boundaries:</strong> (1) <code>Spin(4)</code> improves structural/clause generalization and lowers distractor hallucinations inside attention, but does <em>not</em> by itself verify factual world knowledge or replace external physical verifiers (use <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a> for deterministic physics). (2) Current reference code is pure eager PyTorch; fused Triton/CUDA kernels and 124M+ GPU scaling curves are the next production milestone.</p>
+            <p class="meta-note"><strong>Honest boundaries:</strong> Current results are small-scale CPU experiments (<code>45k&ndash;91k</code> params, 3 seeds) showing promising gains on selected structural-generalization tasks, not yet large-model pretraining superiority. For an immediately deployable deterministic engineering/physics verifier around existing LLMs, see <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a>.</p>
           </div>
         </details>
         <!-- BENCHMARK_DRAWERS_END -->
@@ -1057,11 +1096,98 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       navigator.clipboard?.writeText(PLUGIN_SNIPPETS[activePluginTab]);
     }
 
+    // =========================================================================
+    // 5. CLIFFORD Cl(N,0) SENTENCE REORGANIZER (CLIENT-SIDE DEMO)
+    // =========================================================================
+    const REORG_LEX = {
+      john:["Person"], mary:["Person"], ali:["Person"], sara:["Person"], they:["Person"], dog:["Person"], boy:["Person"],
+      cook:["Person","FoodVerb"], drinks:["LiquidVerb","Liquid"], pours:["LiquidVerb"], eats:["FoodVerb"], bakes:["FoodVerb"],
+      reads:["ReadVerb"], writes:["ReadVerb"], water:["Liquid","PlantVerb"], tree:["Botany"], flower:["Botany"],
+      tea:["Liquid"], juice:["Liquid"], bread:["Food"], cake:["Food"], book:["Text","TravelVerb"], letter:["Text"],
+      flight:["Travel"], hotel:["Travel"], the:["Det"], a:["Det"], quickly:["Adv"], quietly:["Adv"],
+      cold:["Adj"], fresh:["Adj"], old:["Adj"], brick:["Inanimate"], rock:["Inanimate"]
+    };
+    const REORG_TMPLS = [
+      ["Person","LiquidVerb","Det","Liquid"], ["Person","FoodVerb","Det","Food"],
+      ["Person","ReadVerb","Det","Text"], ["Person","PlantVerb","Det","Botany"], ["Person","TravelVerb","Det","Travel"],
+      ["Person","Adv","LiquidVerb","Det","Liquid"], ["Person","Adv","FoodVerb","Det","Food"],
+      ["Person","LiquidVerb","Det","Adj","Liquid"], ["Person","FoodVerb","Det","Adj","Food"],
+      ["Person","Adv","LiquidVerb","Det","Adj","Liquid"], ["Person","Adv","FoodVerb","Det","Adj","Food"]
+    ];
+    function kendallSwaps(perm) {
+      let inv = 0;
+      for (let i = 0; i < perm.length; i++) for (let j = i + 1; j < perm.length; j++) if (perm[i] > perm[j]) inv++;
+      return inv;
+    }
+    function cliffordReorganizeJS(sentence) {
+      const toks = String(sentence || "").trim().split(/\s+/).filter(Boolean);
+      const n = toks.length;
+      const rsets = toks.map(t => REORG_LEX[t.toLowerCase()] || []);
+      if (n === 0 || rsets.some(r => r.length === 0)) {
+        return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT" };
+      }
+      for (const tmpl of REORG_TMPLS) {
+        if (tmpl.length === n && tmpl.every((r, i) => rsets[i].includes(r))) {
+          return { status: "VALID_AS_IS", origScore: 1, canon: toks.join(" "), swaps: 0, flag: "PASS_VALID_STRUCTURE" };
+        }
+      }
+      const found = new Map();
+      for (const tmpl of REORG_TMPLS) {
+        if (tmpl.length !== n) continue;
+        const compat = tmpl.map(r => toks.map((_, i) => i).filter(i => rsets[i].includes(r)));
+        if (compat.some(c => c.length === 0)) continue;
+        const used = new Array(n).fill(false), assign = new Array(n).fill(-1);
+        (function dfs(s) {
+          if (s === n) {
+            const cand = assign.map(i => toks[i]).join(" ");
+            const sw = kendallSwaps(assign);
+            if (!found.has(cand) || sw < found.get(cand)) found.set(cand, sw);
+            return;
+          }
+          for (const idx of compat[s]) {
+            if (!used[idx]) { used[idx] = true; assign[s] = idx; dfs(s + 1); used[idx] = false; }
+          }
+        })(0);
+      }
+      if (found.size === 0) {
+        return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT" };
+      }
+      const ranked = Array.from(found.entries()).sort((a, b) => a[1] - b[1]);
+      const minSw = ranked[0][1];
+      const tied = ranked.filter(x => x[1] === minSw);
+      if (tied.length === 1) {
+        return { status: "REORGANIZED_UNIQUE", origScore: 0, canon: tied[0][0], swaps: minSw, flag: "FLAG_REORGANIZED_UNIQUE_RECOVERED" };
+      }
+      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: tied.map(x => x[0]).join("  |  "), swaps: minSw, flag: "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM" };
+    }
+    function loadReorgPreset(txt, btn) {
+      document.querySelectorAll("#reorganizer .preset-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("reorgInput").value = txt;
+      runBrowserReorganizer();
+    }
+    function runBrowserReorganizer() {
+      const inp = document.getElementById("reorgInput").value;
+      const r = cliffordReorganizeJS(inp);
+      const ib = document.getElementById("reorgInBadge");
+      ib.className = "status-badge " + (r.origScore > 0 ? "ok" : "err");
+      ib.textContent = r.origScore > 0 ? "SCORE = +1.0 (VALID BLADE)" : "SCORE = 0.0 (SCRAMBLED / INVALID)";
+      document.getElementById("reorgInDetail").textContent = `"${inp.trim()}"`;
+      const ob = document.getElementById("reorgOutBadge");
+      ob.className = "status-badge " + (r.status === "GARBAGE_REJECTED" ? "err" : (r.status === "AMBIGUOUS_CANDIDATES" ? "warn" : "ok"));
+      ob.textContent = `${r.status} · ${r.flag}`;
+      document.getElementById("reorgOutDetail").textContent = r.canon ? `"${r.canon}"` : "No valid orthogonal blade exists (rejected)";
+      document.getElementById("reorgOutNote").textContent = r.swaps !== null
+        ? `Canonical Clifford score = +1.0 · Minimal Kendall-tau swaps = ${r.swaps}.`
+        : "Safe to skip during training curation or flag to the user as malformed input.";
+    }
+
     // Export hooks for automated Node.js pre-publish verification
     if (typeof module !== "undefined" && module.exports) {
-      module.exports = { quatMul, quatConj, cayleyUnitQuat, spin4Apply, spin4ToMatrix, matOrthErr, matCommNorm, computeClauseComparison, CLAUSE_PRESETS };
+      module.exports = { quatMul, quatConj, cayleyUnitQuat, spin4Apply, spin4ToMatrix, matOrthErr, matCommNorm, computeClauseComparison, CLAUSE_PRESETS, cliffordReorganizeJS };
     } else {
       updateTransportStudio();
+      runBrowserReorganizer();
       updateMathLab();
       updateOverheadCalc();
       showPluginTab("claude_code");

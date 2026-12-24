@@ -76,8 +76,24 @@ def _tool_verify_spin4_invariants(args: Dict[str, Any]) -> Dict[str, Any]:
     ks = spin4_apply(Ul, Ur, k4).permute(0, 1, 3, 2, 4).reshape(2, n_heads, seq_len, dh)
     rope_eq_err = float((torch.matmul(qs, ks.transpose(-1, -2)) - s_rope).abs().max().item())
 
+    tol_fp64 = float(args.get("tol_fp64", 1e-11))
+    min_noncomm = float(args.get("min_noncomm", 1e-3))
+
+    checks = {
+        "isometry_norm_err_fp64": iso_err <= tol_fp64,
+        "so4_orthogonality_err_fp64": so4_err <= tol_fp64,
+        "so4_det_minus_1_err_fp64": det_err <= tol_fp64,
+        "clause_open_close_cancel_err_fp64": cancel_err <= tol_fp64,
+        "mean_non_commutativity_norm": noncomm >= min_noncomm,
+        "step0_exact_rope_equivalence_err_fp64": rope_eq_err <= tol_fp64,
+    }
+    failed = [k for k, ok in checks.items() if not ok]
+
     return {
-        "status": "VERIFIED",
+        "status": "VERIFIED" if not failed else "FAILED",
+        "failed_checks": failed,
+        "thresholds": {"max_fp64_error": tol_fp64, "min_non_commutativity_norm": min_noncomm},
+        "checks": checks,
         "config": {"d_model": d_model, "n_heads": n_heads, "head_dim": dh, "seq_len": seq_len},
         "isometry_norm_err_fp64": iso_err,
         "so4_orthogonality_err_fp64": so4_err,
@@ -131,6 +147,10 @@ def _tool_audit_rope_to_spin4(args: Dict[str, Any]) -> Dict[str, Any]:
         "step0_behavior": "Exact mathematical equivalence to standard RoPE (W_up = 0, exact tan(omega/2) bias).",
         "ffn_shrinkage_required": False,
         "matrix_inversion_required": False,
+        "mcp_scope_note": (
+            "Installing this MCP plugin does NOT alter Claude's, Gemini's, or VS Code's internal attention. "
+            "It verifies Spin(4) invariants, audits model configs, and generates integration code for teams training their own models."
+        ),
     }
 
 
@@ -187,6 +207,13 @@ def _tool_simulate_clause_transport(args: Dict[str, Any]) -> Dict[str, Any]:
     spin4_dist_verb_cos = float(torch.dot(v_dist, v_verb).item())
 
     return {
+        "mode": "mathematical_mechanism_demonstration",
+        "disclaimer": (
+            "This simulation receives explicit clause open/close boundaries and applies exact "
+            "inverse closing rotations q(-u) to illustrate the Spin(4) geometric mechanism. "
+            "It does NOT establish that an end-to-end trained neural model automatically learns "
+            "exact clause cancellation; see benchmarks/results/spin4_benchmarks.json for learned-model tests."
+        ),
         "tokens": tokens,
         "indices": {"subject": subject_idx, "distractor": distractor_idx, "verb": verb_idx},
         "abelian_rope_so2": {
@@ -229,10 +256,30 @@ y = block(x)
     return {"snippet": code, "install": "pip install git+https://github.com/AReCoS-LLC/spin4TransportLLM.git"}
 
 
+from .reorganizer import CliffordSentenceReorganizer
+
+
+_DEFAULT_REORGANIZER = CliffordSentenceReorganizer()
+
+
+def _tool_reorganize_scrambled_sentence(args: Dict[str, Any]) -> Dict[str, Any]:
+    sentence = str(args.get("sentence", "John drinks water the")).strip()
+    tokens = args.get("tokens") or sentence.split()
+    res = _DEFAULT_REORGANIZER.reorganize(tokens)
+    out = res.to_dict()
+    out["scope_note"] = (
+        "Operates over the built-in polysemous English role-template Clifford Cl(N,0) basis "
+        "(extendable via custom lexicon/templates). Safely distinguishes VALID_AS_IS, "
+        "REORGANIZED_UNIQUE, AMBIGUOUS_CANDIDATES (never silently flips semantic roles), "
+        "and GARBAGE_REJECTED."
+    )
+    return out
+
+
 TOOLS: List[Dict[str, Any]] = [
     {
         "name": "verify_spin4_invariants",
-        "description": "Verify exact Clifford Spin(4) -> SO(4) isometry, det=+1, clause open/close cancellation, non-commutativity, and step-0 RoPE equivalence in FP64.",
+        "description": "Verify exact Clifford Spin(4) -> SO(4) isometry, det=+1, clause cancellation, non-commutativity, and step-0 RoPE equivalence against strict FP64 acceptance tolerances (returns VERIFIED or FAILED).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -240,6 +287,8 @@ TOOLS: List[Dict[str, Any]] = [
                 "n_heads": {"type": "integer", "default": 4},
                 "seq_len": {"type": "integer", "default": 16},
                 "seed": {"type": "integer", "default": 0},
+                "tol_fp64": {"type": "number", "default": 1e-11},
+                "min_noncomm": {"type": "number", "default": 1e-3},
             },
         },
     },
@@ -260,7 +309,7 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "simulate_clause_transport",
-        "description": "Compare Abelian SO(2) RoPE vs Non-Commutative Spin(4) clause open/close parallel transport on a nested-clause English sentence.",
+        "description": "Mathematical mechanism demonstration contrasting Abelian SO(2) RoPE linear phase drift vs. Spin(4) transport using explicit caller-supplied clause open/close boundaries and exact inverse closing rotations (illustrates geometry; does not test learned cancellation).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -287,6 +336,17 @@ TOOLS: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "reorganize_scrambled_sentence",
+        "description": "Check a sentence's exact Clifford Cl(N,0) structural inner product; if 0 (scrambled), search minimal-swap valid role reorganizations and return an LLM flag (VALID_AS_IS, REORGANIZED_UNIQUE, AMBIGUOUS_CANDIDATES, or GARBAGE_REJECTED).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "sentence": {"type": "string", "default": "John drinks water the"},
+                "tokens": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+    },
 ]
 
 DISPATCH = {
@@ -294,6 +354,7 @@ DISPATCH = {
     "audit_rope_to_spin4": _tool_audit_rope_to_spin4,
     "simulate_clause_transport": _tool_simulate_clause_transport,
     "generate_dropin_snippet": _tool_generate_dropin_snippet,
+    "reorganize_scrambled_sentence": _tool_reorganize_scrambled_sentence,
 }
 
 
