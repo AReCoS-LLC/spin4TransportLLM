@@ -71,6 +71,21 @@ class TestLieAlgebraAdjointBackward(unittest.TestCase):
 
         self.assertTrue(torch.autograd.gradcheck(fn, (gen, q4, k4), eps=1e-6, atol=1e-9, rtol=1e-7))
 
+    def test_mixed_precision_fp32_gen_fp16_qk_parity(self) -> None:
+        torch.manual_seed(11)
+        gen = torch.randn(1, 2, 2, 8, 6, dtype=torch.float32, requires_grad=True)
+        q4 = torch.randn(1, 2, 2, 8, 4, dtype=torch.float16, requires_grad=True)
+        k4 = torch.randn(1, 2, 2, 8, 4, dtype=torch.float16, requires_grad=True)
+        qr, kr, ul, ur = fused_spin4_transport_qk(gen, q4, k4)
+        self.assertEqual(qr.dtype, torch.float16)
+        self.assertEqual(kr.dtype, torch.float16)
+        self.assertEqual(ul.dtype, torch.float32)
+        (qr.float().pow(2).mean() + kr.float().pow(2).mean()).backward()
+        self.assertEqual(gen.grad.dtype, torch.float32)
+        self.assertTrue(torch.isfinite(gen.grad).all())
+        self.assertTrue(torch.isfinite(q4.grad).all())
+        self.assertTrue(torch.isfinite(k4.grad).all())
+
 
 class TestOrthogonalSubspaceFilter(unittest.TestCase):
     def test_gram_schmidt_exact_decoupling_and_closed_loop_damping(self) -> None:

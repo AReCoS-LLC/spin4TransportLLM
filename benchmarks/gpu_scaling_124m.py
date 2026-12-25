@@ -129,11 +129,17 @@ class GPTScaleLM(nn.Module):
         # Weight tying (standard GPT-2 / Llama convention)
         self.lm_head.weight = self.tok_emb.weight
 
-    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+    def forward(self, input_ids: torch.Tensor, *, return_curvature: bool = False):
         x = self.tok_emb(input_ids)
+        curv_sum = x.new_tensor(0.0, dtype=torch.float32)
         for blk in self.blocks:
+            if return_curvature and hasattr(blk, "attn") and hasattr(blk.attn, "geodesic_curvature_energy"):
+                curv_sum = curv_sum + blk.attn.geodesic_curvature_energy(blk.ln1(x)).float()
             x = blk(x)
-        return self.lm_head(self.ln_f(x))
+        logits = self.lm_head(self.ln_f(x))
+        if return_curvature:
+            return logits, curv_sum / float(len(self.blocks))
+        return logits
 
 
 def load_bpe_stream(dataset: str = "wikitext2", max_train_tokens: int = 2_000_000, max_val_tokens: int = 100_000):
@@ -169,16 +175,18 @@ def main() -> int:
     parser.add_argument("--n-layers", type=int, default=12)
     parser.add_argument("--d-ff", type=int, default=3072)
     parser.add_argument("--bivector-rank", type=int, default=16)
-    parser.add_argument("--seq-len", type=int, default=512)
+    parser.add_argument("--seq-len", type=int, default=256)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--steps", type=int, default=500)
     parser.add_argument("--eval-every", type=int, default=100)
-    parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--lr", type=float, default=6e-4)
+    parser.add_argument("--min-lr", type=float, default=6e-5)
+    parser.add_argument("--warmup-steps", type=int, default=25)
     parser.add_argument("--bf16", action="store_true")
     parser.add_argument("--amp", action="store_true", help="Auto mixed precision (BF16 on Ampere+, FP16+GradScaler on T4)")
     parser.add_argument("--curv-weight", type=float, default=0.01, help="Taha-Hertz geodesic curvature weight for spin4_taha_curv")
     parser.add_argument("--compile", action="store_true")
-    parser.add_argument("--variants", nargs="+", default=["rope_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv"])
+    parser.add_argument("--variants", nargs="+", default=["rope_tx", "alibi_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv"])
     parser.add_argument("--save", "--output", dest="save", type=str, default=str(ROOT / "benchmarks" / "results" / "gpu_scaling_124m.json"))
     args = parser.parse_args()
 
@@ -190,6 +198,33 @@ def main() -> int:
     print(f"Running 124M scaling harness on device={device} (amp={use_amp}, dtype={amp_dtype}, compile={args.compile})", flush=True)
     tr_ids, va_ids, vocab_size = load_bpe_stream(args.dataset)
     print(f"Loaded {args.dataset} GPT-2 BPE stream: vocab={vocab_size:,}, train={len(tr_ids):,}, val={len(va_ids):,}", flush=True)
+
+    # Fixed batched validation windows (32 sequences = 8,192 tokens) for identical apples-to-apples eval
+    val_seqs = min(32, (len(va_ids) - 1) // args.seq_len)
+    va_x_all = torch.tensor(np.stack([va_ids[i * args.seq_len : (i + 1) * args.seq_len] for i in range(val_seqs)]), device=device)
+    va_y_all = torch.tensor(np.stack([va_ids[i * args.seq_len + 1 : (i + 1) * args.seq_len + 1] for i in range(val_seqs)]), device=device)
+
+    def _eval_val_ce(mdl: nn.Module) -> float:
+        mdl.eval()
+        tot_loss, tot_tok = 0.0, 0
+        vb = max(1, min(args.batch_size, val_seqs))
+        with torch.no_grad():
+            for s in range(0, val_seqs, vb):
+                xv = va_x_all[s : s + vb]
+                yv = va_y_all[s : s + vb]
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    lv = F.cross_entropy(mdl(xv).reshape(-1, vocab_size), yv.reshape(-1), reduction="sum")
+                tot_loss += float(lv.item())
+                tot_tok += int(yv.numel())
+        mdl.train()
+        return tot_loss / max(tot_tok, 1)
+
+    def _lr_for_step(step: int) -> float:
+        if args.warmup_steps > 0 and step <= args.warmup_steps:
+            return args.lr * (step / float(args.warmup_steps))
+        prog = (step - args.warmup_steps) / float(max(args.steps - args.warmup_steps, 1))
+        prog = min(max(prog, 0.0), 1.0)
+        return args.min_lr + 0.5 * (args.lr - args.min_lr) * (1.0 + math.cos(math.pi * prog))
 
     results: Dict[str, Dict] = {}
     for variant in args.variants:
@@ -213,22 +248,35 @@ def main() -> int:
         scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
         rng = np.random.default_rng(42)
 
+        ce0 = _eval_val_ce(model)
+        curve = [{
+            "step": 0,
+            "tokens_seen": 0,
+            "wall_s": 0.0,
+            "tok_per_s": 0.0,
+            "val_ce": round(ce0, 4),
+            "val_ppl": round(math.exp(min(ce0, 20.0)), 2),
+            "peak_vram_mb": 0.0,
+        }]
+        print(f"  [{variant:<15} | step    0] ce={ce0:6.3f} | ppl={curve[0]['val_ppl']:8.2f}", flush=True)
+
         t0 = time.perf_counter()
-        curve = []
         tokens_seen = 0
         for step in range(1, args.steps + 1):
+            lr_now = _lr_for_step(step)
+            for pg in opt.param_groups:
+                pg["lr"] = lr_now
             starts = rng.integers(0, len(tr_ids) - args.seq_len - 1, size=args.batch_size)
             xb = torch.tensor(np.stack([tr_ids[s : s + args.seq_len] for s in starts]), device=device)
             yb = torch.tensor(np.stack([tr_ids[s + 1 : s + args.seq_len + 1] for s in starts]), device=device)
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                logits = model(xb)
-                loss = F.cross_entropy(logits.reshape(-1, vocab_size), yb.reshape(-1))
                 if variant == "spin4_taha_curv" and args.curv_weight > 0.0:
-                    # Lightweight Taha-Hertz curvature term on first and last blocks (zero extra full-stack cost)
-                    h_emb = model.tok_emb(xb)
-                    curv = model.blocks[0].attn.geodesic_curvature_energy(model.blocks[0].ln1(h_emb))
-                    loss = loss + args.curv_weight * curv
+                    logits, curv = model(xb, return_curvature=True)
+                    loss = F.cross_entropy(logits.reshape(-1, vocab_size), yb.reshape(-1)) + args.curv_weight * curv
+                else:
+                    logits = model(xb)
+                    loss = F.cross_entropy(logits.reshape(-1, vocab_size), yb.reshape(-1))
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -237,16 +285,7 @@ def main() -> int:
             tokens_seen += args.batch_size * args.seq_len
 
             if step % args.eval_every == 0 or step == args.steps:
-                model.eval()
-                val_losses = []
-                with torch.no_grad():
-                    for k in range(0, min(len(va_ids) - args.seq_len - 1, args.batch_size * args.seq_len * 4), args.seq_len):
-                        xv = torch.tensor(va_ids[k : k + args.seq_len], device=device).unsqueeze(0)
-                        yv = torch.tensor(va_ids[k + 1 : k + args.seq_len + 1], device=device).unsqueeze(0)
-                        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                            lv = F.cross_entropy(model(xv).reshape(-1, vocab_size), yv.reshape(-1))
-                        val_losses.append(float(lv.item()))
-                val_ce = float(np.mean(val_losses))
+                val_ce = _eval_val_ce(model)
                 elapsed = time.perf_counter() - t0
                 peak_mb = round(torch.cuda.max_memory_allocated(device) / (1024 ** 2), 1) if device.type == "cuda" else 0.0
                 curve.append({
@@ -254,11 +293,11 @@ def main() -> int:
                     "tokens_seen": tokens_seen,
                     "wall_s": round(elapsed, 2),
                     "tok_per_s": round(tokens_seen / max(elapsed, 1e-6), 1),
-                    "val_ppl": round(math.exp(min(val_ce, 20.0)), 3),
+                    "val_ce": round(val_ce, 4),
+                    "val_ppl": round(math.exp(min(val_ce, 20.0)), 2),
                     "peak_vram_mb": peak_mb,
                 })
-                print(f"  [{variant:<15} | step {step:>4}] ppl={curve[-1]['val_ppl']:7.2f} | tok/s={curve[-1]['tok_per_s']:8.1f} | vram={peak_mb:6.1f}MB", flush=True)
-                model.train()
+                print(f"  [{variant:<15} | step {step:>4}] ce={val_ce:6.3f} | ppl={curve[-1]['val_ppl']:8.2f} | tok/s={curve[-1]['tok_per_s']:8.1f} | vram={peak_mb:6.1f}MB", flush=True)
 
         results[variant] = {"params": n_params, "curve": curve}
         del model, opt, scaler

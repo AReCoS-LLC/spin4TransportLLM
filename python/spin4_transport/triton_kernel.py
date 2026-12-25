@@ -287,19 +287,26 @@ def _adjoint_backward_torch(
     grad_U_r: torch.Tensor | None = None,
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Exact SU(2) Lie-algebra reverse-cumsum backward pass in pure PyTorch."""
+    work_dtype = U_l.dtype
+    q4_w = q4.to(dtype=work_dtype)
+    k4_w = k4.to(dtype=work_dtype)
+    gq_w = grad_q_rot.to(dtype=work_dtype)
+    gk_w = grad_k_rot.to(dtype=work_dtype)
+    gen_w = gen.to(dtype=work_dtype)
+
     U_l_conj = quat_conj(U_l)
     U_r_conj = quat_conj(U_r)
 
-    grad_q4 = spin4_apply(U_l_conj, U_r_conj, grad_q_rot)
-    grad_k4 = spin4_apply(U_l_conj, U_r_conj, grad_k_rot)
+    grad_q4 = spin4_apply(U_l_conj, U_r_conj, gq_w)
+    grad_k4 = spin4_apply(U_l_conj, U_r_conj, gk_w)
 
-    gU_l = quat_mul(quat_mul(grad_q_rot, U_r), quat_conj(q4)) + quat_mul(quat_mul(grad_k_rot, U_r), quat_conj(k4))
-    gU_r = quat_mul(quat_mul(quat_conj(grad_q_rot), U_l), q4) + quat_mul(quat_mul(quat_conj(grad_k_rot), U_l), k4)
+    gU_l = quat_mul(quat_mul(gq_w, U_r), quat_conj(q4_w)) + quat_mul(quat_mul(gk_w, U_r), quat_conj(k4_w))
+    gU_r = quat_mul(quat_mul(quat_conj(gq_w), U_l), q4_w) + quat_mul(quat_mul(quat_conj(gk_w), U_l), k4_w)
 
     if grad_U_l is not None:
-        gU_l = gU_l + grad_U_l
+        gU_l = gU_l + grad_U_l.to(dtype=work_dtype)
     if grad_U_r is not None:
-        gU_r = gU_r + grad_U_r
+        gU_r = gU_r + grad_U_r.to(dtype=work_dtype)
 
     U_both = torch.stack((U_l, U_r), dim=0)
     gU_both = torch.stack((gU_l, gU_r), dim=0)
@@ -321,7 +328,7 @@ def _adjoint_backward_torch(
 
     dq_both = quat_mul(quat_conj(U_prev), G_both)
 
-    u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+    u_both = torch.stack((gen_w[..., :3], gen_w[..., 3:]), dim=0)
     q_both = cayley_unit_quaternion(u_both)
     q0 = q_both[..., :1]
     qv = q_both[..., 1:]
@@ -329,7 +336,7 @@ def _adjoint_backward_torch(
     du_both = q0 * (dq_both[..., 1:] - dot * qv)
 
     grad_gen = torch.cat((du_both[0], du_both[1]), dim=-1)
-    return grad_gen, grad_q4, grad_k4
+    return grad_gen.to(dtype=gen.dtype), grad_q4.to(dtype=q4.dtype), grad_k4.to(dtype=k4.dtype)
 
 
 class Spin4TransportFunction(torch.autograd.Function):
@@ -347,8 +354,9 @@ class Spin4TransportFunction(torch.autograd.Function):
             k_c = k4.contiguous().reshape(n_rows, T, 4)
             q_out = torch.empty_like(q_c)
             k_out = torch.empty_like(k_c)
-            ul_out = torch.empty_like(q_c)
-            ur_out = torch.empty_like(q_c)
+            # Always store cumulative unit-quaternion frames in FP32 to avoid FP16 drift
+            ul_out = torch.empty_like(q_c, dtype=torch.float32)
+            ur_out = torch.empty_like(q_c, dtype=torch.float32)
             block_t = max(16, triton.next_power_of_2(T))
             _spin4_fused_fwd_kernel[(n_rows,)](
                 gen_c, q_c, k_c, q_out, k_out, ul_out, ur_out,
@@ -363,8 +371,8 @@ class Spin4TransportFunction(torch.autograd.Function):
             q_both = cayley_unit_quaternion(u_both)
             U_both = quat_parallel_prefix(q_both, dim=-2)
             U_l, U_r = U_both[0], U_both[1]
-            q_rot = spin4_apply(U_l, U_r, q4)
-            k_rot = spin4_apply(U_l, U_r, k4)
+            q_rot = spin4_apply(U_l, U_r, q4.to(dtype=U_l.dtype)).to(dtype=q4.dtype)
+            k_rot = spin4_apply(U_l, U_r, k4.to(dtype=U_l.dtype)).to(dtype=k4.dtype)
 
         ctx.save_for_backward(gen, q4, k4, U_l, U_r)
         return q_rot, k_rot, U_l, U_r
