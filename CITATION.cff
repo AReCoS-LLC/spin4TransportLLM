@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use Spin(4) Transport LLM in research or benchmarks, please cite it using this metadata."
 title: "Spin(4) Transport LLM: Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention"
-version: 0.4.0
-date-released: 2026-12-24
+version: 0.5.0
+date-released: 2026-12-25
 authors:
   - family-names: Hussein
     given-names: Ahmed

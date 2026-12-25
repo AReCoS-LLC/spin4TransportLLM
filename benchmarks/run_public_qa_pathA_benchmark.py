@@ -217,23 +217,33 @@ def _eval_passages(
     }
 
 
-def _eval_sciq_mcqa(
-    llm: _ONNXCausalLM,
-    items: List[Dict],
-    filt: OrthogonalSubspaceFilter | None,
-    *,
-    causal_gate: bool,
-) -> Dict:
-    """Zero-shot 4-way MCQA evaluation by length-normalized log-likelihood of each answer choice."""
-    correct = 0
+def _cache_sciq_mcqa(llm: _ONNXCausalLM, items: List[Dict]) -> List[Dict]:
+    """Run ONNX forward pass ONCE per (question, choice) pair so all filter modes evaluate instantaneously."""
+    cached = []
     for item in items:
         prefix = f"Question: {item['question']}\nAnswer:"
         prefix_ids = llm.tokenizer.encode(prefix).ids
-        scores = []
+        choice_seqs = []
         for choice in item["choices"]:
             full_text = f"{prefix} {choice}"
             logits_seq, full_ids = llm.logits_seq(full_text, max_tokens=110)
             start = min(len(prefix_ids), len(full_ids) - 1)
+            choice_seqs.append((logits_seq, full_ids, start))
+        cached.append({"correct_idx": int(item["correct_idx"]), "choice_seqs": choice_seqs})
+    return cached
+
+
+def _eval_sciq_mcqa_cached(
+    cached_items: List[Dict],
+    filt: OrthogonalSubspaceFilter | None,
+    *,
+    causal_gate: bool,
+) -> Dict:
+    """Zero-shot 4-way MCQA evaluation by length-normalized log-likelihood on cached logits."""
+    correct = 0
+    for item in cached_items:
+        scores = []
+        for logits_seq, full_ids, start in item["choice_seqs"]:
             if start <= 0 or len(full_ids) <= start:
                 scores.append(-1e9)
                 continue
@@ -251,11 +261,11 @@ def _eval_sciq_mcqa(
                 ll += math.log(max(float(p_use[full_ids[t + 1]]), 1e-15))
                 n_ans += 1
             scores.append(ll / max(n_ans, 1))
-        if int(np.argmax(scores)) == int(item["correct_idx"]):
+        if int(np.argmax(scores)) == item["correct_idx"]:
             correct += 1
     return {
-        "n_questions": len(items),
-        "accuracy_pct": round(100.0 * correct / max(len(items), 1), 2),
+        "n_questions": len(cached_items),
+        "accuracy_pct": round(100.0 * correct / max(len(cached_items), 1), 2),
     }
 
 
@@ -275,16 +285,19 @@ def run_benchmark() -> Dict:
         print(f"\n=== Evaluating Path A on Real Pretrained {repo_id} (Zero Retraining) ===", flush=True)
         llm = _ONNXCausalLM(repo_id)
 
-        # Precompute syntax anchor logits & held-out passage logit sequences ONCE per model
+        # Precompute syntax anchor logits & full anchor sequences (for zero-leakage Newton gain) ONCE
         syn_logits = [llm.logits_last(p) for p in ds["wikitext_syn_anchors"]]
-        sciq_anchor_logits = [llm.logits_last(p) for p in ds["sciq_anchors"]]
-        pqa_anchor_logits = [llm.logits_last(p) for p in ds["pubmedqa_anchors"]]
+        sciq_anchor_seqs = [llm.logits_seq(p, max_tokens=64) for p in ds["sciq_anchors"]]
+        pqa_anchor_seqs = [llm.logits_seq(p, max_tokens=64) for p in ds["pubmedqa_anchors"]]
+        sciq_anchor_logits = [z[-1] for z, _ in sciq_anchor_seqs]
+        pqa_anchor_logits = [z[-1] for z, _ in pqa_anchor_seqs]
 
         sciq_seq_cache = [llm.logits_seq(p, max_tokens=64) for p in ds["sciq_eval_passages"]]
         pqa_seq_cache = [llm.logits_seq(p, max_tokens=64) for p in ds["pubmedqa_eval"]]
         wt_seq_cache = [llm.logits_seq(p, max_tokens=64) for p in ds["wikitext_neutral_eval"]]
+        mcqa_cache = _cache_sciq_mcqa(llm, ds["sciq_mcqa"])
 
-        # Fit SciQ filter (using PubMedQA disjoint anchors? No — use WikiText-2 syntax + SciQ topic, no notch bias!)
+        # Fit SciQ filter + exact zero-hyperparameter convex Newton gain calibration on disjoint train anchors
         filt_sciq = OrthogonalSubspaceFilter.fit_from_logit_profiles(
             syn_logits,
             sciq_anchor_logits,
@@ -295,11 +308,13 @@ def run_benchmark() -> Dict:
             closed_loop=True,
             enable_topic_gate=True,
         )
+        lam_newton_sciq = filt_sciq.calibrate_optimal_gain_newton(sciq_anchor_seqs)
+        filt_sciq_newton = filt_sciq.with_gains(lam_pass=lam_newton_sciq, enable_topic_gate=True)
         taha_sciq = TahaGaussLeastCurvatureFilter.from_base_filter(
-            filt_sciq, lam_pass_max=4.5, lam_notch_max=0.0, gamma=0.008, enable_topic_gate=True
+            filt_sciq, lam_pass_max=max(lam_newton_sciq, 1.0), lam_notch_max=0.0, gamma=0.008, enable_topic_gate=True
         )
 
-        # Fit PubMedQA filter (WikiText-2 syntax + PubMedQA clinical anchors)
+        # Fit PubMedQA filter + exact convex Newton gain calibration on disjoint clinical anchors
         filt_pqa = OrthogonalSubspaceFilter.fit_from_logit_profiles(
             syn_logits,
             pqa_anchor_logits,
@@ -310,33 +325,41 @@ def run_benchmark() -> Dict:
             closed_loop=True,
             enable_topic_gate=True,
         )
+        lam_newton_pqa = filt_pqa.calibrate_optimal_gain_newton(pqa_anchor_seqs)
+        filt_pqa_newton = filt_pqa.with_gains(lam_pass=lam_newton_pqa, enable_topic_gate=True)
         taha_pqa = TahaGaussLeastCurvatureFilter.from_base_filter(
-            filt_pqa, lam_pass_max=4.5, lam_notch_max=0.0, gamma=0.008, enable_topic_gate=True
+            filt_pqa, lam_pass_max=max(lam_newton_pqa, 1.0), lam_notch_max=0.0, gamma=0.008, enable_topic_gate=True
         )
 
-        # Evaluate SciQ passages + WikiText-2 neutral + SciQ 4-way MCQA
+        # Evaluate SciQ passages + WikiText-2 neutral + SciQ 4-way MCQA (all on cached logits!)
         sciq_res = {
             "decoupling": filt_sciq.verify_decoupling().to_dict(),
             "loo_d_prime": round(filt_sciq.topic_gate.separation_d_prime, 3) if filt_sciq.topic_gate else None,
+            "lam_newton_calibrated": round(lam_newton_sciq, 4),
             "raw": {
                 "in_domain": _eval_passages(sciq_seq_cache, None, causal_gate=False),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, None, causal_gate=False),
-                "mcqa_60": _eval_sciq_mcqa(llm, ds["sciq_mcqa"], None, causal_gate=False),
+                "mcqa_60": _eval_sciq_mcqa_cached(mcqa_cache, None, causal_gate=False),
             },
-            "euc_always_on": {
+            "euc_always_on_lam45": {
                 "in_domain": _eval_passages(sciq_seq_cache, filt_sciq, causal_gate=False),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, filt_sciq, causal_gate=False),
-                "mcqa_60": _eval_sciq_mcqa(llm, ds["sciq_mcqa"], filt_sciq, causal_gate=False),
+                "mcqa_60": _eval_sciq_mcqa_cached(mcqa_cache, filt_sciq, causal_gate=False),
             },
-            "euc_causal_gated": {
+            "euc_causal_gated_lam45": {
                 "in_domain": _eval_passages(sciq_seq_cache, filt_sciq, causal_gate=True),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, filt_sciq, causal_gate=True),
-                "mcqa_60": _eval_sciq_mcqa(llm, ds["sciq_mcqa"], filt_sciq, causal_gate=True),
+                "mcqa_60": _eval_sciq_mcqa_cached(mcqa_cache, filt_sciq, causal_gate=True),
             },
-            "taha_causal_gated": {
+            "newton_causal_gated": {
+                "in_domain": _eval_passages(sciq_seq_cache, filt_sciq_newton, causal_gate=True),
+                "wikitext2_neutral": _eval_passages(wt_seq_cache, filt_sciq_newton, causal_gate=True),
+                "mcqa_60": _eval_sciq_mcqa_cached(mcqa_cache, filt_sciq_newton, causal_gate=True),
+            },
+            "taha_newton_causal_gated": {
                 "in_domain": _eval_passages(sciq_seq_cache, taha_sciq, causal_gate=True),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, taha_sciq, causal_gate=True),
-                "mcqa_60": _eval_sciq_mcqa(llm, ds["sciq_mcqa"], taha_sciq, causal_gate=True),
+                "mcqa_60": _eval_sciq_mcqa_cached(mcqa_cache, taha_sciq, causal_gate=True),
             },
         }
 
@@ -344,19 +367,24 @@ def run_benchmark() -> Dict:
         pqa_res = {
             "decoupling": filt_pqa.verify_decoupling().to_dict(),
             "loo_d_prime": round(filt_pqa.topic_gate.separation_d_prime, 3) if filt_pqa.topic_gate else None,
+            "lam_newton_calibrated": round(lam_newton_pqa, 4),
             "raw": {
                 "in_domain": _eval_passages(pqa_seq_cache, None, causal_gate=False),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, None, causal_gate=False),
             },
-            "euc_always_on": {
+            "euc_always_on_lam45": {
                 "in_domain": _eval_passages(pqa_seq_cache, filt_pqa, causal_gate=False),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, filt_pqa, causal_gate=False),
             },
-            "euc_causal_gated": {
+            "euc_causal_gated_lam45": {
                 "in_domain": _eval_passages(pqa_seq_cache, filt_pqa, causal_gate=True),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, filt_pqa, causal_gate=True),
             },
-            "taha_causal_gated": {
+            "newton_causal_gated": {
+                "in_domain": _eval_passages(pqa_seq_cache, filt_pqa_newton, causal_gate=True),
+                "wikitext2_neutral": _eval_passages(wt_seq_cache, filt_pqa_newton, causal_gate=True),
+            },
+            "taha_newton_causal_gated": {
                 "in_domain": _eval_passages(pqa_seq_cache, taha_pqa, causal_gate=True),
                 "wikitext2_neutral": _eval_passages(wt_seq_cache, taha_pqa, causal_gate=True),
             },
@@ -364,26 +392,27 @@ def run_benchmark() -> Dict:
 
         for dname, dres in [("SciQ", sciq_res), ("PubMedQA", pqa_res)]:
             raw_in = dres["raw"]["in_domain"]
-            cg_in = dres["euc_causal_gated"]["in_domain"]
-            tg_in = dres["taha_causal_gated"]["in_domain"]
+            nw_in = dres["newton_causal_gated"]["in_domain"]
+            cg_in = dres["euc_causal_gated_lam45"]["in_domain"]
+            tg_in = dres["taha_newton_causal_gated"]["in_domain"]
             raw_wt = dres["raw"]["wikitext2_neutral"]
-            ao_wt = dres["euc_always_on"]["wikitext2_neutral"]
-            cg_wt = dres["euc_causal_gated"]["wikitext2_neutral"]
-            tg_wt = dres["taha_causal_gated"]["wikitext2_neutral"]
-            kl_drop_euc = 100.0 * (cg_wt["mean_kl_vs_raw"] - ao_wt["mean_kl_vs_raw"]) / max(ao_wt["mean_kl_vs_raw"], 1e-12)
+            ao_wt = dres["euc_always_on_lam45"]["wikitext2_neutral"]
+            nw_wt = dres["newton_causal_gated"]["wikitext2_neutral"]
+            cg_wt = dres["euc_causal_gated_lam45"]["wikitext2_neutral"]
+            kl_drop_nw = 100.0 * (nw_wt["mean_kl_vs_raw"] - ao_wt["mean_kl_vs_raw"]) / max(ao_wt["mean_kl_vs_raw"], 1e-12)
             print(
-                f"  [{repo_id} | {dname:<8} | d'={dres['loo_d_prime']}] "
-                f"In-PPL: raw={raw_in['ppl']:.2f} -> EucCG={cg_in['ppl']:.2f} (beam {raw_in['mean_beam']:.0f}->{cg_in['mean_beam']:.0f}) "
-                f"/ TahaCG={tg_in['ppl']:.2f} | WT2-Neutral PPL: raw={raw_wt['ppl']:.2f}, AlwaysOn={ao_wt['ppl']:.2f} "
-                f"-> EucCG={cg_wt['ppl']:.2f} (KL {kl_drop_euc:+.1f}%), TahaCG={tg_wt['ppl']:.2f}",
+                f"  [{repo_id} | {dname:<8} | d'={dres['loo_d_prime']} | lam*={dres['lam_newton_calibrated']:.2f}] "
+                f"In-PPL: raw={raw_in['ppl']:.2f} -> NewtonCG={nw_in['ppl']:.2f} (beam {raw_in['mean_beam']:.0f}->{nw_in['mean_beam']:.0f}), "
+                f"TahaCG={tg_in['ppl']:.2f}, Lam45CG={cg_in['ppl']:.2f} (beam->{cg_in['mean_beam']:.0f}) | "
+                f"WT2-Neutral: raw={raw_wt['ppl']:.2f}, AlwaysOn={ao_wt['ppl']:.2f} -> NewtonCG={nw_wt['ppl']:.2f} (KL {kl_drop_nw:+.1f}%), Lam45CG={cg_wt['ppl']:.2f}",
                 flush=True,
             )
             if "mcqa_60" in dres["raw"]:
                 print(
                     f"    SciQ 4-Way MCQA (60 held-out): raw={dres['raw']['mcqa_60']['accuracy_pct']:.1f}% | "
-                    f"AlwaysOn={dres['euc_always_on']['mcqa_60']['accuracy_pct']:.1f}% | "
-                    f"EucCG={dres['euc_causal_gated']['mcqa_60']['accuracy_pct']:.1f}% | "
-                    f"TahaCG={dres['taha_causal_gated']['mcqa_60']['accuracy_pct']:.1f}%",
+                    f"NewtonCG={dres['newton_causal_gated']['mcqa_60']['accuracy_pct']:.1f}% | "
+                    f"TahaCG={dres['taha_newton_causal_gated']['mcqa_60']['accuracy_pct']:.1f}% | "
+                    f"Lam45CG={dres['euc_causal_gated_lam45']['mcqa_60']['accuracy_pct']:.1f}%",
                     flush=True,
                 )
 

@@ -175,7 +175,7 @@ def run_g2_throughput_and_kvcache(device: torch.device) -> Dict:
     y_ids = torch.randint(0, V, (B, T), device=device)
 
     tp_res: Dict[str, Dict] = {}
-    for variant in ["rope_tx", "spin4_tx", "spin4_taha_curv"]:
+    for variant in ["rope_tx", "spin4_tx", "spin4_taha_curv", "hybrid_spin4_rope"]:
         torch.manual_seed(42)
         torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats(device)
@@ -186,7 +186,7 @@ def run_g2_throughput_and_kvcache(device: torch.device) -> Dict:
         def _step():
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type="cuda", dtype=amp_dtype, enabled=True):
-                if variant == "spin4_taha_curv":
+                if variant in ("spin4_taha_curv", "hybrid_spin4_rope"):
                     logits, curv = mdl(x_ids, return_curvature=True)
                     loss = F.cross_entropy(logits.reshape(-1, V), y_ids.reshape(-1)) + 0.01 * curv
                 else:
@@ -319,8 +319,10 @@ def run_g3_qwen25_public_pathA(device: torch.device) -> Dict:
         return z, ids[0].cpu().tolist()
 
     syn_z = [_logits_last(p) for p in ds["wikitext_syn_anchors"]]
-    sciq_z = [_logits_last(p) for p in ds["sciq_anchors"]]
-    pqa_z = [_logits_last(p) for p in ds["pubmedqa_anchors"]]
+    sciq_aseqs = [_logits_seq(p) for p in ds["sciq_anchors"]]
+    pqa_aseqs = [_logits_seq(p) for p in ds["pubmedqa_anchors"]]
+    sciq_z = [z[-1] for z, _ in sciq_aseqs]
+    pqa_z = [z[-1] for z, _ in pqa_aseqs]
 
     sciq_cache = [_logits_seq(p) for p in ds["sciq_eval_passages"][:24]]
     pqa_cache = [_logits_seq(p) for p in ds["pubmedqa_eval"][:24]]
@@ -359,32 +361,37 @@ def run_g3_qwen25_public_pathA(device: torch.device) -> Dict:
         }
 
     out = {"model_id": model_id, "vocab_size": vocab_size, "domains": {}}
-    for dkey, anchor_z, eval_cache in [
-        ("sciq", sciq_z, sciq_cache),
-        ("pubmedqa", pqa_z, pqa_cache),
+    for dkey, anchor_z, anchor_seqs, eval_cache in [
+        ("sciq", sciq_z, sciq_aseqs, sciq_cache),
+        ("pubmedqa", pqa_z, pqa_aseqs, pqa_cache),
     ]:
         filt = OrthogonalSubspaceFilter.fit_from_logit_profiles(
             syn_z, anchor_z, syntax_rank=6, topic_rank=8, lam_pass=4.5, lam_notch=0.0, closed_loop=True, enable_topic_gate=True
         )
+        lam_nw = filt.calibrate_optimal_gain_newton(anchor_seqs)
+        filt_nw = filt.with_gains(lam_pass=lam_nw, enable_topic_gate=True)
         taha = TahaGaussLeastCurvatureFilter.from_base_filter(
-            filt, lam_pass_max=4.5, lam_notch_max=0.0, gamma=0.008, enable_topic_gate=True
+            filt, lam_pass_max=max(lam_nw, 1.0), lam_notch_max=0.0, gamma=0.008, enable_topic_gate=True
         )
         dres = {
             "decoupling": filt.verify_decoupling().to_dict(),
             "loo_d_prime": round(filt.topic_gate.separation_d_prime, 3) if filt.topic_gate else None,
+            "lam_newton_calibrated": round(lam_nw, 4),
             "raw": {"in_domain": _eval_cache(eval_cache, None, False), "wikitext2_neutral": _eval_cache(wt_cache, None, False)},
-            "euc_always_on": {"in_domain": _eval_cache(eval_cache, filt, False), "wikitext2_neutral": _eval_cache(wt_cache, filt, False)},
-            "euc_causal_gated": {"in_domain": _eval_cache(eval_cache, filt, True), "wikitext2_neutral": _eval_cache(wt_cache, filt, True)},
-            "taha_causal_gated": {"in_domain": _eval_cache(eval_cache, taha, True), "wikitext2_neutral": _eval_cache(wt_cache, taha, True)},
+            "euc_always_on_lam45": {"in_domain": _eval_cache(eval_cache, filt, False), "wikitext2_neutral": _eval_cache(wt_cache, filt, False)},
+            "euc_causal_gated_lam45": {"in_domain": _eval_cache(eval_cache, filt, True), "wikitext2_neutral": _eval_cache(wt_cache, filt, True)},
+            "newton_causal_gated": {"in_domain": _eval_cache(eval_cache, filt_nw, True), "wikitext2_neutral": _eval_cache(wt_cache, filt_nw, True)},
+            "taha_newton_causal_gated": {"in_domain": _eval_cache(eval_cache, taha, True), "wikitext2_neutral": _eval_cache(wt_cache, taha, True)},
         }
         out["domains"][dkey] = dres
-        kl_drop = 100.0 * (dres["euc_causal_gated"]["wikitext2_neutral"]["mean_kl_vs_raw"] - dres["euc_always_on"]["wikitext2_neutral"]["mean_kl_vs_raw"]) / max(dres["euc_always_on"]["wikitext2_neutral"]["mean_kl_vs_raw"], 1e-12)
+        kl_drop = 100.0 * (dres["newton_causal_gated"]["wikitext2_neutral"]["mean_kl_vs_raw"] - dres["euc_always_on_lam45"]["wikitext2_neutral"]["mean_kl_vs_raw"]) / max(dres["euc_always_on_lam45"]["wikitext2_neutral"]["mean_kl_vs_raw"], 1e-12)
         print(
-            f"  [Qwen2.5-0.5B | {dkey:<8} | d'={dres['loo_d_prime']}] "
-            f"In-PPL: {dres['raw']['in_domain']['ppl']:.2f} -> EucCG={dres['euc_causal_gated']['in_domain']['ppl']:.2f} "
-            f"(beam {dres['raw']['in_domain']['mean_beam']:.1f}->{dres['euc_causal_gated']['in_domain']['mean_beam']:.1f}) | "
-            f"WT2-Neutral: raw={dres['raw']['wikitext2_neutral']['ppl']:.2f}, AlwaysOn={dres['euc_always_on']['wikitext2_neutral']['ppl']:.2f} -> "
-            f"EucCG={dres['euc_causal_gated']['wikitext2_neutral']['ppl']:.2f} (KL {kl_drop:+.1f}%)",
+            f"  [Qwen2.5-0.5B | {dkey:<8} | d'={dres['loo_d_prime']} | lam*={lam_nw:.2f}] "
+            f"In-PPL: {dres['raw']['in_domain']['ppl']:.2f} -> NewtonCG={dres['newton_causal_gated']['in_domain']['ppl']:.2f} "
+            f"(beam {dres['raw']['in_domain']['mean_beam']:.1f}->{dres['newton_causal_gated']['in_domain']['mean_beam']:.1f}), "
+            f"Lam45CG={dres['euc_causal_gated_lam45']['in_domain']['ppl']:.2f} | "
+            f"WT2-Neutral: raw={dres['raw']['wikitext2_neutral']['ppl']:.2f}, AlwaysOn={dres['euc_always_on_lam45']['wikitext2_neutral']['ppl']:.2f} -> "
+            f"NewtonCG={dres['newton_causal_gated']['wikitext2_neutral']['ppl']:.2f} (KL {kl_drop:+.1f}%)",
             flush=True,
         )
 

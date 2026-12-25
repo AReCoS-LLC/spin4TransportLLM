@@ -1,0 +1,199 @@
+{
+  "benchmark": "v0.5.0 RULER Length Extrapolation, Nested Lexical Scope & Zero-Spike Continual Warm-Start",
+  "seeds": [
+    11,
+    22,
+    33
+  ],
+  "param_counts": {
+    "rope_tx": 42414,
+    "alibi_tx": 42414,
+    "abelian_so2_tx": 42344,
+    "spin4_tx": 42344,
+    "spin4_taha_curv": 42344,
+    "hybrid_spin4_rope": 41480
+  },
+  "wall_seconds": 3051.07,
+  "r1_ruler_variable_tracking": {
+    "lengths": {
+      "train_id_max_T": 50,
+      "ood_2x_max_T": 170,
+      "ood_4x_max_T": 342
+    },
+    "models": {
+      "rope_tx": {
+        "params": 42414,
+        "id_acc": 100.0,
+        "id_acc_std": 0.0,
+        "ood_2x_acc": 85.33,
+        "ood_2x_acc_std": 2.09,
+        "ood_4x_acc": 82.67,
+        "ood_4x_acc_std": 3.57
+      },
+      "alibi_tx": {
+        "params": 42414,
+        "id_acc": 99.67,
+        "id_acc_std": 0.24,
+        "ood_2x_acc": 98.83,
+        "ood_2x_acc_std": 1.65,
+        "ood_4x_acc": 96.33,
+        "ood_4x_acc_std": 3.57
+      },
+      "abelian_so2_tx": {
+        "params": 42344,
+        "id_acc": 99.33,
+        "id_acc_std": 0.94,
+        "ood_2x_acc": 28.67,
+        "ood_2x_acc_std": 3.06,
+        "ood_4x_acc": 32.0,
+        "ood_4x_acc_std": 10.23
+      },
+      "spin4_tx": {
+        "params": 42344,
+        "id_acc": 98.5,
+        "id_acc_std": 1.78,
+        "ood_2x_acc": 39.83,
+        "ood_2x_acc_std": 4.19,
+        "ood_4x_acc": 28.17,
+        "ood_4x_acc_std": 1.7
+      },
+      "spin4_taha_curv": {
+        "params": 42344,
+        "id_acc": 99.17,
+        "id_acc_std": 1.18,
+        "ood_2x_acc": 44.67,
+        "ood_2x_acc_std": 8.78,
+        "ood_4x_acc": 33.5,
+        "ood_4x_acc_std": 5.34
+      },
+      "hybrid_spin4_rope": {
+        "params": 41480,
+        "id_acc": 100.0,
+        "id_acc_std": 0.0,
+        "ood_2x_acc": 60.5,
+        "ood_2x_acc_std": 12.83,
+        "ood_4x_acc": 60.17,
+        "ood_4x_acc_std": 13.54
+      }
+    }
+  },
+  "r2_nested_lexical_scope": {
+    "models": {
+      "rope_tx": {
+        "params": 42414,
+        "id_acc": 100.0,
+        "id_acc_std": 0.0,
+        "ood_depth2_outer_acc": 9.83,
+        "ood_depth2_outer_std": 8.99,
+        "ood_depth2_middle_acc": 80.67,
+        "ood_depth2_middle_std": 15.52,
+        "ood_long_inner_acc": 47.0,
+        "ood_long_inner_std": 5.12
+      },
+      "alibi_tx": {
+        "params": 42414,
+        "id_acc": 95.33,
+        "id_acc_std": 6.6,
+        "ood_depth2_outer_acc": 90.67,
+        "ood_depth2_outer_std": 13.2,
+        "ood_depth2_middle_acc": 4.67,
+        "ood_depth2_middle_std": 6.6,
+        "ood_long_inner_acc": 95.5,
+        "ood_long_inner_std": 6.36
+      },
+      "abelian_so2_tx": {
+        "params": 42344,
+        "id_acc": 99.83,
+        "id_acc_std": 0.24,
+        "ood_depth2_outer_acc": 59.67,
+        "ood_depth2_outer_std": 19.73,
+        "ood_depth2_middle_acc": 67.5,
+        "ood_depth2_middle_std": 22.73,
+        "ood_long_inner_acc": 51.67,
+        "ood_long_inner_std": 4.94
+      },
+      "spin4_tx": {
+        "params": 42344,
+        "id_acc": 99.33,
+        "id_acc_std": 0.24,
+        "ood_depth2_outer_acc": 48.67,
+        "ood_depth2_outer_std": 11.81,
+        "ood_depth2_middle_acc": 59.5,
+        "ood_depth2_middle_std": 12.05,
+        "ood_long_inner_acc": 42.67,
+        "ood_long_inner_std": 11.4
+      },
+      "spin4_taha_curv": {
+        "params": 42344,
+        "id_acc": 99.33,
+        "id_acc_std": 0.47,
+        "ood_depth2_outer_acc": 47.0,
+        "ood_depth2_outer_std": 5.61,
+        "ood_depth2_middle_acc": 47.83,
+        "ood_depth2_middle_std": 24.41,
+        "ood_long_inner_acc": 41.5,
+        "ood_long_inner_std": 10.21
+      },
+      "hybrid_spin4_rope": {
+        "params": 41480,
+        "id_acc": 99.17,
+        "id_acc_std": 0.85,
+        "ood_depth2_outer_acc": 30.0,
+        "ood_depth2_outer_std": 26.78,
+        "ood_depth2_middle_acc": 79.33,
+        "ood_depth2_middle_std": 14.17,
+        "ood_long_inner_acc": 63.33,
+        "ood_long_inner_std": 4.73
+      }
+    }
+  },
+  "r3_continual_warmstart": {
+    "stage1_rope_base_acc": 96.17,
+    "branches": {
+      "continued_rope": {
+        "max_step0_ce_delta": 0.0,
+        "base_retention_acc": 98.17,
+        "base_retention_std": 1.43,
+        "d2_outer_acc": 55.17,
+        "d2_outer_std": 14.12,
+        "d2_middle_acc": 49.83,
+        "d2_middle_std": 12.5,
+        "long_inner_acc": 52.5,
+        "long_inner_std": 4.3
+      },
+      "warmstart_abelian": {
+        "max_step0_ce_delta": 5.960464477539063e-08,
+        "base_retention_acc": 98.67,
+        "base_retention_std": 1.55,
+        "d2_outer_acc": 48.67,
+        "d2_outer_std": 10.44,
+        "d2_middle_acc": 57.33,
+        "d2_middle_std": 5.91,
+        "long_inner_acc": 65.0,
+        "long_inner_std": 1.87
+      },
+      "warmstart_spin4_taha": {
+        "max_step0_ce_delta": 5.960464477539063e-08,
+        "base_retention_acc": 99.0,
+        "base_retention_std": 0.41,
+        "d2_outer_acc": 72.67,
+        "d2_outer_std": 17.61,
+        "d2_middle_acc": 77.83,
+        "d2_middle_std": 4.59,
+        "long_inner_acc": 45.17,
+        "long_inner_std": 10.49
+      },
+      "warmstart_hybrid_spin4_rope": {
+        "max_step0_ce_delta": 5.960464477539063e-08,
+        "base_retention_acc": 99.67,
+        "base_retention_std": 0.47,
+        "d2_outer_acc": 56.5,
+        "d2_outer_std": 5.34,
+        "d2_middle_acc": 68.0,
+        "d2_middle_std": 3.34,
+        "long_inner_acc": 44.67,
+        "long_inner_std": 6.8
+      }
+    }
+  }
+}

@@ -203,6 +203,26 @@ class TestOrthogonalSubspaceFilter(unittest.TestCase):
         self.assertEqual(out1.shape, (1, V))
         self.assertEqual(out2.shape, (1, V))
 
+        # vLLM LogitsProcessor supports both v0 (token_ids, logits) and v1 (prompt_ids, output_ids, logits)
+        vproc = flt.as_vllm_logits_processor(use_topic_gate=True)
+        vo0 = vproc([1, 2, 3], torch.from_numpy(z_neutral.astype(np.float32)))
+        vo1 = vproc([1, 2], [3], torch.from_numpy(z_in_topic.astype(np.float32)))
+        self.assertEqual(vo0.shape, (V,))
+        self.assertEqual(vo1.shape, (V,))
+
+        # Exact first-principles convex Newton gain calibration lowers cross-entropy on anchor targets
+        top_idx = int(np.argmax(flt.topic_pass_gain))
+        z_seq = np.stack([z_neutral, z_neutral, z_neutral], axis=0)
+        toks = [0, top_idx, top_idx, top_idx]
+        lam_star = flt.calibrate_optimal_gain_newton([(z_seq, toks)])
+        self.assertGreater(lam_star, 0.0)
+        p0 = np.exp(z_neutral - z_neutral.max())
+        p0 /= p0.sum()
+        z_opt = z_neutral + lam_star * flt.topic_pass_gain
+        p_opt = np.exp(z_opt - z_opt.max())
+        p_opt /= p_opt.sum()
+        self.assertLess(-np.log(p_opt[top_idx]), -np.log(p0[top_idx]))
+
     def test_alibi_slopes_and_bias_geometry(self) -> None:
         s8 = alibi_slopes(8)
         self.assertEqual(len(s8), 8)

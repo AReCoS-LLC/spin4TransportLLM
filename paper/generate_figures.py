@@ -376,17 +376,158 @@ def make_fig6_linguistic_suite(ls: dict) -> None:
     plt.close(fig)
 
 
+def make_fig7_ruler_warmstart(rw: dict) -> None:
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.05))
+
+    # Panel (a): R1 Length Extrapolation (3.4x / 6.8x) & R2 Nested Lexical Scope Shadowing
+    r1 = rw["r1_ruler_variable_tracking"]["models"]
+    r2 = rw["r2_nested_lexical_scope"]["models"]
+    tasks = [
+        ("R1: Extrap 2x\n(T<=170)", lambda m: (r1[m]["ood_2x_acc"], r1[m]["ood_2x_acc_std"])),
+        ("R1: Extrap 4x\n(T<=342)", lambda m: (r1[m]["ood_4x_acc"], r1[m]["ood_4x_acc_std"])),
+        ("R2: D2-Outer\n(Pop x2)", lambda m: (r2[m]["ood_depth2_outer_acc"], r2[m]["ood_depth2_outer_std"])),
+        ("R2: D2-Middle\n(Pop x1)", lambda m: (r2[m]["ood_depth2_middle_acc"], r2[m]["ood_depth2_middle_std"])),
+    ]
+    models = [
+        ("rope_tx", "RoPE", AMBER),
+        ("alibi_tx", "ALiBi", "#6366F1"),
+        ("abelian_so2_tx", "Abelian SO(2)", SLATE),
+        ("spin4_tx", "Spin(4)", TEAL),
+        ("hybrid_spin4_rope", "Hybrid Spin(4)+RoPE", NAVY),
+    ]
+    x = np.arange(len(tasks))
+    w = 0.16
+    for idx, (mk, mlbl, col) in enumerate(models):
+        vals = [fn(mk)[0] for _, fn in tasks]
+        errs = [fn(mk)[1] for _, fn in tasks]
+        ax1.bar(x + (idx - 2.0) * w, vals, w, yerr=errs, capsize=1.8, color=col, label=mlbl,
+                edgecolor="white", linewidth=0.4, error_kw={"lw": 0.65})
+    ax1.set_xticks(x)
+    ax1.set_xticklabels([t[0] for t in tasks])
+    ax1.set_ylim(0, 132)
+    ax1.set_ylabel("OOD Accuracy (%, 3 Seeds)")
+    ax1.set_title("(a) RULER 6.8x Extrapolation & Nested Lexical Scope")
+    ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax1.set_axisbelow(True)
+    ax1.legend(loc="upper center", ncol=3, frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=6.9)
+
+    # Panel (b): R3 Zero-Spike RoPE -> Spin(4) Continual-Pretraining Warm-Start Proof
+    br = rw["r3_continual_warmstart"]["branches"]
+    metrics = [
+        ("Base Scope\nRetention", "base_retention_acc", "base_retention_std"),
+        ("OOD Depth-2\nOuter", "d2_outer_acc", "d2_outer_std"),
+        ("OOD Depth-2\nMiddle", "d2_middle_acc", "d2_middle_std"),
+    ]
+    bseries = [
+        ("continued_rope", "Continued RoPE", AMBER),
+        ("warmstart_abelian", "Warm-Start Abelian", SLATE),
+        ("warmstart_hybrid_spin4_rope", "Warm-Start Hybrid", NAVY),
+        ("warmstart_spin4_taha", "Warm-Start Spin(4)+Taha", TEAL),
+    ]
+    x2 = np.arange(len(metrics))
+    w2 = 0.19
+    for idx, (bk, blbl, col) in enumerate(bseries):
+        vals = [br[bk][mkey] for _, mkey, _ in metrics]
+        errs = [br[bk][skey] for _, _, skey in metrics]
+        bars = ax2.bar(x2 + (idx - 1.5) * w2, vals, w2, yerr=errs, capsize=2.2, color=col, label=blbl,
+                       edgecolor="white", linewidth=0.45, error_kw={"lw": 0.7})
+        if bk == "warmstart_spin4_taha":
+            for b, v, e in zip(bars, vals, errs):
+                ax2.text(b.get_x() + b.get_width() / 2, v + e + 2.0, f"{v:.1f}%",
+                         ha="center", va="bottom", fontsize=7.4, fontweight="bold", color=TEAL)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([m[0] for m in metrics])
+    ax2.set_ylim(0, 130)
+    ax2.set_ylabel("Accuracy (%, 3 Seeds, |dCE_0| = 5.96e-8)")
+    ax2.set_title("(b) Zero-Spike RoPE -> Spin(4) Continual Warm-Start")
+    ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax2.set_axisbelow(True)
+    ax2.legend(loc="upper center", ncol=2, frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.0)
+
+    fig.tight_layout()
+    fig.savefig(OUT / "fig7_v050_ruler_warmstart.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
+def make_fig8_public_qa_pathA(pq: dict) -> None:
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 3.95))
+    models = pq["models"]
+
+    # Panel (a): WikiText-2 Neutral Prose PPL Preservation (Always-On -> Causal Gated -> Newton Gated)
+    groups = ["GPT-2\nSciQ", "GPT-2\nPubMedQA", "DistilGPT-2\nSciQ", "DistilGPT-2\nPubMedQA"]
+    pairs = [
+        ("Xenova/gpt2", "sciq"),
+        ("Xenova/gpt2", "pubmedqa"),
+        ("Xenova/distilgpt2", "sciq"),
+        ("Xenova/distilgpt2", "pubmedqa"),
+    ]
+    raw_wt = [models[m][d]["raw"]["wikitext2_neutral"]["ppl"] for m, d in pairs]
+    ao_wt = [models[m][d]["euc_always_on_lam45"]["wikitext2_neutral"]["ppl"] for m, d in pairs]
+    cg_wt = [models[m][d]["euc_causal_gated_lam45"]["wikitext2_neutral"]["ppl"] for m, d in pairs]
+    nw_wt = [models[m][d]["newton_causal_gated"]["wikitext2_neutral"]["ppl"] for m, d in pairs]
+
+    x = np.arange(len(groups))
+    w = 0.19
+    ax1.bar(x - 1.5 * w, raw_wt, w, color=SLATE, label="Raw Model (Baseline)")
+    ax1.bar(x - 0.5 * w, ao_wt, w, color=CRIMSON, label="Always-On (lam=4.5)")
+    ax1.bar(x + 0.5 * w, cg_wt, w, color=AMBER, label="Causal-Gated (lam=4.5)")
+    bnw = ax1.bar(x + 1.5 * w, nw_wt, w, color=TEAL, label="Newton + Causal-Gated")
+    for b, v in zip(bnw, nw_wt):
+        ax1.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.1f}", ha="center", va="bottom",
+                 fontsize=7.2, fontweight="bold", color=TEAL)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(groups)
+    ax1.set_ylim(80, 225)
+    ax1.set_ylabel("WikiText-2 Neutral-Prose PPL (lower = better)")
+    ax1.set_title("(a) WikiText-2 Neutral Recovery (-96% to -100% KL)", fontsize=9.3)
+    ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax1.set_axisbelow(True)
+    ax1.legend(loc="upper left", ncol=2, frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.0)
+
+    # Panel (b): In-Domain PPL Overshoot Prevention (Always-On lam=4.5 vs Newton Self-Calibration + Taha-Gauss)
+    raw_in = [models[m][d]["raw"]["in_domain"]["ppl"] for m, d in pairs]
+    l45_in = [models[m][d]["euc_causal_gated_lam45"]["in_domain"]["ppl"] for m, d in pairs]
+    nw_in = [models[m][d]["newton_causal_gated"]["in_domain"]["ppl"] for m, d in pairs]
+    tg_in = [models[m][d]["taha_newton_causal_gated"]["in_domain"]["ppl"] for m, d in pairs]
+
+    ax2.bar(x - 1.5 * w, raw_in, w, color=SLATE, label="Raw Model")
+    ax2.bar(x - 0.5 * w, l45_in, w, color=CRIMSON, label="Fixed lam=4.5 (Overshoot)")
+    ax2.bar(x + 0.5 * w, nw_in, w, color=TEAL, label="Newton Calibrated (lam*)")
+    btg = ax2.bar(x + 1.5 * w, tg_in, w, color=NAVY, label="Taha-Gauss + Newton")
+    for idx_g, (m, d) in enumerate(pairs):
+        lam_s = models[m][d]["lam_newton_calibrated"]
+        top_v = max(l45_in[idx_g], nw_in[idx_g], tg_in[idx_g])
+        ax2.text(x[idx_g], top_v + 2.2, f"lam*={lam_s:.2f}", ha="center", va="bottom",
+                 fontsize=7.3, fontweight="bold", color=NAVY)
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(groups)
+    ax2.set_ylim(25, 108)
+    ax2.set_ylabel("Held-Out Public Domain PPL (lower = better)")
+    ax2.set_title("(b) Convex Newton Calibration Prevents PPL Overshoot", fontsize=9.3)
+    ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax2.set_axisbelow(True)
+    ax2.legend(loc="upper left", ncol=2, frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.0)
+
+    fig.tight_layout()
+    fig.savefig(OUT / "fig8_v050_public_qa_pathA.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> int:
     s4, wr, th = load_jsons()
     tg = json.loads((RES / "v040_topic_gate_benchmarks.json").read_text(encoding="utf-8"))
     ls = json.loads((RES / "linguistic_suite_benchmarks.json").read_text(encoding="utf-8"))
+    rw = json.loads((RES / "v050_ruler_warmstart_benchmarks.json").read_text(encoding="utf-8"))
+    pq = json.loads((RES / "v050_public_qa_pathA_benchmarks.json").read_text(encoding="utf-8"))
     make_fig1(s4, th)
     make_fig2(wr)
     make_fig3(wr)
     make_fig4(s4, wr, th)
     make_fig5_topic_gate(tg)
     make_fig6_linguistic_suite(ls)
-    print(f"Generated 6 vector PDF figures in {OUT}")
+    make_fig7_ruler_warmstart(rw)
+    make_fig8_public_qa_pathA(pq)
+    print(f"Generated 8 vector PDF figures in {OUT}")
     return 0
 
 

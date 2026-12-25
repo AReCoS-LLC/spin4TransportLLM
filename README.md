@@ -1,4 +1,4 @@
-# Spin(4) Transport LLM (`spin4TransportLLM` v0.4.0)
+# Spin(4) Transport LLM (`spin4TransportLLM` v0.5.0)
 
 **Two Independent Geometric LLM Paths — Path A (Zero-Retraining Orthogonal LLM Wrappers for Data Preparation & Topic Steering) and Path B (Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Paired Unit-Quaternion Frame-Transport Attention with Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward & Taha–Hertz Least-Curvature Regularization).**
 
@@ -7,7 +7,8 @@ Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@areco
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25616980.svg)](https://doi.org/10.5281/zenodo.25616980)
 [![CI](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml)
 [![Preprint PDF](https://img.shields.io/badge/Preprint%20PDF-Spin4TransportLLM__2026-B42318.svg)](paper/Spin4TransportLLM_Preprint_2026.pdf)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb)
+[![Open In Colab (124M T4)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb)
+[![Colab v0.5.0 Flagship (8K Triton + Qwen2.5)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v050_flagship_colab.ipynb)
 [![Dual License: AGPL-3.0 OR Commercial](https://img.shields.io/badge/license-AGPL--3.0%20OR%20Commercial-1F4E9E.svg)](COMMERCIAL_LICENSE.md)
 [![Interactive Studio & Plugin](https://img.shields.io/badge/Live%20Studio-GitHub%20Pages-0F766E.svg)](https://arecos-llc.github.io/spin4TransportLLM/)
 [![Free 7-Tool MCP](https://img.shields.io/badge/Free%20MCP-Claude%20%7C%20Gemini%20%7C%20VS%20Code-14212A.svg)](plugin/README.md)
@@ -41,6 +42,13 @@ ab_block = Spin4TransformerBlock(d_model=768, n_heads=12, d_ff=3072, causal=True
 
 # 3. Warm-start from pretrained RoPE QKV & out weights (exact 3.33e-16 FP64 fidelity at step 0!)
 attn = Spin4FrameTransportAttention.from_rope_weights(qkv_weight, out_weight, n_heads=12, causal=True)
+
+# 4. Direct-sum Hybrid Spin(4) + RoPE heads (50% lower scan cost, +32 pts on 6.8x extrapolation!)
+hybrid = Spin4TransformerBlock(d_model=768, n_heads=12, d_ff=3072, causal=True, n_spin4_heads=6)
+
+# 5. Exact O(1)-frame incremental KV-cache decoding (< 1e-12 FP64 parity vs. full prefill!)
+y_prefill, kv_cache = hybrid(x_prompt, use_cache=True)
+y_next, kv_cache = hybrid(x_next_tok, kv_cache=kv_cache, use_cache=True)
 ```
 
 Verify every mathematical invariant, MCP check, and browser JS test locally:
@@ -51,7 +59,41 @@ python checks/publish_gate.py
 
 ---
 
-## What's New in v0.4.0 (Zero-Oracle Topic Gate, ALiBi Linguistic Suite & Negation Scope Safety)
+## What's New in v0.5.0 (Production Kernels, Zero-Spike Continual Warm-Start & Public QA Benchmarks)
+
+1. **Arbitrary-Length Multi-Block Chunked Triton Kernels (`T > 2048 -> 128K+`) & $O(1)$ `Spin4KVCache` ([`triton_kernel.py`](python/spin4_transport/triton_kernel.py), [`attention.py`](python/spin4_transport/attention.py)):** Extends fused SRAM Triton forward & backward beyond single-block `T <= 2048` via exact 2-pass $\mathrm{SU}(2)$ associative chunked scanning ($U_{cB+j} = O_c U^{\mathrm{loc}}_{c,j}$) and pure additive reverse block-cumsum backward ($< 10^{-12}$ FP64 parity across ragged chunk boundaries). Adds exact $O(1)$-frame incremental `Spin4KVCache` decoding (8 FP32 floats per head-block, $< 10^{-12}$ FP64 parity), zero-duplicate `return_curvature=True` training, and 1-line **HuggingFace + vLLM** `LogitsProcessor` wrappers (`as_torch_logits_processor`, `as_vllm_logits_processor`).
+2. **Direct-Sum Hybrid $\mathrm{Spin}(4)^{H_s}\oplus\mathrm{SO}(2)^{H-H_s}$ Heads & Zero-Spike `RoPE -> Spin(4)` Continual Warm-Start Proof ([`run_ruler_and_warmstart_suite.py`](benchmarks/run_ruler_and_warmstart_suite.py), [`v050_ruler_warmstart_benchmarks.json`](benchmarks/results/v050_ruler_warmstart_benchmarks.json)):** Evaluates six strictly parameter-matched models across RULER-style `3.4×–6.8×` length extrapolation (`T <= 50 -> 170 -> 342`), zero-shot OOD nested lexical scope shadowing (`D2-Outer` / `D2-Middle`), and identical-compute continual pretraining from a pretrained RoPE checkpoint (`|ΔCE_0| = 5.96e-08`, zero loss spike!):
+   - **Continual Warm-Start Breakthrough (R3):** `warmstart_spin4_taha` retains **`99.0%`** base accuracy (beating `continued_rope` `98.2%`) while jumping to **`72.7%` on OOD Depth-2 Outer** (`+17.5 pts` vs. Continued RoPE `55.2%`, `+24.0 pts` vs. Warm-Start Abelian `48.7%`) and **`77.8% ± 4.6%` on OOD Depth-2 Middle** (`+28.0 pts` vs. Continued RoPE `49.8%`, `+20.5 pts` vs. Warm-Start Abelian `57.3%`). `warmstart_hybrid_spin4_rope` achieves **`99.7%`** base retention and `68.0% ± 3.3%` Depth-2 Middle.
+   - **Honest Extrapolation Tradeoff (R1 & R2):** Fixed baselines lead pure flat-distractor extrapolation (`ALiBi` `98.8% / 96.3%`, `RoPE` `85.3% / 82.7%`) yet suffer catastrophic one-sided collapse on zero-shot nested scope (`RoPE` `9.8%` D2-Outer; `ALiBi` `4.7%` D2-Middle). Direct-sum `hybrid_spin4_rope` (`H_s=1` Spin4 + `2` RoPE heads, *fewer* params `41,480 < 42,414`) more than doubles `Spin(4)`'s `6.8×` extrapolation (`28.2% -> 60.2%`, `+32.0 pts`) and lifts long-inner scope to `63.3%`.
+3. **Real Public Enterprise Benchmarks (`allenai/sciq`, `qiaojin/PubMedQA`, `Salesforce/wikitext`) & Zero-Leakage Convex Newton Gain Calibration ([`run_public_qa_pathA_benchmark.py`](benchmarks/run_public_qa_pathA_benchmark.py), [`v050_public_qa_pathA_benchmarks.json`](benchmarks/results/v050_public_qa_pathA_benchmarks.json)):** Introduces `calibrate_optimal_gain_newton()` in [`subspace_filter.py`](python/spin4_transport/subspace_filter.py) (exact closed-form second-order convex Newton step on disjoint anchor tokens, zero test peeking). On `Xenova/gpt2` (124M) and `Xenova/distilgpt2` (82M), Newton calibration automatically detects broad Wikipedia-adjacent `SciQ` (`lam* = 0.00`, eliminating PPL overshoot!) while setting gentle optimal gains on cohesive clinical `PubMedQA` (`lam* = 1.28 / 0.66`), slashing WikiText-2 neutral KL by **−95.9% to −100.0%** and lifting `DistilGPT-2` zero-shot `SciQ` 4-way MCQA from `35.0%` to **`38.3%`** under Fisher–Rao Taha–Gauss filtering.
+4. **VPCM-Style Preprint PDF with Complete First-Principles Taha–Gauss & Taha–Hertz Derivations & TikZ Schematics:** Rebuilt [`paper/Spin4TransportLLM_Preprint_2026.pdf`](paper/Spin4TransportLLM_Preprint_2026.pdf) with step-by-step variational proofs, upright vector TikZ block/manifold diagrams, 8 raw-JSON vector figures, and zero layout overlap.
+
+### Milestone 5A — RULER `6.8×` Extrapolation, Nested Lexical Scope & Zero-Spike Continual Warm-Start (3 Seeds)
+| Model / Warm-Start Branch | Params / $\|\Delta\mathrm{CE}_0\|$ | R1 `2×` ($T{\le}170$) | R1 `4×` ($T{\le}342$) | R2 D2-Out | R2 D2-Mid | R2 Long-In |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `rope_tx` ($\ge$ Spin(4)) | 42,414 | 85.3% ± 2.1% | 82.7% ± 3.6% | 9.8% ± 9.0% | **80.7% ± 15.5%** | 47.0% ± 5.1% |
+| `alibi_tx` ($\ge$ Spin(4)) | 42,414 | **98.8% ± 1.6%** | **96.3% ± 3.6%** | **90.7% ± 13.2%** | 4.7% ± 6.6% | **95.5% ± 6.4%** |
+| `abelian_so2_tx` (exact) | 42,344 | 28.7% ± 3.1% | 32.0% ± 10.2% | 59.7% ± 19.7% | 67.5% ± 22.7% | 51.7% ± 4.9% |
+| `spin4_tx` (non-comm.) | 42,344 | 39.8% ± 4.2% | 28.2% ± 1.7% | 48.7% ± 11.8% | 59.5% ± 12.1% | 42.7% ± 11.4% |
+| `spin4_taha_curv` ($\lambda_c{=}0.02$) | 42,344 | 44.7% ± 8.8% | 33.5% ± 5.3% | 47.0% ± 5.6% | 47.8% ± 24.4% | 41.5% ± 10.2% |
+| **`hybrid_spin4_rope` ($H_s{=}1$)** | **41,480** | 60.5% ± 12.8% | 60.2% ± 13.5% | 30.0% ± 26.8% | 79.3% ± 14.2% | 63.3% ± 4.7% |
+| *R3 Continual Warm-Start (+100 steps):* | $\|\Delta\mathrm{CE}_0\|$ | **Base Retention** | **R3 D2-Out** | **R3 D2-Mid** | **R3 Long-In** | **Mean D2** |
+| `continued_rope` | `0.00` | 98.2% ± 1.4% | 55.2% ± 14.1% | 49.8% ± 12.5% | 52.5% ± 4.3% | 52.5% |
+| `warmstart_abelian` | `5.96e-08` | 98.7% ± 1.6% | 48.7% ± 10.4% | 57.3% ± 5.9% | **65.0% ± 1.9%** | 53.0% |
+| `warmstart_hybrid_spin4_rope` | `5.96e-08` | **99.7% ± 0.5%** | 56.5% ± 5.3% | 68.0% ± 3.3% | 44.7% ± 6.8% | 62.3% |
+| **`warmstart_spin4_taha`** | **`5.96e-08`** | **99.0% ± 0.4%** | **72.7% ± 17.6%** | **77.8% ± 4.6%** | 45.2% ± 10.5% | **75.3%** |
+
+### Milestone 5B — Public Enterprise Path A Benchmarks (`SciQ`, `PubMedQA`, `WikiText-2`; Zero Retraining)
+| Model / Dataset ($d'$, $\lambda^\ast_{\mathrm{Newton}}$) | Raw In-PPL / Beam | Lam4.5 CG In-PPL / Beam | Newton CG In-PPL / Beam | Taha CG In-PPL | WT2 Neutral: Raw / AO → NwCG | SciQ MCQA-60 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `GPT-2` / `SciQ` (`0.95`, $\lambda^\ast{=}0.00$) | 39.03 / 292 | 41.66 / 243 | **39.03** / 292 | 39.11 | 108.3 / 127.0 → **108.3 (−100% KL)** | 35.0% (all) |
+| `GPT-2` / `PubMedQA` (`2.26`, $\lambda^\ast{=}1.28$) | 47.49 / 320 | 53.22 / 209 | 47.92 / 287 | **47.73** | 108.3 / 129.2 → **110.0 (−95.9% KL)** | — |
+| `DistilGPT-2` / `SciQ` (`0.88`, $\lambda^\ast{=}0.00$) | 52.27 / 271 | 56.86 / 223 | **52.27** / 271 | 52.60 | 149.8 / 182.1 → **149.8 (−100% KL)** | **38.3% Taha** (raw 35.0%) |
+| `DistilGPT-2` / `PubMedQA` (`1.84`, $\lambda^\ast{=}0.66$) | 73.90 / 274 | 84.83 / 175 | **74.04** / 260 | 74.43 | 149.8 / 185.5 → **151.0 (−99.1% KL)** | — |
+
+---
+
+## What's Included from v0.4.0 (Zero-Oracle Topic Gate, ALiBi Linguistic Suite & Negation Scope Safety)
 
 1. **Zero-Oracle Leave-One-Out Fisher LDA Topic-Gate Router ([`subspace_filter.py`](python/spin4_transport/subspace_filter.py), [`v040_topic_gate_benchmarks.json`](benchmarks/results/v040_topic_gate_benchmarks.json)):** Eliminates always-on Band-Pass degradation on unrelated neutral-English prose purely from the orthogonal energy-ratio log-$F$-statistic between $U_{\text{top}}$ and $U_{\text{syn}}$ (zero dictionaries, zero oracle, zero test-set peeking). On real pretrained `Xenova/gpt2` (124M) across 3 domains, full-prefix prompt gates cleanly separate in-topic (`0.89–0.99`) from all 8 unrelated neutral sentences (`0.004–0.249`, LOO $d'=2.39\text{–}2.98$). Causal prefix gating slashes unrelated-prose KL divergence by **−84.7% to −90.4%** (Euclidean) and **−85.1% to −91.5%** (Taha–Gauss), restoring neutral-4 PPL from `116.05–175.44` to **`98.97–103.76`** (raw `91.36`) while preserving in-topic PPL gains (`−13.2%` Thermo, `−7.9%` Aerospace), `−58.3%` to `−82.6%` beam narrowing, and `0.00–0.08` repetition.
 2. **4-Task BLiMP/SyntaxGym Linguistic Generalization Suite + ALiBi Baseline ([`run_linguistic_suite.py`](benchmarks/run_linguistic_suite.py), [`linguistic_suite_benchmarks.json`](benchmarks/results/linguistic_suite_benchmarks.json)):** Adds exact Press et al. (2022) `alibi_slopes` / `build_alibi_bias` in [`attention.py`](python/spin4_transport/attention.py) and evaluates 5 parameter-matched models (`RoPE`, `ALiBi`, `Abelian SO(2)`, `Spin(4)`, `Spin(4) + Taha Curvature`, 3 seeds, `torch.set_num_threads(1)`). **Honest tradeoffs:** fixed monotone biases win flat 3-attractor agreement (`99.3%` vs `81.3–83.7%`) and `ALiBi` leads depth-2 nesting (`93.5%`, while Taha curvature lifts `Spin(4)` `64.0% → 82.7%`) yet collapses on unseen clause reordering (`3.2% / 22.5%`); non-commutative `Spin(4)` wins **deep embedded negation scope (`99.2% ± 0.9%`)** and **both unseen clause-reordering splits (`63.2% / 67.8%`, `+21.2 / +23.6 pts` over exact-param Abelian)**.

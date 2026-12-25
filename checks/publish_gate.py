@@ -159,7 +159,25 @@ def p3_benchmark_json_check() -> None:
         curve = gpud["results"][mk]["curve"]
         if curve[0]["step"] != 0 or curve[0]["val_ce"] > 11.5 or curve[-1]["val_ppl"] >= 600.0:
             raise RuntimeError(f"P3 FAILED: 124M GPU convergence check failed for {mk}: {curve[0]} -> {curve[-1]}")
-    print("[P3 PASS] Verified v0.2.0-v0.4.0 benchmark JSONs, topic gate, ALiBi suite & converged 124M Tesla T4 GPU curves.")
+    # Verify v0.5.0 RULER + Nested Scope + Zero-Spike Continual Warm-Start JSON
+    rwj = ROOT / "benchmarks" / "results" / "v050_ruler_warmstart_benchmarks.json"
+    if not rwj.exists():
+        raise RuntimeError(f"P3 FAILED: Missing {rwj}")
+    rwd = json.loads(rwj.read_text(encoding="utf-8"))
+    ws = rwd["r3_continual_warmstart"]["branches"]["warmstart_spin4_taha"]
+    if ws["max_step0_ce_delta"] >= 1e-5 or ws["base_retention_acc"] < 95.0:
+        raise RuntimeError(f"P3 FAILED: R3 zero-spike warm-start check failed: {ws}")
+    # Verify v0.5.0 Real Public Enterprise QA (SciQ / PubMedQA / WikiText-2) JSON
+    pqj = ROOT / "benchmarks" / "results" / "v050_public_qa_pathA_benchmarks.json"
+    if not pqj.exists():
+        raise RuntimeError(f"P3 FAILED: Missing {pqj}")
+    pqd = json.loads(pqj.read_text(encoding="utf-8"))
+    for repo_id in ("Xenova/gpt2", "Xenova/distilgpt2"):
+        for dkey in ("sciq", "pubmedqa"):
+            aud = pqd["models"][repo_id][dkey]["decoupling"]
+            if aud["status"] != "VERIFIED" or aud["u_syn_vs_u_top_fro"] >= 1e-12:
+                raise RuntimeError(f"P3 FAILED: Public QA decoupling failed for {repo_id}/{dkey}: {aud}")
+    print("[P3 PASS] Verified v0.2.0-v0.5.0 benchmark JSONs, topic gate, ALiBi, 124M T4 GPU, RULER/warm-start & Public QA.")
 
 
 def p4_claims_and_plugin_manifest() -> None:

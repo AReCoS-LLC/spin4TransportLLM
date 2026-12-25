@@ -1,7 +1,7 @@
 {
   "name": "spin4-transport-llm",
   "displayName": "Spin(4) Transport LLM",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Free universal MCP plugin and skill for Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention, Control-Theory Orthogonal Subspace Filtering, and Cl(N,0) Deterministic Reorganizer (AReCoS LLC). Works with Claude, Gemini / Antigravity, VS Code, Cursor, and Codex.",
   "author": {
     "name": "Ahmed Hussein (AReCoS LLC)",

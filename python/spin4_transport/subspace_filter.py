@@ -324,6 +324,69 @@ class OrthogonalSubspaceFilter:
         not_z = [logit_fn(p) for p in notch_prompts] if notch_prompts else None
         return cls.fit_from_logit_profiles(syn_z, top_z, not_z, **kwargs)
 
+    def calibrate_optimal_gain_newton(
+        self,
+        anchor_logit_seqs: Sequence[Tuple[np.ndarray, Sequence[int]]],
+        *,
+        max_gain: float = 6.0,
+        damping: float = 1e-6,
+    ) -> float:
+        """Compute exact first-principles convex Newton step minimizing anchor cross-entropy.
+
+        Along ``z(lam) = z + lam * g_top``, the cross-entropy ``L(lam) = -log p_lam(y*)`` is
+        strictly convex with exact analytical derivatives at ``lam = 0``:
+            L'(0)  = E_p[g_top] - g_top(y*)
+            L''(0) = Var_p(g_top) = E_p[g_top^2] - (E_p[g_top])^2 >= 0.
+        Aggregating across anchor tokens ``(z_t, y_{t+1})`` (zero test leakage) gives the
+        exact zero-hyperparameter second-order optimal passband gain:
+            lam*_Newton = clip(-sum L'_t(0) / (sum L''_t(0) + damping), 0, max_gain).
+        """
+        g = self.topic_pass_gain
+        g2 = g * g
+        num = 0.0
+        den = 0.0
+        for logits_seq, tok_ids in anchor_logit_seqs:
+            arr = np.asarray(logits_seq, dtype=np.float64)
+            T = min(arr.shape[0], len(tok_ids) - 1)
+            for t in range(T):
+                nxt = int(tok_ids[t + 1])
+                if not (0 <= nxt < g.shape[0]):
+                    continue
+                p = _softmax(arr[t])
+                eg = float(np.dot(p, g))
+                eg2 = float(np.dot(p, g2))
+                var_g = max(eg2 - eg * eg, 0.0)
+                num += float(g[nxt]) - eg
+                den += var_g
+        if den <= 0.0 or num <= 0.0:
+            return 0.0
+        return float(min(max(num / (den + damping), 0.0), max_gain))
+
+    def with_gains(
+        self,
+        *,
+        lam_pass: Optional[float] = None,
+        lam_notch: Optional[float] = None,
+        enable_topic_gate: Optional[bool] = None,
+    ) -> "OrthogonalSubspaceFilter":
+        """Return a copy with updated passband/stopband gains or topic-gate flag."""
+        return OrthogonalSubspaceFilter(
+            U_syn=self.U_syn,
+            U_top=self.U_top,
+            U_not=self.U_not,
+            topic_pass_gain=self.topic_pass_gain,
+            notch_stop_gain=self.notch_stop_gain,
+            lam_pass=self.lam_pass if lam_pass is None else float(lam_pass),
+            lam_notch=self.lam_notch if lam_notch is None else float(lam_notch),
+            closed_loop=self.closed_loop,
+            h_ref=self.h_ref,
+            k_osc=self.k_osc,
+            k_visc=self.k_visc,
+            window=self.window,
+            topic_gate=self.topic_gate,
+            enable_topic_gate=self.enable_topic_gate if enable_topic_gate is None else bool(enable_topic_gate),
+        )
+
     def with_topic_gate(self, enabled: bool = True) -> "OrthogonalSubspaceFilter":
         """Return a copy with zero-oracle topic-gate routing enabled or disabled."""
         return OrthogonalSubspaceFilter(
