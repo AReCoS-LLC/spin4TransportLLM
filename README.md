@@ -4,8 +4,9 @@
 
 Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@arecos.net`).
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25616980.svg)](https://doi.org/10.5281/zenodo.25616980)
 [![CI](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml)
-[![arXiv Preprint PDF](https://img.shields.io/badge/Preprint%20PDF-Spin4TransportLLM__2026-B42318.svg)](paper/Spin4TransportLLM_Preprint_2026.pdf)
+[![Preprint PDF](https://img.shields.io/badge/Preprint%20PDF-Spin4TransportLLM__2026-B42318.svg)](paper/Spin4TransportLLM_Preprint_2026.pdf)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb)
 [![Dual License: AGPL-3.0 OR Commercial](https://img.shields.io/badge/license-AGPL--3.0%20OR%20Commercial-1F4E9E.svg)](COMMERCIAL_LICENSE.md)
 [![Interactive Studio & Plugin](https://img.shields.io/badge/Live%20Studio-GitHub%20Pages-0F766E.svg)](https://arecos-llc.github.io/spin4TransportLLM/)
@@ -187,6 +188,24 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
 | **Open-Source / Academic** | GNU AGPL-3.0 (`LICENSE`), PyTorch SDK, Triton reference kernel, MCP Workbench & Benchmarks | **Free** |
 | **Paid Architectural Evaluation Pilot** | Defined deliverables & go/no-go GPU scaling benchmark (`RoPE` vs `Abelian` vs `Spin(4)`) on your corpus | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Paid%20Architectural%20Evaluation%20Pilot)** |
 | **Commercial / Enterprise License** | Closed-source pretraining/serving, IP/patent coverage & fused Triton/CUDA backward+forward kernel | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Commercial%20Enterprise%20License)** |
+
+---
+
+## Cite the Paper
+
+Preprint: [Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models](https://arecos-llc.github.io/spin4TransportLLM/paper/) ([PDF](https://arecos-llc.github.io/spin4TransportLLM/paper/Spin4TransportLLM_Preprint_2026.pdf), DOI [10.5281/zenodo.25616980](https://doi.org/10.5281/zenodo.25616980)).
+
+```bibtex
+@misc{hussein2026spin4,
+  author    = {Hussein, Ahmed},
+  title     = {{Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models}},
+  year      = {2026},
+  month     = dec,
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25616980},
+  url       = {https://doi.org/10.5281/zenodo.25616980}
+}
+```
 
 ---
 
