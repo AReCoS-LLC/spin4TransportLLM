@@ -147,7 +147,19 @@ def p3_benchmark_json_check() -> None:
         smk = lsdata["gpt2_124m_step0_init_smoke"]["models"][mk]
         if not smk["all_finite"] or abs(smk["err_vs_ln_V"]) >= 0.5:
             raise RuntimeError(f"P3 FAILED: 124M step-0 init smoke failed for {mk}: {smk}")
-    print("[P3 PASS] Verified v0.2.0-v0.4.0 benchmark JSON schemas, topic gate, ALiBi linguistic suite & 124M init smoke.")
+    # Verify real 124M NVIDIA Tesla T4 GPU WikiText-2 convergence JSON
+    gpuj = ROOT / "benchmarks" / "results" / "gpu_124m_benchmarks.json"
+    if not gpuj.exists():
+        raise RuntimeError(f"P3 FAILED: Missing {gpuj}")
+    gpud = json.loads(gpuj.read_text(encoding="utf-8"))
+    tpar = gpud["triton_gpu_layer_benchmark"]["triton_fp32_parity"]
+    if not gpud["triton_gpu_layer_benchmark"]["has_triton"] or tpar["fwd_q_max_err_fp32"] >= 1e-4 or tpar["bwd_gen_max_err_fp32"] >= 1e-3:
+        raise RuntimeError(f"P3 FAILED: GPU Triton parity check failed: {tpar}")
+    for mk in ("rope_tx", "alibi_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv"):
+        curve = gpud["results"][mk]["curve"]
+        if curve[0]["step"] != 0 or curve[0]["val_ce"] > 11.5 or curve[-1]["val_ppl"] >= 600.0:
+            raise RuntimeError(f"P3 FAILED: 124M GPU convergence check failed for {mk}: {curve[0]} -> {curve[-1]}")
+    print("[P3 PASS] Verified v0.2.0-v0.4.0 benchmark JSONs, topic gate, ALiBi suite & converged 124M Tesla T4 GPU curves.")
 
 
 def p4_claims_and_plugin_manifest() -> None:
