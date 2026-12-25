@@ -1,170 +1,587 @@
 \documentclass[11pt]{article}
 
-\usepackage[margin=0.84in]{geometry}
+\usepackage[top=0.86in,bottom=0.86in,left=0.84in,right=0.84in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
+\numberwithin{equation}{section}
 \usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
 \usepackage{graphicx}
-\usepackage{hyperref}
-\usepackage{xcolor}
+\usepackage[table]{xcolor}
+\usepackage[font=footnotesize,labelfont=bf,skip=4pt]{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
 \usepackage{microtype}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,decorations.pathreplacing}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+
+% =============================================================================
+% AReCoS Unified Role-Color Palette & VPCM Editorial Standard (Self-Contained)
+% =============================================================================
+\definecolor{inkSlate}{HTML}{14212A}
+\definecolor{inkMuted}{HTML}{4E5E69}
+\definecolor{borderSlate}{HTML}{B9C6CC}
+\definecolor{fillPaper}{HTML}{F4F5F7}
+
+% Role 1: Controller / Filter / Attention Frame / Links (AReCoS Blue)
+\definecolor{ctrlTint}{HTML}{EEF4FB}
+\definecolor{ctrlFill}{HTML}{D3E6F8}
+\definecolor{ctrlLine}{HTML}{2F6DB0}
+\definecolor{ctrlDeep}{HTML}{1F4E9E}
+
+% Role 2: Base Model / Physics / Manifold / Validated Results (AReCoS Sea Green)
+\definecolor{modelFillLight}{HTML}{F6FBF8}
+\definecolor{modelFillMid}{HTML}{E6F4EC}
+\definecolor{modelLine}{HTML}{2E8B57}
+\definecolor{modelDark}{HTML}{175636}
+
+% Role 3: Regularizer / Optimizer / Scope & Limitations (AReCoS Orange)
+\definecolor{allocTint}{HTML}{FEF6F0}
+\definecolor{allocFill}{HTML}{FCEBDD}
+\definecolor{allocLine}{HTML}{E0701F}
+\definecolor{allocDark}{HTML}{B55410}
+
+% Instability / Ringing / Fault ONLY (Signal Red — never decorative)
+\definecolor{colFault}{HTML}{DC2626}
+\definecolor{colFaultDark}{HTML}{991B1B}
+\definecolor{colFaultSoft}{HTML}{FEE2E2}
+
+% Okabe-Ito accents
+\definecolor{oiBlue}{HTML}{0072B2}
+\definecolor{oiGreen}{HTML}{009E73}
+\definecolor{oiOrange}{HTML}{D55E00}
+\definecolor{oiPurple}{HTML}{993D70}
 
 \hypersetup{
   colorlinks=true,
-  linkcolor=blue!65!black,
-  citecolor=blue!65!black,
-  urlcolor=blue!65!black
+  linkcolor=ctrlDeep,
+  citecolor=ctrlDeep,
+  urlcolor=ctrlDeep
 }
 
-\newtheorem{theorem}{Theorem}
-\newtheorem{proposition}{Proposition}
+\titlespacing*{\section}{0pt}{13pt plus 3pt minus 2pt}{5pt}
+\titlespacing*{\subsection}{0pt}{9.5pt plus 2pt minus 1.5pt}{4pt}
+\titlespacing*{\paragraph}{0pt}{6.5pt plus 2pt minus 1pt}{0.55em}
+\setlength{\parskip}{3pt plus 1.2pt minus 0.5pt}
+\setlist{itemsep=2pt,topsep=3.5pt}
+\AtBeginDocument{\tolerance=1600\setlength{\emergencystretch}{3.5em}}
 
-\title{\textbf{Orthogonal Subspace Wrappers and Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models}}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\footnotesize\color{inkMuted} Orthogonal Subspace Wrappers \& Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention}
+\rhead{\footnotesize\color{inkMuted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Unified VPCM-style TikZ block & signal grammar
+\tikzset{
+  cpblock/.style={draw=inkSlate!80, line width=0.8pt, fill=fillPaper, rounded corners=1.6pt,
+    minimum height=7.8mm, minimum width=15mm, align=center, inner sep=2.5pt, font=\scriptsize, text=inkSlate},
+  cpctrl/.style={cpblock, draw=ctrlLine, line width=0.9pt, fill=ctrlFill},
+  cpplant/.style={cpblock, draw=modelLine, line width=0.85pt, fill=modelFillMid},
+  cpalloc/.style={cpblock, draw=allocLine, line width=0.85pt, fill=allocFill},
+  cpext/.style={cpblock, draw=inkSlate!70, line width=0.75pt, fill=fillPaper},
+  cpfault/.style={cpblock, draw=colFault, line width=0.95pt, fill=colFaultSoft},
+  cpsum/.style={draw=inkSlate, line width=0.85pt, circle, fill=white, minimum size=4.8mm, inner sep=0pt, font=\scriptsize},
+  cpsig/.style={-{Latex[length=2.1mm,width=1.5mm]}, line width=0.9pt, draw=inkSlate},
+  cpcmd/.style={-{Latex[length=2.1mm,width=1.5mm]}, line width=0.9pt, draw=allocLine},
+  cpsense/.style={-{Latex[length=2.1mm,width=1.5mm]}, line width=0.85pt, draw=ctrlLine, densely dotted},
+  cpbwd/.style={-{Latex[length=2.0mm,width=1.4mm]}, line width=0.85pt, draw=ctrlDeep, dashed},
+  cpnote/.style={font=\scriptsize, text=inkMuted, align=left},
+  cpgroup/.style={draw=borderSlate, line width=0.65pt, dashed, rounded corners=2pt, inner sep=2.5mm},
+  cpboard/.style={draw=ctrlLine!65, line width=0.7pt, dashed, fill=ctrlTint!60, rounded corners=2pt},
+  cpmachine/.style={draw=modelLine!65, line width=0.7pt, dashed, fill=modelFillLight, rounded corners=2pt},
+  cpallocbox/.style={draw=allocLine!70, line width=0.7pt, dashed, fill=allocTint, rounded corners=2pt},
+}
+
+% Standardized VPCM callout, proof, worked-example & limitation boxes (breakable=false)
+\newtcolorbox{cpbox}[2]{enhanced, breakable=false, width=\linewidth, colframe=#1, colback=#2, boxrule=0.5pt,
+  arc=1.5pt, outer arc=1.5pt, left=6.5pt, right=6.5pt, top=4.5pt, bottom=4.5pt, before skip=6.5pt, after skip=6.5pt,
+  fontupper=\small}
+\newcommand{\keyresult}[2]{\begin{cpbox}{inkSlate!70}{fillPaper}\textbf{\color{inkSlate}#1}\par\nopagebreak\vspace{2.5pt}#2\end{cpbox}}
+\newcommand{\workedexample}[2]{\begin{cpbox}{ctrlLine}{ctrlTint}\textbf{\textit{\color{ctrlDeep}Worked Trace: #1}}\par\nopagebreak\vspace{2.5pt}#2\end{cpbox}}
+\newcommand{\cautionbox}[2]{\begin{cpbox}{allocLine}{allocTint}\textbf{\color{allocDark}#1}\par\nopagebreak\vspace{2.5pt}#2\end{cpbox}}
+\newtcolorbox{cpproof}{enhanced, breakable=false, width=\linewidth,
+  colframe=borderSlate, colback=fillPaper!60!white,
+  borderline west={2.4pt}{0pt}{ctrlDeep}, boxrule=0.45pt,
+  arc=1.5pt, outer arc=1.5pt, left=7pt, right=6.5pt, top=4.5pt, bottom=4.5pt,
+  before skip=6pt, after skip=6.5pt, fontupper=\small}
+\newcommand{\proofbox}[2]{\begin{cpproof}\textbf{\textit{\color{ctrlDeep}Derivation / Proof (#1).}}\;#2\end{cpproof}}
+
+% Standardized VPCM booktabs table helpers
+\newcommand{\cpRowTint}{\rowcolor{fillPaper}}
+\newcommand{\cpGroupBand}[2]{\rowcolor{ctrlTint}\multicolumn{#1}{@{}l@{}}{\rule{0pt}{1.9ex}\textbf{\textcolor{ctrlDeep}{#2}}}\\}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}{Proposition}[section]
+
+\title{\textbf{\color{inkSlate}Orthogonal Subspace Wrappers and Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models}}
 
 \author{
   \textbf{Ahmed Hussein}\\
   AReCoS LLC\\
-  \texttt{info@arecos.net} \;\textbar\; \url{https://arecos.net}
+  \texttt{info@arecos.net} \;\textbar\; \url{https://arecos.net} \;\textbar\; DOI: \href{https://doi.org/10.5281/zenodo.25616980}{\texttt{10.5281/zenodo.25616980}}
 }
 
-\date{December 24, 2026}
+\date{December 25, 2026}
 
 \begin{document}
 \maketitle
+\thispagestyle{plain}
 
 \begin{abstract}
-Standard decoder-only Large Language Models (LLMs) waste training compute on noisy or structurally malformed inputs, rely on fixed-frequency Abelian $\mathrm{SO}(2)$ Rotary Positional Embeddings (RoPE) that cannot represent non-commutative nested clause transport, and search across unconstrained $50{,}000\text{--}250{,}000$ token vocabularies during domain-specific inference. We present a unified geometric framework organized into two independent deployment paths. \textbf{Path~A (Zero-Retraining Orthogonal LLM Wrappers)} operates directly around existing pretrained LLMs: (i)~a deterministic closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema reorganizer and corpus curator with explicit negation-scope preservation (\texttt{not}, \texttt{never}, \texttt{no}) and do-support agreement rotors that solves minimum-inversion role recovery in $183.6\,\mu\text{s}$/sentence ($187\times$ faster than $O(n!)$ search), achieving $100.0\%$ scrambled recovery, $100.0\%$ Agent$\leftrightarrow$Patient role-swap safety (vs.\ $0.0\%$ across three conventional baselines), and $0.0\%$ false garbage rejections on unseen valid English; and (ii)~a control-theory closed-loop orthogonal Band-Pass and Notch subspace filter (paired with a Fisher-Rao Appellian formulation inspired by Taha's Principle of Minimum Pressure Gradient) enforcing exact Gram--Schmidt decoupling ($\|U_i^\top U_j\|_F \le 2.90\times 10^{-16}$) and a zero-oracle leave-one-out Fisher~LDA orthogonal energy-ratio topic gate $g_{\text{topic}}\in[0,1]$. On real pretrained \texttt{GPT-2} (124M, zero retraining) across three independent domains (Thermodynamics/HVAC-R, Aerospace/Control, Biomedical/Clinical), the closed-loop filter cuts held-out in-topic perplexity by up to $-15.2\%$, narrows the effective search beam $\exp(H)$ by $-83.9\%$ to $-87.9\%$, suppresses open-loop high-$Q$ repetition ringing ($0.64\text{--}0.75 \to 0.03\text{--}0.06$ at $\lambda=8$), and—with causal zero-oracle topic gating—cuts unrelated neutral-prose KL divergence by $-84.7\%$ to $-91.5\%$ (recovering neutral PPL from $116.1\text{--}175.4$ back to $99.0\text{--}103.8$, vs.\ raw $91.36$). \textbf{Path~B (Model-Training Architecture)} generalizes Abelian $\mathrm{SO}(2)$ RoPE to non-commutative $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ paired unit-quaternion frame-transport attention (explicitly distinct from rigid-body $\mathrm{SE}(3)$ dual quaternions), with exact $3.33\times 10^{-16}$ FP64 step-0 RoPE warm-start fidelity, an exact $\mathrm{SU}(2)$ Lie-algebra reverse-\texttt{cumsum} adjoint backward theorem ($1.24\times 10^{-14}$ FP64 parity), and fused Triton forward/backward SRAM kernels verified live on an NVIDIA Tesla~T4 GPU ($1.76\times 10^{-6}$ FP32 fwd / $1.72\times 10^{-5}$ bwd parity, $1.51\times$ RoPE end-to-end with FP32 Lie-algebra frames at 124M scale, $+14.0\%$ VRAM). Across 400 steps ($819.2\text{k}$ WikiText-2 BPE tokens) on Tesla~T4, all five 124M models converge cleanly from step-0 PPL ${\approx}58{,}000$ ($\text{CE}\approx 10.97$): \texttt{alibi\_tx} leads early local convergence ($500.83$ PPL), \texttt{abelian\_so2\_tx} beats \texttt{rope\_tx} ($553.19$ vs.\ $557.90$), and Taha--Hertz curvature improves $\mathrm{Spin}(4)$ at every checkpoint ($574.75 \to 560.91$, matching RoPE within $0.0054$~nats). Across a 4-task BLiMP/SyntaxGym-style linguistic suite comparing RoPE, ALiBi, exact-parameter Abelian $\mathrm{SO}(2)$, $\mathrm{Spin}(4)$, and $\mathrm{Spin}(4)$+Taha curvature, we document honest tradeoffs: fixed monotone biases excel at flat 3-attractor agreement ($99.3\%$) and ALiBi leads depth-2 nesting ($93.5\%$) while collapsing on unseen clause reordering ($3.2\%$), whereas non-commutative $\mathrm{Spin}(4)$ leads deep embedded negation scope ($99.2\%$) and both unseen clause-reordering splits ($63.2\%$, $67.8\%$). Code, a 7-tool MCP workbench, and a Colab T4 notebook are released at \url{https://github.com/AReCoS-LLC/spin4TransportLLM}.
+Standard decoder-only Large Language Models (LLMs) waste compute on malformed structured records, rely on Abelian $\mathrm{SO}(2)$ Rotary Positional Embeddings (RoPE) that cannot represent non-commutative nested clause transport, and search unconstrained $50{,}000\text{--}250{,}000$ token vocabularies during domain-specific inference. We present a unified geometric and variational framework organized into two independent deployment paths. \textbf{Path~A (Zero-Retraining Orthogonal LLM Wrappers)} operates around existing pretrained LLMs: (i)~a deterministic closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema reorganizer with negation-scope preservation (\texttt{not}, \texttt{never}, \texttt{no}) and do-support agreement rotors solving minimum-inversion role recovery in $183.6\,\mu\text{s}$/sentence ($187\times$ faster than $O(n!)$), achieving $100.0\%$ scrambled recovery, $100.0\%$ Agent$\leftrightarrow$Patient safety (vs.\ $0.0\%$ across three baselines), and $0.0\%$ false garbage rejections on unseen English; and (ii)~a closed-loop orthogonal Band-Pass/Notch filter—paired with a Fisher--Rao Appellian search controller derived from Gauss's Principle of Least Constraint and Taha's PMPG—enforcing exact Gram--Schmidt decoupling ($\|U_i^\top U_j\|_F \le 2.90\times 10^{-16}$) and a zero-oracle leave-one-out Fisher~LDA topic gate $g_{\mathrm{topic}}\in[0,1]$. On pretrained \texttt{GPT-2} (124M, zero retraining) across three domains (Thermo/HVAC-R, Aerospace/Control, Biomedical/Clinical), it cuts held-out in-topic perplexity by up to $-15.2\%$, narrows the search beam $\exp(H)$ by $-83.9\%$ to $-87.9\%$, suppresses high-$Q$ repetition ringing ($0.64\text{--}0.75 \to 0.03\text{--}0.06$ at $\lambda=8$), and—with causal topic gating—cuts unrelated-prose KL divergence by $-84.7\%$ to $-91.5\%$ (recovering neutral PPL from $116.1\text{--}175.4$ to $99.0\text{--}103.8$, vs.\ raw $91.36$). \textbf{Path~B (Model-Training Architecture)} generalizes RoPE to non-commutative $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ paired unit-quaternion frame-transport attention (distinct from rigid-body $\mathrm{SE}(3)$ dual quaternions), with $3.33\times 10^{-16}$ FP64 step-0 RoPE warm-start fidelity, an exact $\mathrm{SU}(2)$ Lie-algebra reverse-\texttt{cumsum} adjoint backward theorem ($1.24\times 10^{-14}$ FP64 parity), Taha--Hertz discrete geodesic curvature regularization (fourth-order biharmonic token-sequence smoothing), and fused Triton SRAM kernels verified live on NVIDIA Tesla~T4 ($1.76\times 10^{-6}$ FP32 fwd / $1.72\times 10^{-5}$ bwd parity, $1.51\times$ RoPE end-to-end with FP32 Lie-algebra frames at 124M scale, $+14.0\%$ VRAM). Over 400 WikiText-2 steps ($819.2\text{k}$ BPE tokens) on T4, all five 124M models converge cleanly from step-0 PPL ${\approx}58{,}000$: \texttt{alibi\_tx} leads early local PPL ($500.83$), \texttt{abelian\_so2\_tx} beats \texttt{rope\_tx} ($553.19$ vs.\ $557.90$), and Taha--Hertz curvature improves $\mathrm{Spin}(4)$ at every step ($574.75 \to 560.91$, matching RoPE within $0.0054$~nats). On a 4-task BLiMP/SyntaxGym-style suite comparing RoPE, ALiBi, exact-parameter Abelian $\mathrm{SO}(2)$, $\mathrm{Spin}(4)$, and $\mathrm{Spin}(4)$+Taha, we report honest tradeoffs: fixed monotone biases excel at flat 3-attractor agreement ($99.3\%$) and ALiBi leads depth-2 nesting ($93.5\%$) while collapsing on unseen clause reordering ($3.2\%$), whereas non-commutative $\mathrm{Spin}(4)$ leads deep embedded negation scope ($99.2\%$) and both unseen clause-reordering splits ($63.2\%$, $67.8\%$). Code, 7-tool MCP workbench, and Colab T4 notebook: \url{https://github.com/AReCoS-LLC/spin4TransportLLM}.
 \end{abstract}
 
+%=====================================================================
 \section{Introduction}
-Large Language Models based on the Transformer architecture \cite{vaswani2017attention,radford2019gpt2} achieve remarkable open-domain fluency, yet exhibit three distinct structural and energy-efficiency bottlenecks:
-\begin{enumerate}
-  \item \textbf{Corrupted Training \& Input Records:} Pretraining and domain fine-tuning pipelines expend significant compute fitting scrambled or semantically malformed structured records when deterministic domain schemas exist.
-  \item \textbf{Unconstrained Domain Search at Inference:} During specialized engineering, aerospace, or clinical generation, a pretrained model searches across its entire $50{,}257$-token BPE vocabulary without geometric separation between syntax preservation, domain focus, and off-topic distraction—while naive static logit boosting triggers autoregressive high-$Q$ repetition ringing.
-  \item \textbf{Abelian Positional Geometry Inside Attention:} Standard Rotary Positional Embeddings (RoPE) \cite{su2021roformer} compose commuting 2D planar rotations in $\mathrm{SO}(2) \times \cdots \times \mathrm{SO}(2)$. Because $R_i R_j = R_j R_i$, relative alignment depends strictly on linear token distance $|i-j|$ rather than non-commutative hierarchical clause nesting or reordering.
+\label{sec:intro}
+%=====================================================================
+
+Large Language Models based on the Transformer architecture \cite{vaswani2017attention,radford2019gpt2} achieve remarkable open-domain fluency, yet exhibit three distinct geometric, variational, and energy-efficiency bottlenecks:
+\begin{enumerate}[nosep,leftmargin=*]
+  \item \textbf{Corrupted Structured Records:} Pretraining and domain fine-tuning pipelines expend compute fitting scrambled or semantically malformed structured records when deterministic closed-vocabulary domain schemas exist.
+  \item \textbf{Unconstrained Domain Search at Inference:} During specialized engineering, aerospace, or clinical generation, a pretrained model searches across its entire $50{,}257$-token BPE vocabulary without orthogonal separation between syntax preservation, domain focus, and off-topic distraction—while naive static logit boosting triggers autoregressive high-$Q$ repetition ringing and degrades unrelated neutral-English prose.
+  \item \textbf{Abelian Positional Geometry Inside Attention:} Standard Rotary Positional Embeddings (RoPE) \cite{su2021roformer} compose commuting 2D planar rotations in $\mathrm{SO}(2)\times\cdots\times\mathrm{SO}(2)$. Because $R_i R_j = R_j R_i$, relative alignment depends strictly on linear token distance $|i-j|$ rather than non-commutative hierarchical clause nesting or reordering.
 \end{enumerate}
 
-Rather than claiming a closed symbolic grammar can replace neural language modeling on open-domain English, we separate our contribution into two clean, independently deployable engineering paths: \textbf{Path~A (Zero-Retraining Orthogonal LLM Wrappers)} for data preparation and domain-scoped inference around existing pretrained models, and \textbf{Path~B (Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention)} for teams training or continually pretraining custom Transformer models. Throughout, we report both verified gains and honest operating boundaries—including neutral-prose gating tradeoffs, CPU vs.\ NVIDIA Tesla~T4 GPU Triton measurements, and learned-boundary audits without oracle markers.
+Rather than claiming a closed symbolic grammar can replace neural language modeling on open-domain English, we organize our contribution into two independent engineering paths unified by exact orthogonal geometry and analytical mechanics variational principles (Figure~\ref{fig:arch}): \textbf{Path~A (Zero-Retraining Orthogonal LLM Wrappers)} for structured data preparation and domain-scoped inference search around existing pretrained models, and \textbf{Path~B (Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention)} for teams training or continually pretraining custom Transformers. Throughout, we derive every governing equation from first principles alongside an explanatory schematic and report both verified gains and honest operating boundaries.
 
-\section{Mathematical Formulation}
+\begin{figure}[!htb]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % Path A container (Blue controller/wrapper zone)
+  \node[cpboard, minimum width=18.2cm, minimum height=2.65cm] (pathA) at (9.1, 2.35) {};
+  \node[font=\scriptsize\bfseries, text=ctrlDeep, anchor=north west] at (0.20, 3.56)
+    {PATH A --- Zero-Retraining Orthogonal LLM Wrappers (Deploy Around Any Pretrained LLM)};
 
-\subsection{Path A1: Closed-Vocabulary Clifford $\mathrm{Cl}(N,0)$ Schema Reorganizer}
-For structured, closed-vocabulary domain records (e.g., industrial control commands or enterprise JSON rule packs), we assign each ordered $(\text{slot}, \text{role})$ pair $(s, r)$ an orthogonal unit basis vector $e_{(s,r)} \in \mathrm{Cl}(N,0)$ satisfying $e_i^2 = +1$ and $e_i e_j = -e_j e_i$ ($i \ne j$) \cite{hestenes1984clifford}. A canonical length-$n$ role template forms a unit $n$-blade $D_m = e_{(0,r_0)} e_{(1,r_1)} \cdots e_{(n-1,r_{n-1})}$ with exact reversion self-cancellation $D_m^\dagger D_m = +1$.
+  \node[cpext, minimum width=2.25cm] (rawin) at (1.45, 2.08) {Raw Domain\\Record $\mathbf{w}$};
+  \node[cpctrl, minimum width=2.95cm] (reorg) at (4.95, 2.08) {Clifford $\mathrm{Cl}(N,0)$\\Reorganizer \& Negation};
+  \node[cpplant, minimum width=2.85cm] (llm) at (9.05, 2.08) {Frozen Base LLM\\$\mathbf{z}_t \in \mathbb{R}^V$ (Zero Edits)};
+  \node[cpctrl, minimum width=3.25cm] (filt) at (13.30, 2.08) {Orthogonal Band-Pass\\Taha--Gauss + Topic Gate};
+  \node[cpext, minimum width=1.65cm] (outA) at (17.05, 2.08) {Filtered\\$p_{\mathrm{filt},t}$};
 
-Given an input token sequence $\mathbf{w} = (w_0, \dots, w_{n-1})$, we first classify out-of-lexicon tokens as \texttt{UNKNOWN\_VOCABULARY} and uncovered lengths/role patterns as \texttt{UNSUPPORTED\_STRUCTURE}—ensuring valid open-domain English is never falsely discarded as garbage. When all tokens lie inside the active schema and $\langle B_{\text{in}}^\dagger D_{\text{struct}} \rangle_0 = 0$, role-constrained depth-first search finds every permutation $\pi \in S_n$ achieving $\langle B_{\pi(\text{in})}^\dagger D_{\text{struct}} \rangle_0 = +1$, ranked by exact Kendall-$\tau$ inversion distance. Crucially, whenever multiple distinct valid permutations swap entity slots (e.g., Agent$\leftrightarrow$Patient in \emph{``dog cat chased''}) or bind a negation operator (\texttt{not}, \texttt{never}, \texttt{no}) to distinct governed heads (e.g., \emph{``no dog chased cat''} vs.\ \emph{``dog chased no cat''}), the reorganizer refuses to flip roles or polarity silently and emits \texttt{AMBIGUOUS\_CANDIDATES}. An exact negation-cardinality invariant asserts that no negation operator is ever dropped or substituted, while a do-support agreement rotor enforces finite auxiliary inflection (\texttt{do}/\texttt{does}) and base lexical verb form (\emph{``John do not drinks''} $\to$ \emph{``John does not drink''}).
+  \draw[cpsig] (rawin) -- (reorg);
+  \draw[cpsig] (reorg) -- node[above=2pt,font=\tiny,text=inkMuted]{$\pi^\ast(\mathbf{w})$} (llm);
+  \draw[cpsig] (llm) -- node[above=2pt,font=\tiny,text=inkMuted]{$\mathbf{z}_t$} (filt);
+  \draw[cpsig] (filt) -- node[above=2pt,font=\tiny,text=inkMuted]{$\mathbf{z}_{\mathrm{filt},t}$} (outA);
 
-\subsection{Path A2: Closed-Loop Orthogonal Band-Pass/Notch \& Taha--Gauss Fisher-Rao Filter}
-To steer any pretrained LLM with zero retraining, let $M_{\text{syn}}, M_{\text{top}}, M_{\text{not}} \in \mathbb{R}^{V \times m}$ denote normalized centered next-token logit profiles collected from $m$ neutral syntax, target-topic, and distractor anchor prompts (zero hand-coded dictionaries). Via thin SVD and two-pass Gram--Schmidt projection, we construct three mutually orthogonal subspaces:
+  % Path B container (Sea-green trainable model zone)
+  \node[cpmachine, minimum width=18.2cm, minimum height=2.90cm] (pathB) at (9.1, -1.00) {};
+  \node[font=\scriptsize\bfseries, text=modelDark, anchor=north west] at (0.20, 0.34)
+    {PATH B --- Trainable $\mathrm{Spin}(4)$ Frame-Transport Attention (Model Training \& Continual Pretraining)};
+
+  \node[cpext, minimum width=2.25cm] (emb) at (1.45, -1.05) {Hidden State\\$h_t \in \mathbb{R}^d$};
+  \node[cpctrl, minimum width=2.95cm] (gen) at (4.85, -1.05) {Bounded FP32 Generator\\$\mathbf{u}_t = \mathbf{b}_{\mathrm{RoPE}}+\delta\mathbf{u}_t$};
+  \node[cpplant, minimum width=2.90cm] (scan) at (9.35, -1.05) {Cayley $S^3\times S^3$ \&\\$O(\log T)$ Prefix $(U_L,U_R)$};
+  \node[cpplant, minimum width=2.70cm] (sdpa) at (13.65, -1.05) {Isometric $\mathrm{SO}(4)$\\$Q,K$ Rot.\ + SDPA};
+  \node[cpalloc, minimum width=1.80cm] (tahaB) at (17.00, -1.05) {Taha--Hertz\\$\lambda_c\mathcal{A}_{\mathrm{Spin4}}$};
+
+  \draw[cpsig] (emb) -- (gen);
+  \draw[cpsig] (gen) -- node[above=2pt,font=\tiny,text=inkMuted]{$\mathbf{u}_t\in\mathbb{R}^6$} (scan);
+  \draw[cpsig] (scan) -- node[above=2pt,font=\tiny,text=inkMuted]{$U_L,U_R$} (sdpa);
+  \draw[cpcmd] (gen.south) |- ($(tahaB.south)+(0,-0.55)$) -| (tahaB.south);
+  \node[font=\tiny, text=allocDark, fill=modelFillLight, inner sep=1.5pt] at (11.0, -2.02)
+    {Geodesic curvature penalty $\mathcal{A}_{\mathrm{Spin4}}(\delta\mathbf{u})$ \& exact $\mathrm{SU}(2)$ reverse-\texttt{cumsum} adjoint};
+\end{tikzpicture}}
+\caption{\textbf{Unified two-path architecture of \texttt{spin4TransportLLM}.} Color grammar follows the AReCoS role standard: blue = orthogonal controllers/filters/frame generators, green = base LLM and isometric $\mathrm{Spin}(4)$ transport manifold, orange = variational curvature regularizer, neutral grey = external inputs/outputs.}
+\label{fig:arch}
+\end{figure}
+
+%=====================================================================
+\section{First-Principles Mathematical Formulation and Derivations}
+\label{sec:math}
+%=====================================================================
+
+%---------------------------------------------------------------------
+\subsection{Path A1: Closed-Vocabulary Clifford \texorpdfstring{$\mathrm{Cl}(N,0)$}{Cl(N,0)} Schema Reorganizer \& Negation Scope}
+\label{subsec:pathA1}
+%---------------------------------------------------------------------
+
+For structured, closed-vocabulary domain records (e.g., HVAC/control commands or enterprise JSON rule packs), we assign every ordered $(\text{slot}, \text{role})$ pair $(s, r)$ an orthogonal unit basis vector $e_{(s,r)} \in \mathrm{Cl}(N,0)$ obeying the Euclidean Clifford algebra relations \cite{hestenes1984clifford}:
 \begin{equation}
-  U_{\text{syn}}^\top U_{\text{syn}} = I_{r_s}, \qquad
-  U_{\text{top}} = \mathrm{orth}\!\left((I - U_{\text{syn}} U_{\text{syn}}^\top) M_{\text{top}}\right), \qquad
-  U_{\text{not}} = \mathrm{orth}\!\left((I - U_{\text{prot}} U_{\text{prot}}^\top) M_{\text{not}}\right),
+  e_i^2 = +1, \qquad e_i e_j = -e_j e_i \;\; (i \neq j), \qquad
+  D_m \triangleq e_{(0,r_0)} e_{(1,r_1)} \cdots e_{(n-1,r_{n-1})}.
+  \label{eq:cln0}
 \end{equation}
-where $U_{\text{prot}} = [U_{\text{syn}}, U_{\text{top}}]$, guaranteeing $\|U_i^\top U_j\|_F < 10^{-14}$ in FP64. Nonnegative unit-peak gain profiles $\mathbf{g}_{\text{top}}, \mathbf{g}_{\text{not}} \in [0,1]^V$ extracted from the projected means satisfy $\mathbf{g}_{\text{top}} \perp U_{\text{syn}}$ and $\mathbf{g}_{\text{not}} \perp \mathrm{span}(U_{\text{syn}}, U_{\text{top}})$.
+Because reversion reverses blade order, $D_m^\dagger = e_{(n-1,r_{n-1})} \cdots e_{(0,r_0)}$, exact inner cancellation gives the strict indicator inner product $\langle B_{\mathrm{in}}^\dagger D_m \rangle_0 = \delta_{B_{\mathrm{in}}, D_m} \in \{0, +1\}$.
 
-\paragraph{Closed-Loop Anti-Ringing Control.} An open-loop static gain $\mathbf{z}_t + \lambda_p \mathbf{g}_{\text{top}} - \lambda_n \mathbf{g}_{\text{not}}$ acts as positive autoregressive feedback: for $\lambda_p \ge 4$, the closed-loop pole crosses stability and collapses into high-$Q$ repetition (\emph{``temperature of the temperature\dots''}). We stabilize the loop using entropy-margin gain scheduling $\eta_H(t) = \mathrm{clip}((H(\mathbf{z}_t) - H_{\text{ref}})/(H(\mathbf{z}_t)+\epsilon), 0, 1)$, oscillation-energy damping $E_{\text{osc}}(t) = 1 - |\mathrm{unique}(y_{t-W:t})|/W$, and passband-only viscoelastic damping:
+\noindent\begin{minipage}[c]{0.58\linewidth}
+\abovedisplayskip=2pt\belowdisplayskip=2pt
 \begin{align}
-  \lambda_p^{\text{eff}}(t) &= \lambda_p \, \eta_H(t) \, e^{-k_{\text{osc}} E_{\text{osc}}(t)}, \nonumber \\
-  z_{\text{filt},t}(w) &= z_t(w) + \lambda_p^{\text{eff}}(t)\, g_{\text{top}}(w) - \lambda_n \eta_H(t)\, g_{\text{not}}(w) - k_{\text{visc}}\lambda_p g_{\text{top}}(w)\, c_W(w).
+  \mathcal{V}(\mathbf{w}) &= \big\{\pi \in S_n : \exists\, m,\; \langle B_{\pi(\mathbf{w})}^\dagger D_m \rangle_0 = +1\big\}, \label{eq:validPerms}\\
+  \tau(\pi) &= \sum_{0 \le i < j < n} \mathbb{I}\big[\pi(i) > \pi(j)\big], \label{eq:kendall}\\
+  \mathcal{N}(\pi) &= \big\{(w_{\pi(i)}, r_{i+1}, w_{\pi(i+1)}) : w_{\pi(i)} \in \mathcal{S}_{\mathrm{neg}}\big\}, \label{eq:negSig}
+\end{align}
+{\footnotesize where $\mathcal{S}_{\mathrm{neg}} = \{\texttt{not},\,\texttt{never},\,\texttt{no}\}$.}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.39\linewidth}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[cpext, minimum width=2.4cm, minimum height=6.5mm] (in) at (0, 2.15) {Tokens $\mathbf{w}$};
+  \node[cpctrl, minimum width=2.8cm, minimum height=6.5mm] (lex) at (0, 1.15) {Lexicon / Length Gate};
+  \node[cpplant, minimum width=2.8cm, minimum height=6.5mm] (dfs) at (0, 0.15) {Role-DFS + $\min \tau(\pi)$};
+  \node[cpalloc, minimum width=2.8cm, minimum height=6.5mm] (saf) at (0, -0.85) {Entity $\mathcal{E}$ \& Neg.\ $\mathcal{N}$ Guard};
+  \node[cpext, minimum width=2.1cm, font=\tiny] (oos) at (3.05, 1.15) {\texttt{UNKNOWN\_VOCAB} /\\ \texttt{UNSUPP\_STRUCT}};
+  \node[cpfault, minimum width=2.1cm, font=\tiny] (garb) at (3.05, 0.15) {\texttt{GARBAGE\_REJECTED}\\($\mathcal{V}=\emptyset$, inanimate)};
+  \node[cpalloc, minimum width=2.1cm, font=\tiny] (amb) at (3.05, -0.85) {\texttt{AMBIGUOUS}\\($|\mathcal{E}|>1$ or $|\mathcal{N}|>1$)};
+  \node[cpplant, minimum width=2.8cm, font=\tiny] (ok) at (0, -1.78) {\texttt{VALID} / \texttt{REORG\_UNIQUE}\\+ Agreement Rotor};
+  \draw[cpsig] (in) -- (lex);
+  \draw[cpsig] (lex) -- (dfs);
+  \draw[cpsig] (dfs) -- (saf);
+  \draw[cpsig] (saf) -- (ok);
+  \draw[cpsig] (lex) -- (oos);
+  \draw[cpcmd] (dfs) -- (garb);
+  \draw[cpcmd] (saf) -- (amb);
+\end{tikzpicture}}
+\end{minipage}
+\par\medskip
+
+\noindent\textbf{Three exact safety invariants enforced in \texttt{reorganizer.py}:}
+\begin{enumerate}[nosep,leftmargin=*]
+  \item \textbf{Zero False-Garbage on Open English:} Out-of-lexicon tokens emit \texttt{UNKNOWN\_VOCABULARY} and uncovered lengths/clauses emit \texttt{UNSUPPORTED\_STRUCTURE}; only proven in-domain selectional violations (e.g., inanimate object with liquid verb) emit \texttt{GARBAGE\_REJECTED}.
+  \item \textbf{Entity-Swap \& Negation-Scope Invariance:} Let $\mathcal{E}(\pi)$ record the entity-slot assignment (\texttt{Person}, \texttt{Device}, \texttt{Container}) and $\mathcal{N}(\pi)$ in Eq.~\eqref{eq:negSig} bind every negation operator to its immediately governed syntactic head. Whenever $|\{\mathcal{E}(\pi)\}| > 1$ (e.g., \emph{``dog cat chased''}) or $|\{\mathcal{N}(\pi)\}| > 1$ (e.g., \emph{``no dog cat chased''} $\to$ \emph{``no dog chased cat''} vs.\ \emph{``dog chased no cat''}), the reorganizer refuses to guess silently and emits \texttt{AMBIGUOUS\_CANDIDATES}.
+  \item \textbf{Negation Cardinality \& Do-Support Agreement Rotor:} Every output strictly preserves the multiset of negation tokens $\texttt{Counter}(\text{neg}_{\mathrm{out}}) = \texttt{Counter}(\text{neg}_{\mathrm{in}})$. Inside the verb subspace, an orthogonal agreement rotor maps $e_{\mathrm{pl}} \leftrightarrow e_{\mathrm{3sg}}$ on finite verbs (or finite auxiliary \texttt{do}/\texttt{does}) while enforcing base lexical verb form under do-support.
+\end{enumerate}
+
+\workedexample{Negation Recovery \& Do-Support Agreement Rotor}{%
+Input: \texttt{"John water the not does drinks"} (6 tokens, $\langle B_{\mathrm{in}}^\dagger D_{\mathrm{struct}}\rangle_0 = 0$). Unique template match $(\texttt{Person}, \texttt{Aux}, \texttt{Neg}, \texttt{LiquidVerb}, \texttt{Det}, \texttt{Liquid})$ gives unique $\mathcal{E}$ and $\mathcal{N} = \{(\texttt{not}, \texttt{LiquidVerb}, \texttt{drink})\}$. The do-support rotor repairs \texttt{drinks} $\to$ \texttt{drink} ($e_{\mathrm{3sg}}\to e_{\mathrm{base}}$), emitting \texttt{"John does not drink the water"} with exact negation preservation. By contrast, \texttt{"pump the water no sends to the tank"} admits two distinct $\mathcal{N}$ bindings (\texttt{no pump} vs.\ \texttt{no water}) and immediately triggers \texttt{FLAG\_NEGATION\_SCOPE\_AMBIGUOUS\_DISAMBIGUATE\_WITH\_LLM}.}
+
+%---------------------------------------------------------------------
+\subsection{Path A2: Orthogonal Subspace Filter, Taha--Gauss Fisher--Rao Appellian Search Principle, and Zero-Oracle LOO Fisher LDA Topic Gate}
+\label{subsec:pathA2}
+%---------------------------------------------------------------------
+
+To steer any frozen pretrained LLM around its next-token logit vector $\mathbf{z}_t \in \mathbb{R}^V$ with zero retraining, collect normalized centered logit profiles $M_{\mathrm{syn}}, M_{\mathrm{top}}, M_{\mathrm{not}} \in \mathbb{R}^{V\times m}$ from $m$ neutral syntax, target-topic, and distractor anchor prompts (zero dictionaries). Thin SVD and two-pass Gram--Schmidt projection construct three strictly mutually orthogonal subspaces:
+\begin{equation}
+  U_{\mathrm{syn}}^\top U_{\mathrm{syn}} = I_{r_s}, \qquad
+  U_{\mathrm{top}} = \mathrm{orth}\!\big((I - U_{\mathrm{syn}} U_{\mathrm{syn}}^\top) M_{\mathrm{top}}\big), \qquad
+  U_{\mathrm{not}} = \mathrm{orth}\!\big((I - U_{\mathrm{prot}} U_{\mathrm{prot}}^\top) M_{\mathrm{not}}\big),
+  \label{eq:gramSchmidt}
+\end{equation}
+where $U_{\mathrm{prot}} = [U_{\mathrm{syn}}, U_{\mathrm{top}}]$, guaranteeing $\|U_i^\top U_j\|_F < 10^{-14}$ in FP64. Nonnegative unit-peak passband and stopband directions $\mathbf{g}_{\mathrm{top}}, \mathbf{g}_{\mathrm{not}} \in [0,1]^V$ extracted from the projected anchor means satisfy $\mathbf{g}_{\mathrm{top}} \perp U_{\mathrm{syn}}$ and $\mathbf{g}_{\mathrm{not}} \perp \mathrm{span}(U_{\mathrm{syn}}, U_{\mathrm{top}})$.
+
+\subsubsection*{Step 1 --- Closed-Loop Anti-Ringing Feedback Control}
+An open-loop static gain $\mathbf{z}_t + \lambda_p \mathbf{g}_{\mathrm{top}} - \lambda_n \mathbf{g}_{\mathrm{not}}$ acts as positive autoregressive feedback: for $\lambda_p \ge 4$, the closed-loop pole crosses stability and collapses into high-$Q$ oscillation (\emph{``temperature of the temperature\dots''}). Let $H(\mathbf{z}_t) = -\sum_w p_t(w)\ln p_t(w)$ be the Shannon entropy and $c_W(w)$ the count of token $w$ in the recent window $y_{t-W:t}$. Defining entropy-margin gain scheduling $\eta_H(t)$ and window oscillation energy $E_{\mathrm{osc}}(t)$,
+\begin{align}
+  \eta_H(t) &= \mathrm{clip}\!\left(\frac{H(\mathbf{z}_t) - H_{\mathrm{ref}}}{H(\mathbf{z}_t) + \epsilon},\, 0,\, 1\right), \qquad
+  E_{\mathrm{osc}}(t) = 1 - \frac{|\mathrm{unique}(y_{t-W:t})|}{\min(t, W)}, \label{eq:etaOsc}\\
+  \lambda_p^{\mathrm{eff}}(t) &= g_{\mathrm{topic}}(t)\,\lambda_p\,\eta_H(t)\,e^{-k_{\mathrm{osc}} E_{\mathrm{osc}}(t)}, \qquad
+  \lambda_n^{\mathrm{eff}}(t) = g_{\mathrm{topic}}(t)\,\lambda_n\,\eta_H(t), \label{eq:clGains}\\
+  z_{\mathrm{filt},t}(w) &= z_t(w) + \lambda_p^{\mathrm{eff}}(t)\,g_{\mathrm{top}}(w) - \lambda_n^{\mathrm{eff}}(t)\,g_{\mathrm{not}}(w) - g_{\mathrm{topic}}(t)\,k_{\mathrm{visc}}\lambda_p g_{\mathrm{top}}(w)\,c_W(w). \label{eq:clFilter}
+\end{align}
+Because $g_{\mathrm{top}}(w)=0$ on $U_{\mathrm{syn}}$ directions and $\eta_H(t)\to 0$ on confident syntax tokens ($H \le H_{\mathrm{ref}}$), viscoelastic damping suppresses passband pole oscillation without harming function-word grammar.
+
+\subsubsection*{Step 2 --- First-Principles Derivation of the Taha--Gauss Appellian Principle for LLM Inference Search}
+In analytical mechanics, Gauss's Principle of Least Constraint (1829) states that a system with mass matrix $M$ and unconstrained force $\mathbf{F}$ selects the admissible acceleration $\ddot{\mathbf{q}}$ minimizing the Appellian action $S_{\mathrm{Gauss}}(\ddot{\mathbf{q}}) = \frac{1}{2}(\ddot{\mathbf{q}} - M^{-1}\mathbf{F})^\top M (\ddot{\mathbf{q}} - M^{-1}\mathbf{F})$; for incompressible flows this yields Taha's Principle of Minimum Pressure Gradient (PMPG) \cite{taha2022variational,taha2023pmpg}. We derive its exact counterpart for autoregressive vocabulary search on the probability simplex $\Delta^{V-1}$:
+
+\begin{align}
+  M_t &\triangleq \left.\frac{\partial p}{\partial \mathbf{z}}\right|_{\mathbf{z}_t} = \operatorname{diag}(p_t) - p_t p_t^\top \succeq 0,
+  \qquad
+  D_{\mathrm{KL}}\!\big(p(\mathbf{z}_t+\Delta\mathbf{z})\,\|\,p_t\big) = \frac{1}{2}\,\Delta\mathbf{z}^\top M_t\,\Delta\mathbf{z} + O(\|\Delta\mathbf{z}\|^3), \label{eq:fisherMetric}\\
+  B &= [\mathbf{g}_{\mathrm{top}},\; -\mathbf{g}_{\mathrm{not}}] \in \mathbb{R}^{V\times 2} \;\; (U_{\mathrm{syn}}^\top B = 0),
+  \qquad
+  G_t \triangleq B^\top M_t B = B^\top\operatorname{diag}(p_t)B - (B^\top p_t)(B^\top p_t)^\top. \label{eq:reducedMass}
 \end{align}
 
-\paragraph{Taha--Gauss Fisher-Rao Appellian Formulation.} Adapting Haithem Taha's Principle of Minimum Pressure Gradient (PMPG) and Gauss's Principle of Least Constraint \cite{taha2022variational,taha2023pmpg} from fluid mechanics to the probability simplex $\Delta^{V-1}$, the local kinetic mass matrix is the Fisher--Rao metric $M_t = \operatorname{diag}(p_t) - p_t p_t^\top$ (exact Hessian of $D_{\text{KL}}(p\|p_0)$). Letting $B = [\mathbf{g}_{\text{top}}, -\mathbf{g}_{\text{not}}] \in \mathbb{R}^{V \times 2}$ and $G_t = B^\top M_t B \in \mathbb{R}^{2\times 2}$, maximizing expected subspace alignment minus the Appellian KL-curvature energy $\frac{1}{2\beta}\boldsymbol{\lambda}^\top G_t \boldsymbol{\lambda}$ and Tikhonov damping $\frac{\gamma}{2}\|\boldsymbol{\lambda}\|_2^2$ yields the closed-form $2\times 2$ Wiener--Taha normal equations:
+\begin{figure}[!htb]
+\centering
+\resizebox{0.96\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[cpplant, minimum width=2.85cm] (base) at (0, 0) {Frozen Base LLM\\$p_t=\mathrm{softmax}(\mathbf{z}_t)$};
+  \node[cpctrl, minimum width=3.15cm] (proj) at (4.15, 0) {Orthogonal Subspaces\\$U_{\mathrm{syn}} \perp U_{\mathrm{top}} \perp U_{\mathrm{not}}$};
+  \node[cpctrl, minimum width=3.25cm] (gate) at (9.45, 1.10) {LOO Fisher LDA Gate\\$g_{\mathrm{topic}}(t)=\sigma(\Lambda(\bar{\ell}_t))$};
+  \node[cpalloc, minimum width=3.25cm] (tg) at (9.45, -1.10) {Taha--Gauss KKT Solver\\$(G_t+\gamma I_2)\boldsymbol{\lambda}^\ast=G_t\mathbf{w}$};
+  \node[cpsum] (mul) at (12.85, 0) {$\times$};
+  \node[cpsum] (sum) at (14.40, 0) {$+$};
+  \node[cpext, minimum width=2.25cm] (out) at (16.65, 0) {Filtered Logits\\$\mathbf{z}_{\mathrm{filt},t}$};
+
+  \draw[cpsig] (base) -- node[above=2pt,font=\tiny,text=inkMuted]{$\mathbf{z}_t$} (proj);
+  \draw[cpsense] (proj.east) -- ++(0.45,0) |- (gate.west) node[pos=0.75, above=2pt, font=\tiny, text=ctrlDeep]{$\ell(\hat{\mathbf{z}}_t)$};
+  \draw[cpsig] (proj.east) -- ++(0.45,0) |- (tg.west) node[pos=0.75, below=2pt, font=\tiny, text=allocDark]{$G_t=B^\top M_t B$};
+  \draw[cpcmd] (gate.east) -| (mul.north) node[pos=0.25, above=2pt, font=\tiny, text=ctrlDeep]{$g_{\mathrm{topic}}$};
+  \draw[cpcmd] (tg.east) -| (mul.south) node[pos=0.25, below=2pt, font=\tiny, text=allocDark]{$B\boldsymbol{\lambda}^\ast$};
+  \draw[cpcmd] (mul) -- node[above=2pt,font=\tiny,text=allocDark]{$\Delta\mathbf{z}^\ast$} (sum);
+  \draw[cpsig] (base.north) -- ++(0, 1.60) -| (sum.north) node[pos=0.25, above=2pt, font=\tiny, text=inkMuted]{Raw feed-forward $\mathbf{z}_t$};
+  \draw[cpsig] (sum) -- (out);
+\end{tikzpicture}}
+\caption{\textbf{Path~A2 Closed-Loop Taha--Gauss + Causal LOO Topic Gate Controller.} The raw logit path $\mathbf{z}_t$ feeds forward untouched when $g_{\mathrm{topic}}\to 0$ (unrelated neutral prose) or $G_t\to 0$ (confident syntax), while syntax orthogonality $U_{\mathrm{syn}}^\top B=0$ holds identically.}
+\label{fig:tahaGaussLoop}
+\end{figure}
+
+\proofbox{Closed-Form Wiener--Taha Search Gain on $(\Delta^{V-1}, M_t)$}{%
+Restricting the steering displacement to the syntax-orthogonal manifold $\Delta\mathbf{z} = B\boldsymbol{\lambda}$ ($\boldsymbol{\lambda}\in\mathbb{R}^2$) and denoting the desired unconstrained steering gain by $\mathbf{w} = (\lambda_{p,\max}, \lambda_{n,\max})^\top$ (so $\Delta\mathbf{z}_{\mathrm{free}} = B\mathbf{w}$), the Fisher--Rao Appellian constraint energy with Tikhonov metric damping $\gamma > 0$ is
 \begin{equation}
-  (G_t + \gamma I_2)\,\boldsymbol{\lambda}^*(t) = G_t \mathbf{w}, \qquad \Delta \mathbf{z}^*(t) = B \boldsymbol{\lambda}^*(t).
+  \mathcal{J}_{\mathrm{TG}}(\boldsymbol{\lambda})
+  = \underbrace{\frac{1}{2}(\Delta\mathbf{z} - \Delta\mathbf{z}_{\mathrm{free}})^\top M_t (\Delta\mathbf{z} - \Delta\mathbf{z}_{\mathrm{free}})}_{\text{Gauss--Taha Appellian KL deviation}}
+  + \frac{\gamma}{2}\|\boldsymbol{\lambda}\|_2^2
+  = \frac{1}{2}\boldsymbol{\lambda}^\top (G_t + \gamma I_2)\boldsymbol{\lambda} - \mathbf{w}^\top G_t \boldsymbol{\lambda} + \frac{1}{2}\mathbf{w}^\top G_t \mathbf{w}.
+  \label{eq:tahaGaussObj}
+\end{equation}
+Since $M_t \succeq 0 \Rightarrow G_t = B^\top M_t B \succeq 0$ and $\gamma > 0$, the Hessian $\nabla^2_{\boldsymbol{\lambda}}\mathcal{J}_{\mathrm{TG}} = G_t + \gamma I_2 \succ 0$ is strictly positive definite. Setting $\nabla_{\boldsymbol{\lambda}}\mathcal{J}_{\mathrm{TG}} = (G_t + \gamma I_2)\boldsymbol{\lambda} - G_t\mathbf{w} = \mathbf{0}$ yields the exact closed-form $2\times 2$ Wiener--Taha normal equations:
+\begin{equation}
+  \boldsymbol{\lambda}^\ast(t) = (G_t + \gamma I_2)^{-1} G_t \mathbf{w}, \qquad
+  \Delta\mathbf{z}^\ast(t) = g_{\mathrm{topic}}(t)\,B\,\mathrm{clip}\!\big(\boldsymbol{\lambda}^\ast(t),\, \mathbf{0},\, \mathbf{w}\big).
+  \label{eq:wienerTaha}
+\end{equation}
+\textbf{Limiting-case checks:} (i)~\emph{Confident syntax or collapsed repetition} ($p_t \to \mathbf{e}_k$): $M_t \to 0 \Rightarrow G_t \to 0 \Rightarrow \boldsymbol{\lambda}^\ast(t) \to \mathbf{0}$ (automatic zero distortion). (ii)~\emph{High-uncertainty in-topic step} ($\lambda_{\min}(G_t) \gg \gamma$): $(G_t + \gamma I_2)^{-1} G_t \to I_2 \Rightarrow \boldsymbol{\lambda}^\ast(t) \to \mathbf{w}$ (full passband/stopband focus). Evaluating $G_t$ via Eq.~\eqref{eq:reducedMass} costs $O(2V)$ flops per decoding step with zero $V\times V$ allocation.}
+
+\subsubsection*{Step 3 --- Zero-Oracle Leave-One-Out Fisher LDA Topic Gate $g_{\mathrm{topic}}(t)$}
+To eliminate always-on Band-Pass degradation on unrelated neutral prose without dictionaries, external classifiers, or test-set peeking, we project each centered unit-norm logit profile $\hat{\mathbf{z}}_t = (\mathbf{z}_t - \bar{z}_t)/\|\mathbf{z}_t - \bar{z}_t\|_2$ onto the mutually orthogonal subspaces $U_{\mathrm{top}}$ and $U_{\mathrm{syn}}$ via the rank-normalized log-energy $F$-ratio:
+\begin{equation}
+  \ell(\hat{\mathbf{z}}_t) \triangleq \log\frac{\|U_{\mathrm{top}}^\top \hat{\mathbf{z}}_t\|_2^2 / r_{\mathrm{top}} + \epsilon}{\|U_{\mathrm{syn}}^\top \hat{\mathbf{z}}_t\|_2^2 / r_{\mathrm{syn}} + \epsilon}.
+  \label{eq:logFratio}
+\end{equation}
+\proofbox{Bayes-Posterior Causal Topic Gate (Zero Lookahead)}{%
+Strictly via leave-one-out (LOO) projection on the anchor profiles $(M_{\mathrm{syn}}, M_{\mathrm{top}})$—removing anchor $i$ before computing $U_{\mathrm{syn}}^{(-i)}$ or $U_{\mathrm{top}}^{(-i)}$ to eliminate in-sample projection bias—we estimate homoscedastic Gaussian class moments $\ell\mid H_0 \sim \mathcal{N}(\mu_0, s_p^2)$ (neutral/syntax) and $\ell\mid H_1 \sim \mathcal{N}(\mu_1, s_p^2)$ (in-topic), with pooled variance $s_p^2 = \frac{(m_s-1)v_0 + (m_t-1)v_1}{m_s+m_t-2}$ and signal-detection separation $d' = (\mu_1-\mu_0)/s_p$. Under equal class priors, the exact log-likelihood ratio is linear in $\ell$:
+\begin{equation}
+  \Lambda(\ell) = \log\frac{p(\ell\mid H_1)}{p(\ell\mid H_0)}
+  = -\frac{(\ell-\mu_1)^2 - (\ell-\mu_0)^2}{2s_p^2}
+  = \frac{\mu_1 - \mu_0}{s_p^2}\!\left(\ell - \frac{\mu_0+\mu_1}{2}\right).
+\end{equation}
+Accumulating $\bar{\ell}_t = \frac{1}{t+1}\sum_{s=0}^{t}\ell(\hat{\mathbf{z}}_s)$ causally along the prompt (zero future lookahead) yields the closed-form posterior gate
+\begin{equation}
+  g_{\mathrm{topic}}(t) = \sigma\!\big(\Lambda(\bar{\ell}_t)\big) = \frac{1}{1 + \exp\!\big(-\Lambda(\bar{\ell}_t)\big)} \in (0, 1).
+  \label{eq:topicGate}
+\end{equation}
+Because $g_{\mathrm{topic}}(t)$ is purely a scalar multiplier in Eqs.~\eqref{eq:clGains}--\eqref{eq:clFilter} and Eq.~\eqref{eq:wienerTaha}, exact Gram--Schmidt orthogonality ($\|U_i^\top U_j\|_F \le 2.90\times 10^{-16}$) is preserved identically.}
+
+%---------------------------------------------------------------------
+\subsection{Path B: Paired Unit-Quaternion \texorpdfstring{$\mathrm{Spin}(4)$}{Spin(4)} Frame-Transport Attention, Exact \texorpdfstring{$\mathrm{SU}(2)$}{SU(2)} Lie-Adjoint Backward, and Taha--Hertz Geodesic Curvature Training}
+\label{subsec:pathB}
+%---------------------------------------------------------------------
+
+\subsubsection*{Step 1 --- Exact Double Cover $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ \& RoPE Warm-Start Inclusion}
+Every 4D rotation $R \in \mathrm{SO}(4)$ is covered by a \emph{pair of independent unit quaternions} $(q_L, q_R) \in S^3 \times S^3 \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \cong \mathrm{Spin}(4)$ acting on $v = v_0 + v_1 i + v_2 j + v_3 k \in \mathbb{R}^4 \cong \mathbb{H}$ via $R_{(q_L,q_R)}(v) = q_L v \bar{q}_R$. \emph{Mathematical distinction:} $(q_L, q_R) \in \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R$ is a pair of unit quaternions covering 4D rotations $\mathrm{SO}(4)$, mathematically distinct from conventional rigid-body $\mathrm{SE}(3)$ dual quaternions $\mathbb{H} + \varepsilon \mathbb{H}$ ($\varepsilon^2 = 0$).
+
+Each token hidden state $h_t \in \mathbb{R}^d$ predicts a saddle-free bounded Lie-algebra residual $\delta\mathbf{u}_t \in \mathbb{R}^6$ in FP32 (preventing FP16 quantization and \texttt{GradScaler} overflow under AMP) around exact RoPE frequencies, split into left/right halves $\mathbf{u}_t = (\mathbf{u}_{L,t}, \mathbf{u}_{R,t}) \in \mathbb{R}^3 \times \mathbb{R}^3$:
+\begin{equation}
+  \mathbf{u}_t = \mathbf{b}_{\mathrm{RoPE}} + \delta\mathbf{u}_t, \quad
+  \delta\mathbf{u}_t = \alpha \tanh\!\big(W_{\mathrm{up}}(W_{\mathrm{down}} h_t)\big) \in \mathbb{R}^6, \quad
+  q(\mathbf{v}) = \frac{(1, \mathbf{v})}{\sqrt{1 + \|\mathbf{v}\|_2^2}} \in S^3 \;\; (\mathbf{v}\in\mathbb{R}^3),
+  \label{eq:cayleyGen}
+\end{equation}
+giving $q_{L,t} = q(\mathbf{u}_{L,t})$ and $q_{R,t} = q(\mathbf{u}_{R,t})$, with $W_{\mathrm{down}}$ orthonormal and $W_{\mathrm{up}} = 0$ at step~0 ($\tanh'(0)=1$: zero saddle stall, zero matrix inversion, exact unit norm $\|q(\mathbf{v})\|_2=1$, exact inverse $q(-\mathbf{v}) = \bar{q}(\mathbf{v}) \Rightarrow q(\mathbf{v})q(-\mathbf{v})=1$). Cumulative frames $U_{L,t} = \prod_{s=0}^t q_{L,s}$ and $U_{R,t} = \prod_{s=0}^t q_{R,s}$ are evaluated in $O(\log T)$ depth via associative parallel prefix scan and rotate queries/keys isometrically ($\|R(v)\|_2 = |q_L|\,|v|\,|\bar{q}_R| = \|v\|_2$, $\det R = +1$ by connectedness of $S^3\times S^3$) before SDPA:
+\begin{equation}
+  \tilde{q}_i = U_{L,i}\,q_i\,\bar{U}_{R,i}, \qquad \tilde{k}_j = U_{L,j}\,k_j\,\bar{U}_{R,j}, \qquad
+  \langle \tilde{q}_i, \tilde{k}_j \rangle = \langle q_i,\; (\bar{U}_{L,i} U_{L,j})\, k_j\, \overline{(\bar{U}_{R,i} U_{R,j})} \rangle.
+  \label{eq:relFrame}
 \end{equation}
 
-\paragraph{Zero-Oracle Orthogonal Energy-Ratio Topic Gate.}
-To prevent always-on Band-Pass degradation on unrelated neutral-English prose without dictionaries, classifiers, or test-set peeking, we compute the rank-normalized log-energy $F$-ratio between the mutually orthogonal topic and syntax subspaces for each centered unit-norm logit profile $\hat{\mathbf{z}}_t$:
-\begin{equation}
-  \ell(\hat{\mathbf{z}}_t) = \log\frac{\|U_{\text{top}}^\top \hat{\mathbf{z}}_t\|_2^2 / r_{\text{top}} + \epsilon}{\|U_{\text{syn}}^\top \hat{\mathbf{z}}_t\|_2^2 / r_{\text{syn}} + \epsilon}.
-\end{equation}
-Strictly via leave-one-out projection on the anchor sets $(M_{\text{syn}}, M_{\text{top}})$, we estimate homoscedastic moments $(\mu_0, \mu_1, s_p^2)$ and define the causal Bayes-posterior Fisher~LDA topic gate (zero lookahead):
-\begin{equation}
-  \bar{\ell}_t = \frac{1}{t+1}\sum_{s=0}^{t}\ell(\hat{\mathbf{z}}_s), \qquad
-  g_{\text{topic}}(t) = \sigma\!\left(\frac{\mu_1 - \mu_0}{s_p^2}\!\left(\bar{\ell}_t - \frac{\mu_0 + \mu_1}{2}\right)\right) \in (0,1).
-\end{equation}
-Because $g_{\text{topic}}(t)$ acts purely as a scalar multiplier on the passband, notch, and viscoelastic perturbations, exact Gram--Schmidt orthogonality ($\|U_i^\top U_j\|_F \le 2.90\times 10^{-16}$) is preserved identically while unrelated prompts smoothly attenuate to raw LLM behavior.
+\proofbox{Exact Step-0 Abelian RoPE Inclusion $\mathrm{SO}(2)\times\mathrm{SO}(2) \subset \mathrm{SO}(4)$}{%
+For two consecutive RoPE 2D planes $(0,1)$ and $(2,3)$ with frequencies $0 < \omega_2 < \omega_1 \le 1\;\text{rad}$, set $\alpha = \frac{\omega_2+\omega_1}{2}$ and $\beta = \frac{\omega_2-\omega_1}{2}$ (so $|\alpha|,|\beta|<\frac{\pi}{2}$ and $\cos\alpha,\cos\beta>0$), with $\mathbf{b}_{\mathrm{RoPE}} = (\tan\alpha, 0, 0, \tan\beta, 0, 0)$ and $W_{\mathrm{up}}=0$ at step~0. Then $q_L = (\cos\alpha,\sin\alpha,0,0) = e^{i\alpha}$ and $\bar{q}_R = (\cos\beta,-\sin\beta,0,0) = e^{-i\beta}$. On the $(1,i)$ plane, $i$ commutes with $(v_0+v_1 i)$, giving $e^{i\alpha}(v_0+v_1 i)e^{-i\beta} = e^{i(\alpha-\beta)}(v_0+v_1 i) = e^{i\omega_1}(v_0+v_1 i)$. On the $(j,k)$ plane, $j\,e^{-i\beta} = e^{+i\beta} j$ (since $j i = -i j$), yielding $e^{i\alpha}(v_2+v_3 i)\,j\,e^{-i\beta} = e^{i(\alpha+\beta)}(v_2+v_3 i)\,j = e^{i\omega_2}(v_2+v_3 i)\,j$. Hence $\mathrm{Spin}(4)$ recovers standard RoPE identically at initialization ($3.33\times 10^{-16}$ FP64 max error at GPT-2 768d). Setting \texttt{abelian\_only=True} masks only $(u_{L2},u_{L3},u_{R2},u_{R3})=0$ with identical parameter count.}
 
-\subsection{Path B: Paired Unit-Quaternion $\mathrm{Spin}(4)$ Frame-Transport Attention}
-Every 4D rotation $R \in \mathrm{SO}(4)$ is covered by a \emph{pair of independent unit quaternions} $(q_L, q_R) \in S^3 \times S^3 \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \cong \mathrm{Spin}(4)$ acting on $v \in \mathbb{R}^4 \cong \mathbb{H}$ via $R_{(q_L,q_R)}(v) = q_L v \bar{q}_R$. \emph{Mathematical distinction:} $(q_L, q_R) \in \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R$ is a pair of unit quaternions covering 4D rotations $\mathrm{SO}(4)$, distinct from conventional rigid-body $\mathrm{SE}(3)$ dual quaternions $\mathbb{H} + \varepsilon \mathbb{H}$ ($\varepsilon^2 = 0$).
+\subsubsection*{Step 2 --- Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward Theorem}
 
-Each token hidden state $h_t$ predicts a saddle-free bounded Lie-algebra residual around exact RoPE frequencies:
-\begin{equation}
-  \mathbf{u}_t = \mathbf{b}_{\text{RoPE}} + \alpha \tanh\!\left(W_{\text{up}}(W_{\text{down}} h_t)\right) \in \mathbb{R}^{6}, \qquad
-  q(\mathbf{u}) = \frac{(1, u_1, u_2, u_3)}{\sqrt{1 + \|\mathbf{u}\|_2^2}} \in S^3,
-\end{equation}
-with $W_{\text{down}}$ orthonormal and $W_{\text{up}} = 0$ at initialization (yielding $\tanh'(0) = 1$ with zero saddle stall, exact step-0 RoPE equivalence, zero matrix inversion, and exact inverse $q(-\mathbf{u}) = \bar{q}(\mathbf{u})$). Cumulative frames $U_{L,t} = \prod_{s=0}^t q_{L,s}$ and $U_{R,t} = \prod_{s=0}^t q_{R,s}$ are computed via an $O(\log T)$ associative parallel prefix scan, rotating queries and keys isometrically ($\|R(v)\|_2 = \|v\|_2$) prior to FlashAttention/SDPA.
-
-\begin{theorem}[Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward Pass]
-Let $U_t = U_{t-1} q_t \in S^3$ ($U_{-1}=1$) be the unit-quaternion prefix scan with local upstream adjoints $\bar{U}_t^{\text{loc}} = \partial L / \partial U_t$. Projecting $\bar{U}_t^{\text{loc}}$ onto the Lie algebra $\mathfrak{su}(2) \cong \mathbb{R}^3$ via $A_t = \mathrm{Im}(\bar{U}_t^{\text{loc}} \bar{U}_t)$ reduces the non-commutative reverse-time recurrence to a pure additive reverse cumulative sum:
+\begin{theorem}[Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Reverse-Cumsum Backward]
+\label{thm:adjoint}
+Let $U_t = U_{t-1} q_t \in S^3$ ($U_{-1}=1$) be a unit-quaternion prefix scan with local upstream gradient $g_{U_t}^{\mathrm{loc}} \triangleq \partial L / \partial U_t$ (hereafter overbar $\bar{q}$ denotes quaternion conjugation exclusively). Projecting $g_{U_t}^{\mathrm{loc}}$ onto the Lie algebra $\mathfrak{su}(2)\cong\mathbb{R}^3$ via $A_t = \mathrm{Im}(g_{U_t}^{\mathrm{loc}} \bar{U}_t)$ reduces the non-commutative reverse-time recurrence to a pure additive reverse cumulative sum:
 \begin{equation}
   S_t = \sum_{s=t}^{T-1} A_s \in \mathbb{R}^3, \qquad
-  \bar{q}_t = \bar{U}_{t-1} (0, S_t) U_t, \qquad
-  \bar{\mathbf{u}}_t = q_{t,0}\!\left(\bar{\mathbf{q}}_{t,v} - \langle \bar{q}_t, q_t \rangle \mathbf{q}_{t,v}\right).
+  g_{q_t} = \bar{U}_{t-1} (0, S_t) U_t, \qquad
+  g_{\mathbf{v}_t} = q_{t,0}\!\left(\mathrm{Im}(g_{q_t}) - \langle g_{q_t}, q_t \rangle\,\mathrm{Im}(q_t)\right).
+  \label{eq:lieAdjoint}
 \end{equation}
 \end{theorem}
-\noindent Theorem~1 eliminates all $O(\log T)$ intermediate Hillis--Steele tree buffers from autograd memory and enables a single-pass SRAM Triton backward kernel (\texttt{tl.cumsum(..., reverse=True)}).
 
-\paragraph{Taha--Hertz Geodesic Curvature Regularization.} Adopting Hertz's Principle of Least Curvature \cite{taha2022variational}, we add an optional discrete Appellian bending-energy penalty on the $\mathrm{Spin}(4)$ connection:
-\begin{equation}
-  \mathcal{A}_{\text{Spin4}} = \frac{1}{2}\,\mathbb{E}\!\left[\|\mathbf{u}_t - \mathbf{b}_{\text{RoPE}}\|_2^2\right] + \frac{w}{2}\,\mathbb{E}\!\left[\|\mathbf{u}_{t+1} - 2\mathbf{u}_t + \mathbf{u}_{t-1}\|_2^2\right],
-\end{equation}
-which vanishes identically at step-0 RoPE initialization and concentrates non-commutative frame curvature at structural transitions.
+\proofbox{Theorem~\ref{thm:adjoint} via Left-Invariant Tangents on $\mathrm{SU}(2)$}{%
+For local rotations $r_t = U_{L,t} v_t \bar{U}_{R,t}$, cyclicity of the real inner product $\langle a,b\rangle = \mathrm{Re}(a\bar{b})$ yields exact local gradients $g_{v_t} = \bar{U}_{L,t} g_{r_t} U_{R,t}$, $g_{U_{L,t}}^{\mathrm{loc}} = g_{r_t} U_{R,t}\bar{v}_t$, and $g_{U_{R,t}}^{\mathrm{loc}} = \bar{g}_{r_t} U_{L,t} v_t$. Now perturb a single step $q_t \mapsto q_t + \delta q_t \in T_{q_t} S^3$. Every downstream frame $s \ge t$ satisfies $U_s = U_{t-1} q_t (\bar{U}_t U_s)$, so its first variation is $\delta U_s = \xi_t U_s$, where $\xi_t \triangleq U_{t-1}(\delta q_t)\bar{U}_t = U_{t-1}(\delta q_t \bar{q}_t)\bar{U}_{t-1} \in \mathrm{Im}(\mathbb{H})$ is a \emph{pure imaginary quaternion independent of $s$}. Summing over $s \ge t$:
+\[
+  \delta L = \sum_{s=t}^{T-1}\mathrm{Re}\!\left(g_{U_s}^{\mathrm{loc}}\,\overline{\xi_t U_s}\right)
+  = \sum_{s=t}^{T-1}\mathrm{Re}\!\left(g_{U_s}^{\mathrm{loc}}\bar{U}_s\,\bar{\xi}_t\right)
+  = \left\langle \sum_{s=t}^{T-1}\mathrm{Im}\!\big(g_{U_s}^{\mathrm{loc}}\bar{U}_s\big),\; \xi_t \right\rangle
+  = \mathrm{Re}\!\left(\bar{U}_{t-1}(0, S_t)U_t\,\overline{\delta q_t}\right),
+\]
+proving $g_{q_t} = \bar{U}_{t-1}(0,S_t)U_t$. Finally, differentiating $q(\mathbf{v}) = q_0(1,\mathbf{v})$ with $q_0=(1+\|\mathbf{v}\|^2)^{-1/2}$ gives $\partial q/\partial v_j = q_0(\mathbf{e}_j - q_j q)$, hence $(g_{\mathbf{v}})_j = \langle g_q, \partial q/\partial v_j\rangle = q_0((g_q)_j - \langle g_q,q\rangle q_j)$. Theorem~\ref{thm:adjoint} eliminates all $O(\log T)$ Hillis--Steele tree buffers and maps directly to Triton \texttt{tl.cumsum(..., reverse=True)} (Figure~\ref{fig:spin4FwdBwd}).}
 
+\begin{figure}[!htb]
+\centering
+\resizebox{0.98\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % Top branch: Taha-Hertz curvature regularizer (cleanly separated above forward path)
+  \node[cpalloc, minimum width=3.55cm] (curv) at (4.10, 2.55) {Taha--Hertz Curvature Loss\\$\frac{\lambda_c}{L}\mathcal{A}_{\mathrm{Spin4}}(\delta\mathbf{u})$};
+
+  % Forward row
+  \node[cpext, minimum width=1.95cm] (h) at (0.30, 0.90) {$h_t \in \mathbb{R}^d$};
+  \node[cpctrl, minimum width=3.20cm] (gen) at (4.10, 0.90) {FP32 Lie Generator\\$\mathbf{u}_t = \mathbf{b}_{\mathrm{RoPE}}+\delta\mathbf{u}_t$};
+  \node[cpplant, minimum width=3.05cm] (cay) at (8.55, 0.90) {Cayley Map $S^3{\times}S^3$\\$(q_{L,t}, q_{R,t})$};
+  \node[cpplant, minimum width=3.20cm] (pre) at (12.95, 0.90) {Associative Scan\\$O(\log T)\to(U_L,U_R)$};
+  \node[cpplant, minimum width=2.95cm] (rot) at (17.20, 0.90) {$\mathrm{SO}(4)$ $Q,K$ Rot.\\+ Causal SDPA};
+
+  % Backward row (clean vertical alignment & generous horizontal spacing — zero crossings!)
+  \node[cpctrl, minimum width=3.95cm] (pull) at (6.75, -1.15) {Cayley Pullback\\$g_{\mathbf{v}}=q_0(\mathrm{Im}(g_q)-\langle g_q,q\rangle\mathrm{Im}(q))$};
+  \node[cpctrl, minimum width=3.45cm] (csum) at (13.35, -1.15) {Triton \texttt{reverse-cumsum}\\$S_t = \sum_{s\ge t}\mathrm{Im}(g_{U_s}^{\mathrm{loc}}\bar{U}_s)$};
+  \node[cpext, minimum width=2.95cm] (grad) at (17.20, -1.15) {Local Adjoints\\$g_{U_L}^{\mathrm{loc}}, g_{U_R}^{\mathrm{loc}}$};
+
+  % Forward arrows
+  \draw[cpsig] (h) -- (gen);
+  \draw[cpsig] (gen) -- node[above=2pt,font=\tiny,text=inkMuted]{$\mathbf{u}_t$} (cay);
+  \draw[cpsig] (cay) -- node[above=2pt,font=\tiny,text=inkMuted]{$q_L,q_R$} (pre);
+  \draw[cpsig] (pre) -- node[above=2pt,font=\tiny,text=inkMuted]{$U_L,U_R$} (rot);
+
+  % Curvature branch (goes cleanly UP, zero crossing with backward path!)
+  \draw[cpcmd] (gen.north) -- node[right=2pt,font=\tiny,text=allocDark]{$\delta\mathbf{u}_t$} (curv.south);
+
+  % Backward arrows (clean U-return along bottom, straight vertical drops)
+  \draw[cpbwd] (rot.south) -- node[right=2pt,font=\tiny,text=ctrlDeep]{$\partial\mathcal{L}/\partial \tilde{q},\tilde{k}$} (grad.north);
+  \draw[cpbwd] (grad.west) -- (csum.east);
+  \draw[cpbwd] (csum.west) -- node[above=2pt,font=\tiny,text=ctrlDeep]{$g_{q_t}=\bar{U}_{t-1}(0,S_t)U_t$} (pull.east);
+  \draw[cpbwd] (pull.west) -| node[pos=0.25, below=2pt, font=\tiny, text=ctrlDeep]{$g_{\mathbf{u}_t}$} (gen.south);
+\end{tikzpicture}}
+\caption{\textbf{Fused Triton SRAM Forward/Backward Dataflow for \texttt{Spin4FrameTransportAttention}.} Solid black = forward pass (FP32 Lie algebra, isometric $\mathrm{SO}(4)$ rotation); dashed blue = Theorem~\ref{thm:adjoint} exact reverse-\texttt{cumsum} adjoint (zero tree buffers); orange = Taha--Hertz biharmonic curvature penalty.}
+\label{fig:spin4FwdBwd}
+\end{figure}
+
+\subsubsection*{Step 3 --- Taha--Hertz Principle of Least Curvature for $\mathrm{Spin}(4)$ Attention Training}
+Unregularized data-dependent frames $\mathbf{u}_t$ can accumulate high-frequency token-to-token phase jitter across routine prose or long flat attractor chains, degrading language-modeling perplexity and OOD stability. Adopting Hertz's Principle of Least Curvature (1894) and Taha's variational mechanics formulation \cite{taha2022variational}, we derive the exact curvature regularizer on $\mathrm{Spin}(4)$:
+
+\noindent\begin{minipage}[c]{0.55\linewidth}
+\abovedisplayskip=2pt\belowdisplayskip=2pt
+\begin{align}
+  U(s)^{-1}\dot{U}(s) &= \boldsymbol{\Omega}(s),\quad \kappa_g^2 = \|\nabla_{\dot{U}}\dot{U}\|_g^2 = \|\dot{\boldsymbol{\Omega}}\|_2^2, \label{eq:hertzCont}\\
+  \mathcal{A}_{\mathrm{Spin4}}^{(\ell)}(\mathbf{X}) &= \tfrac{1}{2}\,\mathbb{E}\!\Big[\|\delta\mathbf{u}_t^{(\ell)}\|_2^2 + w\,\|\Delta_t^2 \delta\mathbf{u}_t^{(\ell)}\|_2^2\Big], \label{eq:hertzDisc}\\
+  \mathcal{L}_{\mathrm{total}}(\theta) &= \mathcal{L}_{\mathrm{CE}}(\theta) + \frac{\lambda_c}{L}\sum_{\ell=1}^{L} \mathcal{A}_{\mathrm{Spin4}}^{(\ell)}(\mathbf{X}; \theta), \label{eq:totalLoss}\\
+  \frac{\partial\mathcal{A}_{\mathrm{Spin4}}}{\partial(\delta\mathbf{u}_t)} &\propto (I + w\Delta_t^4)\delta\mathbf{u}_t,\;\; \widehat{L}(\omega) = 1{+}16w\sin^4\!\tfrac{\omega}{2}, \label{eq:biharmonic}
+\end{align}
+{\footnotesize where $\Delta_t^2 \delta\mathbf{u}_t \triangleq \delta\mathbf{u}_{t+1} - 2\delta\mathbf{u}_t + \delta\mathbf{u}_{t-1}$.}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.42\linewidth}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \fill[modelFillLight] (-0.25,-0.25) rectangle (5.75,4.15);
+  \draw[borderSlate, rounded corners=2pt] (-0.25,-0.25) rectangle (5.75,4.15);
+  \node[font=\scriptsize\bfseries, text=inkSlate, anchor=north west] at (-0.15, 4.05) {Connection Trajectory $\mathbf{u}_t$ on $\mathrm{Spin}(4)$};
+
+  % Clean top legend (zero overlap with curves)
+  \draw[draw=colFault, line width=0.95pt] (0.05, 3.40) -- (0.55, 3.40);
+  \node[font=\tiny, text=colFaultDark, anchor=west] at (0.60, 3.40) {Unreg.\ Spin(4): high-$\omega$ jitter ($\Delta_t^2\delta\mathbf{u}_t$ large)};
+  \draw[draw=modelLine, line width=1.45pt] (0.05, 3.05) -- (0.55, 3.05);
+  \node[font=\tiny\bfseries, text=modelDark, anchor=west] at (0.60, 3.05) {Taha--Hertz: smooth clause push/pop};
+  \draw[draw=inkMuted, line width=1.0pt, densely dashed] (0.05, 2.70) -- (0.55, 2.70);
+  \node[font=\tiny, text=inkMuted, anchor=west] at (0.60, 2.70) {Flat RoPE Geodesic ($\delta\mathbf{u}_t=0,\;\kappa_g=0$)};
+
+  % Flat RoPE geodesic
+  \draw[draw=inkMuted, line width=1.0pt, densely dashed] (0.2, 0.55) -- (5.45, 0.55);
+
+  % High-jitter unregularized Spin(4)
+  \draw[draw=colFault, line width=0.90pt] (0.2, 0.60) -- (0.7, 1.55) -- (1.2, 0.75) -- (1.75, 2.15) -- (2.25, 1.20) -- (2.8, 2.35) -- (3.35, 1.05) -- (3.95, 2.05) -- (4.55, 0.90) -- (5.45, 1.35);
+
+  % Taha-Hertz smooth clause-switching curve
+  \draw[draw=modelLine, line width=1.50pt] (0.2, 0.58) .. controls (1.15, 0.60) and (1.45, 1.85) .. (2.40, 1.95) .. controls (3.25, 2.00) and (3.55, 0.62) .. (5.45, 0.60);
+
+  % Clause boundary markers
+  \draw[draw=allocLine, densely dotted, line width=0.85pt] (1.40, 0.22) -- (1.40, 2.35);
+  \draw[draw=allocLine, densely dotted, line width=0.85pt] (3.55, 0.22) -- (3.55, 2.35);
+  \node[font=\tiny\bfseries, text=allocDark] at (1.40, 0.02) {push};
+  \node[font=\tiny\bfseries, text=allocDark] at (3.55, 0.02) {pop};
+\end{tikzpicture}}
+\end{minipage}
+\par\medskip
+
+\proofbox{Biharmonic Spectral Filtering Property of Taha--Hertz Training Curvature}{%
+On $\mathrm{Spin}(4)$ with its bi-invariant Killing metric, the Levi-Civita covariant acceleration of a left-invariant flow $\dot{U}=U\boldsymbol{\Omega}$ is $\nabla_{\dot{U}}\dot{U} = U\dot{\boldsymbol{\Omega}}$; hence constant-velocity Abelian RoPE ($\boldsymbol{\Omega}\equiv\mathbf{b}_{\mathrm{RoPE}}$) is an exact zero-curvature geodesic ($\kappa_g=0$). Expanding the discrete penalty Eq.~\eqref{eq:hertzDisc} in the residual $\delta\mathbf{u}_t = \mathbf{u}_t - \mathbf{b}_{\mathrm{RoPE}}$ and taking the first variation with respect to $\delta\mathbf{u}_t$ (for interior steps $2 \le t \le T-3$) gives the discrete fourth-order Euler--Lagrange gradient:
+\[
+  \frac{\partial}{\partial(\delta\mathbf{u}_t)}\!\left[\frac{1}{2}\sum_s \|\delta\mathbf{u}_s\|^2 + \frac{w}{2}\sum_s \|\delta\mathbf{u}_{s+1}-2\delta\mathbf{u}_s+\delta\mathbf{u}_{s-1}\|^2\right]
+  = \delta\mathbf{u}_t + w\big(\delta\mathbf{u}_{t+2} - 4\delta\mathbf{u}_{t+1} + 6\delta\mathbf{u}_t - 4\delta\mathbf{u}_{t-1} + \delta\mathbf{u}_{t-2}\big).
+\]
+On a Fourier mode $\delta\mathbf{u}_t = \hat{\mathbf{u}} e^{j\omega t}$, the discrete second difference multiplies by $-4\sin^2(\omega/2)$, so the fourth-difference operator $\Delta_t^4$ multiplies by $+16\sin^4(\omega/2)$, giving spectral symbol $\widehat{L}(\omega) = 1 + 16w\sin^4(\omega/2)$. High-frequency token-to-token noise ($\omega\to\pi$) is attenuated by $1 + 16w$ (e.g., $9\times$ at $w=0.5$), whereas smooth low-frequency clause push/pop transitions ($\omega\ll 1$) experience negligible bending penalty, and $\mathcal{A}_{\mathrm{Spin4}}=\nabla\mathcal{A}_{\mathrm{Spin4}}=0$ identically at step-0 RoPE initialization.}
+
+\begin{table}[!htb]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\caption{\textbf{Unified Taha--Gauss--Hertz Variational Duality Across Classical Mechanics, Path~A Inference Search, and Path~B Attention Training.}}
+\label{tab:duality}
+\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
+\toprule
+\textbf{Variational Element} & \textbf{Classical Mechanics (Gauss / Hertz / Taha)} & \textbf{Path~A: Inference Search (\S\ref{subsec:pathA2})} & \textbf{Path~B: $\mathrm{Spin}(4)$ Training (\S\ref{subsec:pathB})} \\
+\midrule
+Configuration manifold & Mechanical state / fluid domain $\Omega$ & Probability simplex $\Delta^{V-1}$ (logits $\mathbf{z}_t$) & Lie group $\mathrm{Spin}(4)\cong S^3\times S^3$ \\
+\cpRowTint Kinetic / metric tensor & Mass matrix $M$ / density $\rho$ & Fisher--Rao Hessian $M_t=\operatorname{diag}(p_t)-p_t p_t^\top$ & Bi-invariant Killing metric on $\mathfrak{spin}(4)$ \\
+Constraint / reference & Incompressibility $\nabla\cdot\mathbf{u}=0$ & Syntax orthogonality $U_{\mathrm{syn}}^\top B=0$ & Flat RoPE geodesic $\mathbf{u}_t\equiv\mathbf{b}_{\mathrm{RoPE}}$ \\
+\cpRowTint Appellian / Hertz action & $\frac{1}{2}(\mathbf{a}-\mathbf{a}_{\mathrm{free}})^\top M(\mathbf{a}-\mathbf{a}_{\mathrm{free}})$ & $\frac{1}{2}(\boldsymbol{\lambda}-\mathbf{w})^\top G_t(\boldsymbol{\lambda}-\mathbf{w}) + \frac{\gamma}{2}\|\boldsymbol{\lambda}\|^2$ & $\frac{1}{2}\mathbb{E}[\|\delta\mathbf{u}_t\|^2 + w\|\Delta_t^2\delta\mathbf{u}_t\|^2]$ \\
+Optimality / smoothing law & Euler / PMPG normal equations & Closed-form KKT $(G_t+\gamma I)\boldsymbol{\lambda}^\ast=G_t\mathbf{w}$ & Biharmonic gradient $(I + w\Delta_t^4)\delta\mathbf{u}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=====================================================================
 \section{Experiments and Verified Results}
+\label{sec:exp}
+%=====================================================================
 
+%---------------------------------------------------------------------
 \subsection{Path A1: 110-Sentence Schema Reorganizer Benchmark vs.\ 3 Baselines}
+\label{subsec:expW1}
+%---------------------------------------------------------------------
+
 We evaluate \texttt{CliffordSentenceReorganizer} across 110 multi-category sentences (20 valid, 35 scrambled SVO/engineering-PP/phrasal, 15 symmetric Agent$\leftrightarrow$Patient swaps, 20 semantic garbage, 20 valid out-of-scope English) against three baselines: an unconstrained coarse POS slot matcher, a statistical Bigram Markov LM reranker, and a naive $O(n!)$ permutation filter. As shown in Figure~\ref{fig:reorg} and Table~\ref{tab:w1}, Clifford $\mathrm{Cl}(N,0)$ (including v0.4.0 negation-scope safety templates) is the only method achieving $100.0\%$ scrambled recovery, $100.0\%$ Agent$\leftrightarrow$Patient safety, $100.0\%$ garbage recall, and $0.0\%$ false garbage rejections on unseen English—at $183.6\,\mu\text{s}$/sentence ($123\times$ faster than Bigram Markov, $187\times$ faster than $O(n!)$).
 
-\begin{figure}[t]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=\textwidth]{figures/fig3_reorganizer_vs_baselines.pdf}
   \caption{Bench~W1: Closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema reorganizer vs.\ three conventional baselines across 110 sentences (accuracy/safety breakdown and log-scale latency).}
   \label{fig:reorg}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htb]
   \centering
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
   \caption{Bench~W1 Summary on 110 Multi-Category Schema Sentences (Mean Latency in $\mu\text{s}$).}
   \label{tab:w1}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lcccccc}
     \toprule
-    Method & Valid & Scrambled & Role-Swap Safe & Garbage Rec. & OOS False Garb.\ ($\downarrow$) & Latency \\
+    \textbf{Method} & \textbf{Valid} & \textbf{Scrambled} & \textbf{Role-Swap Safe} & \textbf{Garbage Rec.} & \textbf{OOS False Garb.\ ($\downarrow$)} & \textbf{Latency} \\
     \midrule
     Coarse POS Slot Matcher & 100.0\% & 48.6\% & 0.0\% & 30.0\% & 95.0\% & 447.3 $\mu$s \\
-    Bigram Markov Reranker & 95.0\% & 97.1\% & 0.0\% & 50.0\% & 50.0\% & 22,599.8 $\mu$s \\
+    \cpRowTint Bigram Markov Reranker & 95.0\% & 97.1\% & 0.0\% & 50.0\% & 50.0\% & 22,599.8 $\mu$s \\
     Naive $O(n!)$ Perm Filter & 90.0\% & 88.6\% & 0.0\% & 100.0\% & 100.0\% & 34,292.7 $\mu$s \\
-    \textbf{Clifford $\mathrm{Cl}(N,0)$ (Ours)} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0\%} & \textbf{183.6 $\mu$s} \\
+    \rowcolor{modelFillLight}\textbf{Clifford $\mathrm{Cl}(N,0)$ (Ours)} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0\%} & \textbf{183.6 $\mu$s} \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
-\subsection{Path A2: Real Pretrained \texttt{GPT-2} (124M) 3-Domain Filtering \& Unrelated-Prose Audit}
-We evaluate both the Euclidean Closed-Loop filter and the Taha--Gauss Fisher-Rao filter directly on real pretrained \texttt{Xenova/gpt2} (124M, $50{,}257$-token BPE vocabulary, zero retraining) across three independent domains. Without any dictionary or oracle labels, SVD + Gram--Schmidt cleanly discovers domain-specific passbands and stopbands:
-\begin{itemize}
+%---------------------------------------------------------------------
+\subsection{Path A2: Real Pretrained \texttt{GPT-2} (124M) 3-Domain Filtering \& Zero-Oracle Topic Gating}
+\label{subsec:expW2}
+%---------------------------------------------------------------------
+
+We evaluate both the Euclidean Closed-Loop filter and the Taha--Gauss Fisher--Rao filter directly on real pretrained \texttt{Xenova/gpt2} (124M, $50{,}257$-token BPE vocabulary, zero retraining) across three independent domains. Without any dictionary or oracle labels, SVD + Gram--Schmidt cleanly discovers domain-specific passbands and stopbands:
+\begin{itemize}[nosep,leftmargin=*]
   \item \textbf{Thermo/HVAC-R} ($\le 2.90\times 10^{-16}$): Topic \emph{temperature, density, coefficient, voltage, frequency, velocity, ratio}; Notch \emph{thriller, shootout, documentary, comeback, scorer}.
   \item \textbf{Aerospace/Control} ($\le 2.28\times 10^{-16}$): Topic \emph{velocity, displacement, angular, acceleration, components, separation}; Notch \emph{goodies, salads, sauces, veggies, tacos, pies}.
   \item \textbf{Biomedical/Clinical} ($\le 2.54\times 10^{-16}$): Topic \emph{concentrations, ase, metabolism, ogenic, lact}; Notch \emph{investor, earnings, Merrill, Fiscal, holdings}.
 \end{itemize}
 
-\begin{figure}[t]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_gpt2_multidomain_bandpass.pdf}
   \caption{Bench~W2: Real pretrained \texttt{GPT-2} (124M, zero retraining) search-beam narrowing $\exp(H)$ and 12-token high-$Q$ ringing suppression across three independent domains.}
   \label{fig:gpt2}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htb]
   \centering
-  \caption{Real Pretrained \texttt{GPT-2} (124M) 3-Domain Filtering, Ringing Suppression, and Honest Unrelated-Prose Audit (Raw Neutral Prose PPL $= 91.36$).}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
+  \caption{Real Pretrained \texttt{GPT-2} (124M) 3-Domain Filtering, Ringing Suppression, and Always-On Neutral-Prose Audit (Raw Neutral Prose PPL $= 91.36$).}
   \label{tab:w2}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lccccc}
     \toprule
-    Domain & Raw PPL / Beam & Open-Loop $\lambda{=}7$ Rep12 & Closed-Loop Best PPL & Closed-Loop $\lambda{=}8$ Beam / Rep12 & Always-On Unrel.\ PPL \\
+    \textbf{Domain} & \textbf{Raw PPL / Beam} & \textbf{Open-Loop $\lambda{=}7$ Rep12} & \textbf{Closed-Loop Best PPL} & \textbf{Closed-Loop $\lambda{=}8$ Beam / Rep12} & \textbf{Always-On Unrel.\ PPL} \\
     \midrule
     Thermo / HVAC-R & 180.62 / 607.7 & 0.69 (\emph{ringing}) & \textbf{153.18 ($-15.2\%$)} & \textbf{98.0 ($-83.9\%$)} / \textbf{0.03} & 116.05 (Taha: 122.41) \\
-    Aerospace / Control & 482.25 / 824.1 & 0.64 (\emph{ringing}) & \textbf{431.17 ($-10.6\%$)} & \textbf{126.2 ($-84.7\%$)} / \textbf{0.06} & 137.19 (Taha: 162.28) \\
+    \cpRowTint Aerospace / Control & 482.25 / 824.1 & 0.64 (\emph{ringing}) & \textbf{431.17 ($-10.6\%$)} & \textbf{126.2 ($-84.7\%$)} / \textbf{0.06} & 137.19 (Taha: 162.28) \\
     Biomedical / Clinical & 54.46 / 499.9 & 0.75 (\emph{ringing}) & \textbf{53.45 ($-1.9\%$)} & \textbf{60.7 ($-87.9\%$)} / \textbf{0.03} & 136.59 (Taha: 168.64) \\
     \bottomrule
   \end{tabular}}
@@ -172,67 +589,78 @@ We evaluate both the Euclidean Closed-Loop filter and the Taha--Gauss Fisher-Rao
 
 As shown in Figure~\ref{fig:gpt2} and Table~\ref{tab:w2}, open-loop static boosting collapses into high-$Q$ repetition on all three domains ($0.64\text{--}0.75$), whereas closed-loop damping holds 12-token repetition at $0.03\text{--}0.06$ even at $\lambda=8$ while focusing neutral prompts (\emph{``The performance dropped sharply because the\dots''}) onto coherent domain continuations (\emph{``ratio of the temperature to humidity was\dots''} on Thermo/HVAC; \emph{``rate of the velocity change was so high\dots''} on Aerospace/Control).
 
-\paragraph{Eliminating Neutral-Prose Drift via Causal Topic Gating (v0.4.0).}
-Leaving any Band-Pass filter always-on degrades unrelated neutral-English prose ($91.36 \to 116.05\text{--}175.44$ PPL). Activating our zero-oracle leave-one-out Fisher~LDA topic gate (Figure~\ref{fig:gate} and Table~\ref{tab:gate}) achieves clean separation ($d'{=}2.39\text{--}2.98$ strictly from anchor LOO, with zero test peeking): every held-out in-topic prompt scores $g_{\text{topic}}\in[0.89, 0.99]$ while all eight unrelated neutral-English sentences score $0.004\text{--}0.249$. Under strictly causal prefix gating (zero lookahead), unrelated-prose KL divergence drops $-84.7\%$ to $-90.4\%$ (Euclidean) and $-85.1\%$ to $-91.5\%$ (Taha--Gauss), restoring neutral-prose PPL to $98.97\text{--}103.76$ while retaining in-topic PPL reduction ($-13.2\%$ Thermo, $-7.9\%$ Aerospace), $-58.3\%$ to $-82.6\%$ beam narrowing, and $0.00\text{--}0.08$ in-topic repetition.
+\paragraph{Eliminating Neutral-Prose Drift via Causal Topic Gating (Eqs.~\eqref{eq:logFratio}--\eqref{eq:topicGate}).}
+Leaving any Band-Pass filter always-on degrades unrelated neutral-English prose ($91.36 \to 116.05\text{--}175.44$ PPL). Activating our zero-oracle LOO Fisher~LDA topic gate (Figure~\ref{fig:gate} and Table~\ref{tab:gate}) achieves clean separation ($d'{=}2.39\text{--}2.98$ strictly from anchor LOO, with zero test peeking): every held-out in-topic prompt scores $g_{\mathrm{topic}}\in[0.89, 0.99]$ while all eight unrelated neutral-English sentences score $0.004\text{--}0.249$. Under strictly causal prefix gating (zero lookahead), unrelated-prose KL divergence drops $-84.7\%$ to $-90.4\%$ (Euclidean) and $-85.1\%$ to $-91.5\%$ (Taha--Gauss), restoring neutral-prose PPL to $98.97\text{--}103.76$ while retaining in-topic PPL reduction ($-13.2\%$ Thermo, $-7.9\%$ Aerospace), $-58.3\%$ to $-82.6\%$ beam narrowing, and $0.00\text{--}0.08$ in-topic repetition.
 
-\begin{figure}[t]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=\textwidth]{figures/fig5_v040_topic_gate.pdf}
-  \caption{Milestone~4A (v0.4.0): (a)~Zero-oracle leave-one-out Fisher~LDA prompt gate $g_{\text{topic}}$ cleanly separates held-out in-topic prompts ($0.89\text{--}0.99$) from off-topic distractors and 8 unrelated neutral-English sentences ($0.004\text{--}0.249$); (b)~Causal prefix gating cuts unrelated-prose KL divergence by $-84.7\%$ to $-91.5\%$ and restores neutral PPL near raw \texttt{GPT-2} ($91.36$).}
+  \caption{Milestone~4A (v0.4.0): (a)~Zero-oracle leave-one-out Fisher~LDA prompt gate $g_{\mathrm{topic}}$ cleanly separates held-out in-topic prompts ($0.89\text{--}0.99$) from off-topic distractors and 8 unrelated neutral-English sentences ($0.004\text{--}0.249$); (b)~Causal prefix gating cuts unrelated-prose KL divergence by $-84.7\%$ to $-91.5\%$ and restores neutral PPL near raw \texttt{GPT-2} ($91.36$).}
   \label{fig:gate}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htb]
   \centering
-  \caption{Milestone~4A Causal Zero-Oracle Topic Gate on Real \texttt{GPT-2} (124M; Raw Unrel-4 PPL $= 91.36$, Raw Unrel-8 PPL $= 107.85$).}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
+  \caption{Causal Zero-Oracle Topic Gate on Real \texttt{GPT-2} (124M; Raw Unrel-4 PPL $= 91.36$, Raw Unrel-8 PPL $= 107.85$).}
   \label{tab:gate}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lccccc}
     \toprule
-    Domain (LOO $d'$) & Mode & In-Topic PPL / Beam & Unrel-4 PPL (KL) & Unrel-8 PPL & KL Drop vs.\ Always-On \\
+    \textbf{Domain (LOO $d'$)} & \textbf{Mode} & \textbf{In-Topic PPL / Beam} & \textbf{Unrel-4 PPL (KL)} & \textbf{Unrel-8 PPL} & \textbf{KL Drop vs.\ Always-On} \\
     \midrule
-    Thermo/HVAC ($2.50$) & Always-On Euc $\lambda{=}5$ & 153.18 / 208.0 & 116.05 (0.102) & 137.26 & --- \\
-    Thermo/HVAC ($2.50$) & \textbf{Causal-Gated Euc $\lambda{=}5$} & \textbf{156.83 ($-13.2\%$)} / 253.7 & \textbf{98.97 (0.016)} & \textbf{117.56} & \textbf{$-84.7\%$} \\
-    Thermo/HVAC ($2.50$) & Causal-Gated Taha & 157.57 ($-12.8\%$) / 239.6 & 100.95 (0.017) & 118.93 & \textbf{$-85.1\%$} \\
-    Aerospace ($2.98$) & Always-On Euc $\lambda{=}5$ & 434.36 / 243.4 & 137.19 (0.176) & 166.37 & --- \\
-    Aerospace ($2.98$) & \textbf{Causal-Gated Euc $\lambda{=}5$} & \textbf{444.06 ($-7.9\%$)} / 321.9 & \textbf{99.16 (0.017)} & \textbf{120.68} & \textbf{$-90.4\%$} \\
-    Aerospace ($2.98$) & Causal-Gated Taha & 461.03 ($-4.4\%$) / 298.4 & 101.73 (0.023) & 123.33 & \textbf{$-91.5\%$} \\
-    Biomedical ($2.39$) & Always-On Euc $\lambda{=}5$ & 55.88 / 118.0 & 136.59 (0.188) & 153.16 & --- \\
-    Biomedical ($2.39$) & \textbf{Causal-Gated Euc $\lambda{=}5$} & \textbf{55.47} / 157.3 ($-68.5\%$) & \textbf{100.06 (0.022)} & \textbf{117.45} & \textbf{$-88.1\%$} \\
-    Biomedical ($2.39$) & Causal-Gated Taha & 56.29 / 137.5 ($-72.5\%$) & 103.76 (0.031) & 121.21 & \textbf{$-89.2\%$} \\
+    \cpGroupBand{6}{Thermodynamics / HVAC-R (LOO $d'=2.50$, $\|U_i^\top U_j\|_F \le 2.90\times 10^{-16}$)}
+    Thermo/HVAC & Always-On Euc $\lambda{=}5$ & 153.18 / 208.0 & 116.05 (0.102) & 137.26 & --- \\
+    \cpRowTint Thermo/HVAC & \textbf{Causal-Gated Euc $\lambda{=}5$} & \textbf{156.83 ($-13.2\%$)} / 253.7 & \textbf{98.97 (0.016)} & \textbf{117.56} & \textbf{$-84.7\%$} \\
+    Thermo/HVAC & Causal-Gated Taha--Gauss & 157.57 ($-12.8\%$) / 239.6 & 100.95 (0.017) & 118.93 & \textbf{$-85.1\%$} \\
+    \cpGroupBand{6}{Aerospace / Control (LOO $d'=2.98$, $\|U_i^\top U_j\|_F \le 2.28\times 10^{-16}$)}
+    Aerospace & Always-On Euc $\lambda{=}5$ & 434.36 / 243.4 & 137.19 (0.176) & 166.37 & --- \\
+    \cpRowTint Aerospace & \textbf{Causal-Gated Euc $\lambda{=}5$} & \textbf{444.06 ($-7.9\%$)} / 321.9 & \textbf{99.16 (0.017)} & \textbf{120.68} & \textbf{$-90.4\%$} \\
+    Aerospace & Causal-Gated Taha--Gauss & 461.03 ($-4.4\%$) / 298.4 & 101.73 (0.023) & 123.33 & \textbf{$-91.5\%$} \\
+    \cpGroupBand{6}{Biomedical / Clinical (LOO $d'=2.39$, $\|U_i^\top U_j\|_F \le 2.54\times 10^{-16}$)}
+    Biomedical & Always-On Euc $\lambda{=}5$ & 55.88 / 118.0 & 136.59 (0.188) & 153.16 & --- \\
+    \cpRowTint Biomedical & \textbf{Causal-Gated Euc $\lambda{=}5$} & \textbf{55.47} / 157.3 ($-68.5\%$) & \textbf{100.06 (0.022)} & \textbf{117.45} & \textbf{$-88.1\%$} \\
+    Biomedical & Causal-Gated Taha--Gauss & 56.29 / 137.5 ($-72.5\%$) & 103.76 (0.031) & 121.21 & \textbf{$-89.2\%$} \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
-\subsection{Path B: Parameter-Matched $\mathrm{Spin}(4)$ Ablations, Taha--Hertz Curvature \& Lie-Adjoint Speedup}
+%---------------------------------------------------------------------
+\subsection{Path B: Parameter-Matched \texorpdfstring{$\mathrm{Spin}(4)$}{Spin(4)} Ablations, Taha--Hertz Curvature \& Live 124M Tesla~T4 Convergence}
+\label{subsec:expSpin4}
+%---------------------------------------------------------------------
+
 We evaluate $\mathrm{Spin}(4)$ on three single-thread CPU benchmarks (3 seeds), boosting RoPE FFN width so \texttt{rope\_tx} has $\ge$ parameters of \texttt{spin4\_tx}, and introducing \texttt{abelian\_so2\_tx} (\texttt{abelian\_only=True}, exact identical parameter count) to isolate non-commutativity from extra learned parameters.
 
-\begin{figure}[t]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=\textwidth]{figures/fig1_spin4_ood_ablation.pdf}
   \caption{Path~B: (a)~Parameter-matched OOD syntax generalization and strict Abelian ablation ($N=360$, 3~seeds); (b)~Taha--Hertz geodesic curvature regularization cuts training steps to $90\%$ unseen ID accuracy by $-38.8\%$ vs.\ RoPE while maintaining $2.37\times$ OOD fronted accuracy.}
   \label{fig:spin4}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htb]
   \centering
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
   \caption{Path~B Parameter-Matched Ablation ($N=360$ OOD Syntax \& $N=140$ Nested Distractors, 3~Seeds).}
   \label{tab:spin4}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lccccccc}
     \toprule
-    Variant & Params (B1) & B1 ID & B1 Depth-2 & B1 Fronted & B2 OOD Exact & B2 OOD Halluc. & Steps@90\% (Exp~T2) \\
+    \textbf{Variant} & \textbf{Params (B1)} & \textbf{B1 ID} & \textbf{B1 Depth-2} & \textbf{B1 Fronted} & \textbf{B2 OOD Exact} & \textbf{B2 OOD Halluc.} & \textbf{Steps@90\% (Exp~T2)} \\
     \midrule
     \texttt{abs\_tx} & 48,368 & 100.0\% & 80.3\% & 0.0\% & 32.2\% & 57.6\% & --- \\
-    \texttt{rope\_tx} ($\ge$ Spin(4)) & 47,216 & 95.4\% & 79.5\% & 26.0\% & 37.5\% & 56.1\% & 60.0 \\
+    \cpRowTint \texttt{rope\_tx} ($\ge$ Spin(4)) & 47,216 & 95.4\% & 79.5\% & 26.0\% & 37.5\% & 56.1\% & 60.0 \\
     \texttt{abelian\_so2\_tx} (exact) & 47,136 & 93.2\% & \textbf{88.0\%} & 24.8\% & \textbf{48.9\%} & \textbf{48.1\%} & --- \\
-    \texttt{spin4\_tx} (non-comm.) & 47,136 & \textbf{97.6\%} & 85.0\% & \textbf{45.3\%} & 44.7\% & 54.5\% & 46.7 ($-22.2\%$) \\
-    \texttt{spin4\_taha\_curv} ($\lambda_c{=}0.02$) & 47,136 & 96.3\% & 73.2\% & 42.2\% & --- & --- & \textbf{36.7 ($-38.8\%$)} \\
+    \cpRowTint \texttt{spin4\_tx} (non-comm.) & 47,136 & \textbf{97.6\%} & 85.0\% & \textbf{45.3\%} & 44.7\% & 54.5\% & 46.7 ($-22.2\%$) \\
+    \rowcolor{modelFillLight}\texttt{spin4\_taha\_curv} ($\lambda_c{=}0.02$) & 47,136 & 96.3\% & 73.2\% & 42.2\% & --- & --- & \textbf{36.7 ($-38.8\%$)} \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig4_lie_adjoint_and_tinystories.pdf}
   \caption{(a)~Real 124M-parameter NVIDIA Tesla~T4 GPU WikiText-2 validation perplexity curves ($B{=}8, T{=}256$, $819.2\text{k}$ BPE tokens, all 5 models converging cleanly with zero overflow; \texttt{spin4\_taha\_curv} beats unregularized \texttt{spin4\_tx} at every step and matches RoPE within $0.0054$~nats); (b)~Measured wall-clock step overhead vs.\ RoPE dropping from $7.80\times$ (v0.1 CPU) to $1.51\times$ end-to-end on Tesla~T4 with FP32 Lie-algebra frames.}
@@ -240,60 +668,78 @@ We evaluate $\mathrm{Spin}(4)$ on three single-thread CPU benchmarks (3 seeds), 
 \end{figure}
 
 Key Path~B findings (Figures~\ref{fig:spin4}--\ref{fig:tiny}, Table~\ref{tab:spin4}):
-\begin{enumerate}
+\begin{enumerate}[nosep,leftmargin=*]
   \item \textbf{Non-Commutativity Isolated:} Extra commutative parameters alone (\texttt{abelian\_so2\_tx}: $24.8\%$) yield zero OOD fronted-clause gain over RoPE ($26.0\%$), whereas non-commutative $\mathrm{Spin}(4)$ reaches $45.3\%$ ($1.83\times$ Abelian). Conversely, on Bench~2 (fixed outer SVO with inserted distractors), both data-dependent models beat fixed RoPE ($37.5\%$) with \texttt{abelian\_so2\_tx} ($48.9\%$) edging out \texttt{spin4\_tx} ($44.7\%$), proving commutativity alone does not explain every RoPE failure.
-  \item \textbf{Taha--Hertz Curvature Convergence:} Adding $\lambda_c \mathcal{A}_{\text{Spin4}}$ slashes geodesic curvature energy $6.1\times$ ($0.10095 \to 0.01658$), halves OOD fronted seed std ($\pm 35.2\% \to \pm 16.6\%$), cuts steps to $90\%$ ID accuracy by $-38.8\%$ vs.\ RoPE ($60.0 \to 36.7$), and slightly improves TinyStories BPE PPL over unregularized $\mathrm{Spin}(4)$ ($43.71 \to 43.46$), though standard RoPE still leads on small-scale TinyStories ($40.95\text{--}42.41$).
-  \item \textbf{Learned-Boundary Audit (Zero Oracle):} Inspecting trained Layer-1 frames on unseen Depth-2 sentences without oracle boundaries yields $|\langle U_{\text{subj}} e_0, U_{\text{end}} e_0\rangle| = 0.435$ vs.\ $|\langle U_{\text{dist}} e_0, U_{\text{end}} e_0\rangle| = 0.513$, showing that the trained network distributes separation across all four coordinates and both layers rather than learning literal single-axis $e_0$ cancellation.
-  \item \textbf{Exact Warm-Start, Lie-Adjoint Speedup \& Live 124M NVIDIA Tesla~T4 GPU Convergence:} \texttt{from\_rope\_weights()} reproduces GPT-2 768d RoPE to $3.33\times 10^{-16}$ in FP64. Theorem~1 matches eager FP64 gradients to $1.24\times 10^{-14}$ (\texttt{gen}) and $8.88\times 10^{-16}$ ($Q,K$), passes \texttt{torch.autograd.gradcheck}, and cuts CPU transport fwd+bwd latency by $-25.7\%$ ($104.82 \to 77.90$\,ms). On an NVIDIA Tesla~T4 GPU (\texttt{has\_triton=true}, \texttt{gpu\_124m\_benchmarks.json}, Figure~\ref{fig:tiny}), fused Triton SRAM kernels match eager FP32 to $1.76\times 10^{-6}$ (fwd~$Q$) and $1.72\times 10^{-5}$ (bwd~\texttt{gen}). Training all five 124M models for 400 steps ($B{=}8, T{=}256$, $819.2\text{k}$ WikiText-2 BPE tokens, $\sigma{=}0.02$ tied init, cosine LR $6\times 10^{-4}\to 6\times 10^{-5}$, FP32 Lie-algebra AMP frames) yields clean convergence from step-0 PPL ${\approx}58{,}000$ ($\text{CE}\approx 10.97$) with zero overflow: \texttt{alibi\_tx} $500.83$ PPL ($2{,}634.5$~tok/s), \texttt{abelian\_so2\_tx} $553.19$ ($1{,}773.8$~tok/s), \texttt{rope\_tx} $557.90$ ($2{,}672.1$~tok/s, $3{,}912.5$\,MB), \texttt{spin4\_taha\_curv} $560.91$ ($1{,}699.5$~tok/s, $1.57\times$, beating unregularized \texttt{spin4\_tx} at every step and outperforming RoPE through step~300 at $609.90$ vs.\ $614.67$), and \texttt{spin4\_tx} $574.75$ ($1{,}768.0$~tok/s, \textbf{$1.51\times$ RoPE}, $+14.0\%$ VRAM: $4{,}460.9$\,MB).
+  \item \textbf{Taha--Hertz Curvature Convergence:} Adding $\lambda_c \mathcal{A}_{\mathrm{Spin4}}$ (Eqs.~\eqref{eq:hertzDisc}--\eqref{eq:biharmonic}) slashes geodesic curvature energy $6.1\times$ ($0.10095 \to 0.01658$), halves OOD fronted seed std ($\pm 35.2\% \to \pm 16.6\%$), cuts steps to $90\%$ ID accuracy by $-38.8\%$ vs.\ RoPE ($60.0 \to 36.7$), and slightly improves TinyStories BPE PPL over unregularized $\mathrm{Spin}(4)$ ($43.71 \to 43.46$), though standard RoPE still leads on small-scale TinyStories ($40.95\text{--}42.41$).
+  \item \textbf{Learned-Boundary Audit (Zero Oracle):} Inspecting trained Layer-1 frames on unseen Depth-2 sentences without oracle boundaries yields $|\langle U_{\mathrm{subj}} e_0, U_{\mathrm{end}} e_0\rangle| = 0.435$ vs.\ $|\langle U_{\mathrm{dist}} e_0, U_{\mathrm{end}} e_0\rangle| = 0.513$, showing that the trained network distributes separation across all four coordinates and both layers rather than learning literal single-axis $e_0$ cancellation.
+  \item \textbf{Exact Warm-Start, Lie-Adjoint Speedup \& Live 124M NVIDIA Tesla~T4 GPU Convergence:} \texttt{from\_rope\_weights()} reproduces GPT-2 768d RoPE to $3.33\times 10^{-16}$ in FP64. Theorem~\ref{thm:adjoint} matches eager FP64 gradients to $1.24\times 10^{-14}$ (\texttt{gen}) and $8.88\times 10^{-16}$ ($Q,K$), passes \texttt{torch.autograd.gradcheck}, and cuts CPU transport fwd+bwd latency by $-25.7\%$ ($104.82 \to 77.90$\,ms). On an NVIDIA Tesla~T4 GPU (\texttt{has\_triton=true}, \texttt{gpu\_124m\_benchmarks.json}, Figure~\ref{fig:tiny}), fused Triton SRAM kernels match eager FP32 to $1.76\times 10^{-6}$ (fwd~$Q$) and $1.72\times 10^{-5}$ (bwd~\texttt{gen}). Training all five 124M models for 400 steps ($B{=}8, T{=}256$, $819.2\text{k}$ WikiText-2 BPE tokens, $\sigma{=}0.02$ tied init, cosine LR $6\times 10^{-4}\to 6\times 10^{-5}$, FP32 Lie-algebra AMP frames) yields clean convergence from step-0 PPL ${\approx}58{,}000$ ($\text{CE}\approx 10.97$) with zero overflow: \texttt{alibi\_tx} $500.83$ PPL ($2{,}634.5$~tok/s), \texttt{abelian\_so2\_tx} $553.19$ ($1{,}773.8$~tok/s), \texttt{rope\_tx} $557.90$ ($2{,}672.1$~tok/s, $3{,}912.5$\,MB), \texttt{spin4\_taha\_curv} $560.91$ ($1{,}699.5$~tok/s, $1.57\times$, beating unregularized \texttt{spin4\_tx} at every step and outperforming RoPE through step~300 at $609.90$ vs.\ $614.67$), and \texttt{spin4\_tx} $574.75$ ($1{,}768.0$~tok/s, \textbf{$1.51\times$ RoPE}, $+14.0\%$ VRAM: $4{,}460.9$\,MB).
 \end{enumerate}
 
-\subsection{Path B Extension: BLiMP/SyntaxGym Linguistic Suite \& ALiBi Baseline (v0.4.0)}
+%---------------------------------------------------------------------
+\subsection{Path B Extension: BLiMP/SyntaxGym Linguistic Suite \& ALiBi Baseline}
+\label{subsec:expLing}
+%---------------------------------------------------------------------
+
 To evaluate broader positional baselines beyond RoPE, we compare five parameter-matched models—including exact Press et al.\ \cite{press2022alibi} ALiBi (\texttt{alibi\_tx}, boosted FFN matching \texttt{rope\_tx})—across four controlled syntactic tasks (3~seeds, \texttt{torch.set\_num\_threads(1)}, zero oracle boundaries): (L1)~subject--verb number agreement across 1 (ID) and 2--3 (OOD) opposing PP attractors with no-shortcut preambles and disjoint $(\text{subj}, \text{attr})$ pairs; (L2)~NPI negation-scope licensing (\emph{matrix} \texttt{no} vs.\ \emph{embedded relative-clause distractor} \texttt{no}); (L3)~OOD depth-2 center-embedded relative-clause islands; and (L4)~unseen clause reordering (with trailing subordinate clauses present in training, testing OOD fronted subordinate and fronted-PP+relative orders).
 
-\begin{figure}[t]
+\begin{figure}[!htb]
   \centering
-  \includegraphics[width=0.84\textwidth]{figures/fig6_linguistic_suite_alibi.pdf}
+  \includegraphics[width=0.92\textwidth]{figures/fig6_linguistic_suite_alibi.pdf}
   \caption{Milestone~4B (v0.4.0): 4-task BLiMP/SyntaxGym-style linguistic generalization suite comparing five parameter-matched positional geometries (3~seeds, honest architectural tradeoffs).}
   \label{fig:ling}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htb]
   \centering
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
   \caption{BLiMP/SyntaxGym Linguistic Suite OOD Accuracy (\%, Mean $\pm$ Std, 3~Seeds, Strict Parameter Parity).}
   \label{tab:ling}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lcccccc}
     \toprule
-    Model & L1 OOD 3-Attr & L2 OOD Deep & L2 OOD Front & L3 OOD Depth-2 & L4 OOD Front & L4 Front+PP+Rel \\
+    \textbf{Model} & \textbf{L1 OOD 3-Attr} & \textbf{L2 OOD Deep} & \textbf{L2 OOD Front} & \textbf{L3 OOD Depth-2} & \textbf{L4 OOD Front} & \textbf{L4 Front+PP+Rel} \\
     \midrule
     \texttt{rope\_tx} ($\ge$ Spin(4)) & \textbf{99.3$\pm$0.2} & 82.7$\pm$23.1 & \textbf{50.0$\pm$0.0} & 77.5$\pm$13.5 & 53.2$\pm$24.0 & 60.0$\pm$29.2 \\
-    \texttt{alibi\_tx} ($\ge$ Spin(4)) & \textbf{99.3$\pm$0.9} & 87.7$\pm$12.8 & 34.4$\pm$24.4 & \textbf{93.5$\pm$3.6} & 3.2$\pm$4.5 & 22.5$\pm$5.3 \\
+    \cpRowTint \texttt{alibi\_tx} ($\ge$ Spin(4)) & \textbf{99.3$\pm$0.9} & 87.7$\pm$12.8 & 34.4$\pm$24.4 & \textbf{93.5$\pm$3.6} & 3.2$\pm$4.5 & 22.5$\pm$5.3 \\
     \texttt{abelian\_so2\_tx} (exact) & 83.7$\pm$8.6 & 90.2$\pm$13.8 & 16.7$\pm$23.6 & 76.5$\pm$15.1 & 42.0$\pm$14.1 & 44.2$\pm$8.3 \\
-    \texttt{spin4\_tx} (non-comm.) & 81.3$\pm$5.4 & \textbf{99.2$\pm$0.9} & 5.7$\pm$8.0 & 64.0$\pm$25.8 & \textbf{63.2$\pm$32.0} & \textbf{67.8$\pm$29.6} \\
-    \texttt{spin4\_taha\_curv} ($\lambda_c{=}0.02$) & 82.2$\pm$16.0 & 95.1$\pm$6.9 & 14.6$\pm$17.4 & 82.7$\pm$22.1 & 37.2$\pm$19.3 & 49.3$\pm$25.0 \\
+    \rowcolor{modelFillLight}\texttt{spin4\_tx} (non-comm.) & 81.3$\pm$5.4 & \textbf{99.2$\pm$0.9} & 5.7$\pm$8.0 & 64.0$\pm$25.8 & \textbf{63.2$\pm$32.0} & \textbf{67.8$\pm$29.6} \\
+    \cpRowTint \texttt{spin4\_taha\_curv} ($\lambda_c{=}0.02$) & 82.2$\pm$16.0 & 95.1$\pm$6.9 & 14.6$\pm$17.4 & 82.7$\pm$22.1 & 37.2$\pm$19.3 & 49.3$\pm$25.0 \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
 Figure~\ref{fig:ling} and Table~\ref{tab:ling} reveal clean geometric complementarity rather than uniform dominance:
-\begin{itemize}
+\begin{itemize}[nosep,leftmargin=*]
   \item \textbf{Where fixed monotone biases win:} On flat attractor chains (\texttt{L1} 3-attractor), \texttt{rope\_tx} and \texttt{alibi\_tx} maintain $99.3\%$ vs.\ $81.3\text{--}83.7\%$ for data-dependent transport, which accumulates phase drift across repeated PP distractors. On \texttt{L3} depth-2 nesting, \texttt{alibi\_tx} leads ($93.5\%\pm 3.6\%$), while Taha--Hertz curvature lifts \texttt{spin4\_tx} by $+18.7$~pts ($64.0\% \to 82.7\%$).
   \item \textbf{Where non-commutative $\mathrm{Spin}(4)$ wins:} On \texttt{L2} deep embedded negation scope, \texttt{spin4\_tx} reaches \textbf{$99.2\%\pm 0.9\%$} (vs.\ \texttt{rope\_tx} $82.7\%$, \texttt{alibi\_tx} $87.7\%$, \texttt{abelian\_so2\_tx} $90.2\%$). On \texttt{L4} unseen clause reordering, \texttt{spin4\_tx} leads both splits (\textbf{$63.2\%$} / \textbf{$67.8\%$}, beating exact-parameter \texttt{abelian\_so2\_tx} by $+21.2$/$+23.6$~pts), whereas \texttt{alibi\_tx} collapses ($3.2\%$ / $22.5\%$) due to its fixed monotone linear distance bias.
   \item \textbf{Shared failure mode:} On \texttt{L2} \emph{fronted} negation (\emph{``after no B saw C, the A has\dots''}), all models trained solely with \texttt{no} at position~0 in matrix-negative items fail to decouple fronted clauses from matrix scope ($5.7\%\text{--}50.0\%$), highlighting a clear target for mixed-order training or explicit scope priors.
 \end{itemize}
 
-\section{Discussion and Honest Operating Boundaries}
-\begin{enumerate}
-  \item \textbf{Immediate Production Value Lives in Path~A (Data Prep \& Domain Steering):} Both the closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema curator (with negation-scope preservation for \texttt{not}, \texttt{never}, and \texttt{no}) and the closed-loop orthogonal Band-Pass/Notch filter (with causal zero-oracle Fisher~LDA topic gating, cutting unrelated-prose KL by $-84.7\%$ to $-91.5\%$) deploy around existing LLMs today with zero retraining. The reorganizer should strictly be used on structured domain schemas rather than open-domain English prose.
-  \item \textbf{Path~B ($\mathrm{Spin}(4)$) 124M GPU Convergence Verified; Multi-Epoch 1B-Token Scaling Next:} Our NVIDIA Tesla~T4 measurements verify fused Triton forward/backward parity ($1.76\times 10^{-6}$ fwd / $1.72\times 10^{-5}$ bwd), clean 5-model 124M WikiText-2 convergence ($500.83$ ALiBi, $553.19$ Abelian, $557.90$ RoPE, $560.91$ \texttt{spin4\_taha\_curv}, $574.75$ \texttt{spin4\_tx}), and $1.51\times$ end-to-end throughput with FP32 Lie-algebra frames ($+14.0\%$ VRAM). Multi-epoch, multi-billion-token 124M--1B pretraining and long-context ($T\ge 4096$) evaluations against RoPE and ALiBi remain the decisive next scaling test.
+%=====================================================================
+\section{Discussion, Operating Boundaries, and Roadmap}
+\label{sec:disc}
+%=====================================================================
+
+\cautionbox{Honest Operating Boundaries (Verified Scope)}{%
+\begin{enumerate}[nosep,leftmargin=*]
+  \item \textbf{Path~A (Immediate Production Value):} Both the closed-vocabulary Clifford $\mathrm{Cl}(N,0)$ schema curator (with negation-scope preservation for \texttt{not}, \texttt{never}, \texttt{no}) and the closed-loop orthogonal Band-Pass/Notch filter (with causal zero-oracle Fisher~LDA topic gating, cutting unrelated-prose KL by $-84.7\%$ to $-91.5\%$) deploy around existing LLMs today with zero retraining. The reorganizer applies strictly to closed-vocabulary structured schemas rather than open-domain English prose.
+  \item \textbf{Path~B ($\mathrm{Spin}(4)$ 124M GPU Convergence Verified; Long-Horizon Scaling Next):} Live Tesla~T4 runs confirm fused Triton parity ($1.76\times 10^{-6}$ fwd / $1.72\times 10^{-5}$ bwd), clean 5-model 124M WikiText-2 convergence ($500.83$ ALiBi, $553.19$ Abelian, $557.90$ RoPE, $560.91$ \texttt{spin4\_taha\_curv}, $574.75$ \texttt{spin4\_tx}), and $1.51\times$ end-to-end throughput with FP32 Lie-algebra frames ($+14.0\%$ VRAM). Multi-billion-token 124M--1B continual pretraining and long-context ($T\ge 4096$) retrieval benchmarks (RULER, BABILong, full 67-paradigm BLiMP) remain the decisive next scaling proofs.
   \item \textbf{MCP Workbench Scope:} Installing the free 7-tool MCP plugin does not alter Claude's, Gemini's, or VS Code's internal attention; it exposes invariant verification, schema curation, subspace audits, and drop-in code generation.
-\end{enumerate}
+\end{enumerate}}
 
+%=====================================================================
 \section{Conclusion}
-We unified two complementary geometric mechanisms—zero-retraining orthogonal wrappers for structured corpus preparation and closed-loop domain filtering (Path~A), and paired unit-quaternion $\mathrm{Spin}(4)$ frame-transport attention with an exact $\mathrm{SU}(2)$ Lie-algebra adjoint backward pass and Taha--Hertz least-curvature regularization (Path~B). All code, raw JSON benchmarks, unit tests, 7-tool MCP server, and Colab GPU notebook are openly available at \url{https://github.com/AReCoS-LLC/spin4TransportLLM}.
+\label{sec:conc}
+%=====================================================================
 
-{\small
+We unified two complementary geometric mechanisms grounded in Clifford algebra and Gauss--Hertz--Taha variational principles: zero-retraining orthogonal wrappers for structured corpus curation and causal topic-gated domain filtering (Path~A), and paired unit-quaternion $\mathrm{Spin}(4)$ frame-transport attention with an exact $\mathrm{SU}(2)$ Lie-algebra adjoint backward pass and biharmonic Taha--Hertz geodesic curvature regularization (Path~B). All code, raw JSON benchmarks, unit tests, 7-tool MCP server, and Colab GPU notebook are openly available at \url{https://github.com/AReCoS-LLC/spin4TransportLLM}.
+
+\FloatBarrier
+{\footnotesize
 \begin{thebibliography}{9}
+\setlength{\itemsep}{1.5pt}
+\setlength{\parskip}{0pt}
 \bibitem{brandstetter2023clifford}
 J.~Brandstetter, R.~van den Berg, M.~Welling, and J.~K. Gupta.
 Clifford neural layers for PDE modeling.

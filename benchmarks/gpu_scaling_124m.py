@@ -133,9 +133,11 @@ class GPTScaleLM(nn.Module):
         x = self.tok_emb(input_ids)
         curv_sum = x.new_tensor(0.0, dtype=torch.float32)
         for blk in self.blocks:
-            if return_curvature and hasattr(blk, "attn") and hasattr(blk.attn, "geodesic_curvature_energy"):
-                curv_sum = curv_sum + blk.attn.geodesic_curvature_energy(blk.ln1(x)).float()
-            x = blk(x)
+            if return_curvature and isinstance(blk, Spin4TransformerBlock):
+                x, curv_l = blk(x, return_curvature=True)
+                curv_sum = curv_sum + curv_l.float()
+            else:
+                x = blk(x)
         logits = self.lm_head(self.ln_f(x))
         if return_curvature:
             return logits, curv_sum / float(len(self.blocks))

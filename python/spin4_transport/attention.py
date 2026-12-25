@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
 from typing import Dict, Optional, Tuple, Union
 
@@ -80,6 +81,28 @@ def build_alibi_bias(
         bias = bias.masked_fill(mask[None, :, :], float("-inf"))
         return bias.unsqueeze(0)
     return (-slopes * rel.abs()[None, :, :]).unsqueeze(0)
+
+
+@dataclass
+class Spin4KVCache:
+    """Exact O(1)-frame incremental KV-cache for autoregressive Spin(4) decoding.
+
+    Because keys are stored already rotated into the global frame
+    ``k_rot_j = U_{L,j} k_j conj(U_{R,j})`` and cumulative Spin(4) transport satisfies
+    ``U_t = U_{t-1} q_t``, incremental decoding only needs to store the single latest
+    FP32 unit-quaternion pair ``(last_U_l, last_U_r)`` (8 floats per head-block) and
+    updates frames in O(1) per generated token with exact mathematical parity to
+    full-sequence causal prefill.
+    """
+
+    k_rot: torch.Tensor
+    v: torch.Tensor
+    last_U_l: torch.Tensor
+    last_U_r: torch.Tensor
+
+    @property
+    def seq_len(self) -> int:
+        return int(self.k_rot.shape[2])
 
 
 class Spin4FrameTransportAttention(nn.Module):
@@ -200,11 +223,14 @@ class Spin4FrameTransportAttention(nn.Module):
         B, T, _ = x.shape
         # Under FP16/BF16 AMP with FP32 master weights (even when LayerNorm outputs FP32),
         # keep Lie-algebra generators in FP32 so Cayley & reverse-cumsum adjoints never overflow FP16.
-        in_amp = (
-            x.dtype in (torch.float16, torch.bfloat16)
-            or (x.device.type == "cuda" and torch.is_autocast_enabled())
-            or (x.device.type == "cpu" and torch.is_autocast_cpu_enabled())
-        )
+        try:
+            autocast_active = torch.is_autocast_enabled(x.device.type)
+        except TypeError:
+            autocast_active = (
+                (x.device.type == "cuda" and torch.is_autocast_enabled())
+                or (x.device.type == "cpu" and torch.is_autocast_cpu_enabled())
+            )
+        in_amp = x.dtype in (torch.float16, torch.bfloat16) or autocast_active
         if in_amp and self.biv_down.weight.dtype == torch.float32:
             with torch.amp.autocast(device_type=x.device.type, enabled=False):
                 xf = x.float()
@@ -233,6 +259,19 @@ class Spin4FrameTransportAttention(nn.Module):
         U_both = quat_parallel_prefix(q_both, dim=-2)
         return q_both[0], q_both[1], U_both[0], U_both[1]
 
+    def _curvature_from_gen(self, gen: torch.Tensor, *, smoothness_weight: float = 0.5) -> torch.Tensor:
+        """Compute discrete Taha-Hertz Appellian geodesic curvature directly from already-computed ``gen``."""
+        b_rope = self.rope_bias.to(dtype=gen.dtype, device=gen.device).reshape(1, self.n_heads, self.n_blocks, 1, 6)
+        if self.abelian_only:
+            b_rope = b_rope * self._abelian_mask.to(dtype=gen.dtype, device=gen.device)
+        dev = gen - b_rope
+        e_dev = 0.5 * torch.mean(dev * dev)
+        if gen.shape[-2] >= 3 and smoothness_weight > 0.0:
+            accel = dev[..., 2:, :] - 2.0 * dev[..., 1:-1, :] + dev[..., :-2, :]
+            e_acc = 0.5 * float(smoothness_weight) * torch.mean(accel * accel)
+            return e_dev + e_acc
+        return e_dev
+
     def geodesic_curvature_energy(
         self,
         x: torch.Tensor,
@@ -249,24 +288,19 @@ class Spin4FrameTransportAttention(nn.Module):
         concentrates non-commutative curvature at true structural boundaries.
         """
         gen = self._compute_generators(x, cue_ids=cue_ids)  # (B, H, NB, T, 6)
-        b_rope = self.rope_bias.reshape(1, self.n_heads, self.n_blocks, 1, 6)
-        if self.abelian_only:
-            b_rope = b_rope * self._abelian_mask.to(dtype=gen.dtype, device=gen.device)
-        dev = gen - b_rope
-        e_dev = 0.5 * torch.mean(dev * dev)
-        if gen.shape[-2] >= 3 and smoothness_weight > 0.0:
-            accel = dev[..., 2:, :] - 2.0 * dev[..., 1:-1, :] + dev[..., :-2, :]
-            e_acc = 0.5 * float(smoothness_weight) * torch.mean(accel * accel)
-            return e_dev + e_acc
-        return e_dev
+        return self._curvature_from_gen(gen, smoothness_weight=smoothness_weight)
 
     def forward(
         self,
         x: torch.Tensor,
         *,
         cue_ids: Optional[torch.Tensor] = None,
+        kv_cache: Optional[Spin4KVCache] = None,
+        use_cache: bool = False,
+        return_curvature: bool = False,
+        curvature_smoothness_weight: float = 0.5,
         return_diagnostics: bool = False,
-    ) -> Union[torch.Tensor, Tuple[torch.Tensor, Dict[str, torch.Tensor]]]:
+    ) -> Union[torch.Tensor, Tuple]:
         B, T, D = x.shape
         qkv = self.qkv(x).reshape(B, T, 3, self.n_heads, self.head_dim).permute(2, 0, 3, 1, 4)
         q, k, v = qkv[0], qkv[1], qkv[2]
@@ -275,30 +309,80 @@ class Spin4FrameTransportAttention(nn.Module):
         q4 = q.reshape(B, self.n_heads, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
         k4 = k.reshape(B, self.n_heads, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
 
-        q_rot4, k_rot4, _, _ = fused_spin4_transport_qk(gen, q4, k4)
-        q_rot = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
-        k_rot = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+        if kv_cache is None:
+            q_rot4, k_rot4, U_l, U_r = fused_spin4_transport_qk(gen, q4, k4)
+            q_rot = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+            k_rot = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+            v_all = v
+            drop_p = self.dropout if self.training else 0.0
+            out = F.scaled_dot_product_attention(q_rot, k_rot, v_all, dropout_p=drop_p, is_causal=self.causal)
+            next_cache = (
+                Spin4KVCache(
+                    k_rot=k_rot,
+                    v=v_all,
+                    last_U_l=U_l[..., -1, :],
+                    last_U_r=U_r[..., -1, :],
+                )
+                if use_cache
+                else None
+            )
+        else:
+            # Incremental O(1)-frame decoding: left-multiply local chunk prefix by cached (U_L, U_R)
+            u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+            q_both = cayley_unit_quaternion(u_both)
+            U_loc = quat_parallel_prefix(q_both, dim=-2)
+            prev_both = torch.stack((kv_cache.last_U_l, kv_cache.last_U_r), dim=0).to(dtype=U_loc.dtype, device=U_loc.device)
+            U_both = quat_mul(prev_both.unsqueeze(-2), U_loc)
+            U_both = U_both / torch.linalg.vector_norm(U_both, dim=-1, keepdim=True).clamp_min(1e-12)
+            U_l, U_r = U_both[0], U_both[1]
+            q_rot4 = spin4_apply(U_l, U_r, q4.to(dtype=U_l.dtype)).to(dtype=q4.dtype)
+            k_rot4 = spin4_apply(U_l, U_r, k4.to(dtype=U_l.dtype)).to(dtype=k4.dtype)
+            q_rot = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+            k_rot_new = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+            k_rot = torch.cat((kv_cache.k_rot, k_rot_new), dim=2)
+            v_all = torch.cat((kv_cache.v, v), dim=2)
+            drop_p = self.dropout if self.training else 0.0
+            if T == 1 or not self.causal:
+                out = F.scaled_dot_product_attention(q_rot, k_rot, v_all, dropout_p=drop_p, is_causal=False)
+            else:
+                past_len = kv_cache.seq_len
+                total_len = past_len + T
+                q_pos = torch.arange(past_len, total_len, device=x.device)[:, None]
+                k_pos = torch.arange(total_len, device=x.device)[None, :]
+                attn_mask = k_pos <= q_pos
+                out = F.scaled_dot_product_attention(q_rot, k_rot, v_all, attn_mask=attn_mask, dropout_p=drop_p, is_causal=False)
+            next_cache = Spin4KVCache(
+                k_rot=k_rot,
+                v=v_all,
+                last_U_l=U_l[..., -1, :],
+                last_U_r=U_r[..., -1, :],
+            )
 
-        drop_p = self.dropout if self.training else 0.0
-        out = F.scaled_dot_product_attention(q_rot, k_rot, v, dropout_p=drop_p, is_causal=self.causal)
         y = self.out_proj(out.transpose(1, 2).reshape(B, T, D))
 
-        if not return_diagnostics:
+        if not return_diagnostics and not return_curvature and not use_cache:
             return y
-        norm_err = (
-            (torch.linalg.vector_norm(q_rot, dim=-1) - torch.linalg.vector_norm(q, dim=-1))
-            .abs()
-            .max()
-        )
-        if T >= 2:
-            q_l = cayley_unit_quaternion(gen[..., :3])
-            q_r = cayley_unit_quaternion(gen[..., 3:])
-            c_l = quat_mul(q_l[..., :-1, :], q_l[..., 1:, :]) - quat_mul(q_l[..., 1:, :], q_l[..., :-1, :])
-            c_r = quat_mul(q_r[..., :-1, :], q_r[..., 1:, :]) - quat_mul(q_r[..., 1:, :], q_r[..., :-1, :])
-            noncomm = (c_l.norm(dim=-1).mean() + c_r.norm(dim=-1).mean()) * 0.5
-        else:
-            noncomm = x.new_tensor(0.0)
-        return y, {"isometry_norm_error": norm_err, "mean_adjacent_noncommutativity": noncomm}
+        extras = []
+        if use_cache:
+            extras.append(next_cache)
+        if return_curvature:
+            extras.append(self._curvature_from_gen(gen, smoothness_weight=curvature_smoothness_weight))
+        if return_diagnostics:
+            norm_err = (
+                (torch.linalg.vector_norm(q_rot, dim=-1) - torch.linalg.vector_norm(q, dim=-1))
+                .abs()
+                .max()
+            )
+            if T >= 2:
+                q_l = cayley_unit_quaternion(gen[..., :3])
+                q_r = cayley_unit_quaternion(gen[..., 3:])
+                c_l = quat_mul(q_l[..., :-1, :], q_l[..., 1:, :]) - quat_mul(q_l[..., 1:, :], q_l[..., :-1, :])
+                c_r = quat_mul(q_r[..., :-1, :], q_r[..., 1:, :]) - quat_mul(q_r[..., 1:, :], q_r[..., :-1, :])
+                noncomm = (c_l.norm(dim=-1).mean() + c_r.norm(dim=-1).mean()) * 0.5
+            else:
+                noncomm = x.new_tensor(0.0)
+            extras.append({"isometry_norm_error": norm_err, "mean_adjacent_noncommutativity": noncomm})
+        return (y, *extras)
 
 
 class Spin4TransformerBlock(nn.Module):
@@ -339,7 +423,30 @@ class Spin4TransformerBlock(nn.Module):
             nn.Linear(ff, d_model),
         )
 
-    def forward(self, x: torch.Tensor, *, cue_ids: Optional[torch.Tensor] = None) -> torch.Tensor:
-        x = x + self.attn(self.ln1(x), cue_ids=cue_ids)
+    def forward(
+        self,
+        x: torch.Tensor,
+        *,
+        cue_ids: Optional[torch.Tensor] = None,
+        kv_cache: Optional[Spin4KVCache] = None,
+        use_cache: bool = False,
+        return_curvature: bool = False,
+        curvature_smoothness_weight: float = 0.5,
+    ):
+        attn_out = self.attn(
+            self.ln1(x),
+            cue_ids=cue_ids,
+            kv_cache=kv_cache,
+            use_cache=use_cache,
+            return_curvature=return_curvature,
+            curvature_smoothness_weight=curvature_smoothness_weight,
+        )
+        if isinstance(attn_out, tuple):
+            y_attn = attn_out[0]
+            rest = attn_out[1:]
+            x = x + y_attn
+            x = x + self.ff(self.ln2(x))
+            return (x, *rest)
+        x = x + attn_out
         x = x + self.ff(self.ln2(x))
         return x
