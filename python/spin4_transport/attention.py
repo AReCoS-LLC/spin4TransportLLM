@@ -135,6 +135,7 @@ class Spin4FrameTransportAttention(nn.Module):
         rope_base: float = 10000.0,
         max_bivector_delta: float = 1.5,
         abelian_only: bool = False,
+        n_spin4_heads: Optional[int] = None,
         n_structural_cues: int = 0,
         dropout: float = 0.0,
         dtype: Optional[torch.dtype] = None,
@@ -145,6 +146,10 @@ class Spin4FrameTransportAttention(nn.Module):
             raise ValueError(f"d_model ({d_model}) must be divisible by n_heads ({n_heads})")
         self.d_model = int(d_model)
         self.n_heads = int(n_heads)
+        self.n_spin4_heads = self.n_heads if n_spin4_heads is None else int(n_spin4_heads)
+        if not (1 <= self.n_spin4_heads <= self.n_heads):
+            raise ValueError(f"n_spin4_heads ({self.n_spin4_heads}) must be in [1, {self.n_heads}]")
+        self.n_rope_heads = self.n_heads - self.n_spin4_heads
         self.head_dim = self.d_model // self.n_heads
         if self.head_dim % 4 != 0:
             raise ValueError(f"head_dim ({self.head_dim}) must be divisible by 4 for Spin(4) blocks")
@@ -160,10 +165,11 @@ class Spin4FrameTransportAttention(nn.Module):
         self.qkv = nn.Linear(self.d_model, 3 * self.d_model, bias=False, **factory)
         self.out_proj = nn.Linear(self.d_model, self.d_model, bias=False, **factory)
 
-        # Saddle-free bounded Lie-algebra residual around exact RoPE frequencies:
+        # Saddle-free bounded Lie-algebra residual around exact RoPE frequencies
+        # for the `n_spin4_heads` non-commutative heads (remaining `n_rope_heads` use drift-free RoPE):
         #   gen = rope_bias + max_bivector_delta * tanh(biv_up(biv_down(x)))
         # Exact step-0 RoPE (W_up = 0) with immediate non-zero gradient (tanh'(0) = 1).
-        self.n_gen = self.n_heads * self.n_blocks * 6
+        self.n_gen = self.n_spin4_heads * self.n_blocks * 6
         self.biv_down = nn.Linear(self.d_model, self.bivector_rank, bias=False, **factory)
         self.biv_up = nn.Linear(self.bivector_rank, self.n_gen, bias=False, **factory)
         nn.init.orthogonal_(self.biv_down.weight)
@@ -171,7 +177,7 @@ class Spin4FrameTransportAttention(nn.Module):
 
         bias_dtype = dtype if dtype is not None else torch.float32
         rope_bias = exact_rope_spin4_bias(self.head_dim, base=self.rope_base, dtype=bias_dtype, device=device)
-        full_bias = rope_bias.unsqueeze(0).expand(self.n_heads, self.n_blocks, 6).reshape(-1).clone()
+        full_bias = rope_bias.unsqueeze(0).expand(self.n_spin4_heads, self.n_blocks, 6).reshape(-1).clone()
         self.rope_bias = nn.Parameter(full_bias)
 
         # Channel mask for strict Abelian SO(2)xSO(2) ablation: keeps ONLY (u_L1, u_R1) at indices (0, 3)
@@ -196,6 +202,7 @@ class Spin4FrameTransportAttention(nn.Module):
         rope_base: float = 10000.0,
         max_bivector_delta: float = 1.5,
         abelian_only: bool = False,
+        n_spin4_heads: Optional[int] = None,
     ) -> "Spin4FrameTransportAttention":
         """Warm-start a Spin(4) attention layer from pretrained RoPE QKV & output weights.
 
@@ -211,6 +218,7 @@ class Spin4FrameTransportAttention(nn.Module):
             rope_base=rope_base,
             max_bivector_delta=max_bivector_delta,
             abelian_only=abelian_only,
+            n_spin4_heads=n_spin4_heads,
             dtype=qkv_weight.dtype,
             device=qkv_weight.device,
         )
@@ -237,12 +245,12 @@ class Spin4FrameTransportAttention(nn.Module):
                 delta = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(xf)))
                 if self.cue_emb is not None and cue_ids is not None:
                     delta = delta + self.cue_emb(cue_ids).float()
-                gen = (self.rope_bias.float() + delta).reshape(B, T, self.n_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
+                gen = (self.rope_bias.float() + delta).reshape(B, T, self.n_spin4_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
         else:
             delta = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(x)))
             if self.cue_emb is not None and cue_ids is not None:
                 delta = delta + self.cue_emb(cue_ids)
-            gen = (self.rope_bias + delta).reshape(B, T, self.n_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
+            gen = (self.rope_bias + delta).reshape(B, T, self.n_spin4_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
         if self.abelian_only:
             gen = gen * self._abelian_mask.to(dtype=gen.dtype, device=gen.device)
         return gen
@@ -261,7 +269,7 @@ class Spin4FrameTransportAttention(nn.Module):
 
     def _curvature_from_gen(self, gen: torch.Tensor, *, smoothness_weight: float = 0.5) -> torch.Tensor:
         """Compute discrete Taha-Hertz Appellian geodesic curvature directly from already-computed ``gen``."""
-        b_rope = self.rope_bias.to(dtype=gen.dtype, device=gen.device).reshape(1, self.n_heads, self.n_blocks, 1, 6)
+        b_rope = self.rope_bias.to(dtype=gen.dtype, device=gen.device).reshape(1, self.n_spin4_heads, self.n_blocks, 1, 6)
         if self.abelian_only:
             b_rope = b_rope * self._abelian_mask.to(dtype=gen.dtype, device=gen.device)
         dev = gen - b_rope
@@ -306,13 +314,21 @@ class Spin4FrameTransportAttention(nn.Module):
         q, k, v = qkv[0], qkv[1], qkv[2]
 
         gen = self._compute_generators(x, cue_ids=cue_ids)
-        q4 = q.reshape(B, self.n_heads, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
-        k4 = k.reshape(B, self.n_heads, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
+        hs = self.n_spin4_heads
+        q_s, k_s = q[:, :hs], k[:, :hs]
+        q4 = q_s.reshape(B, hs, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
+        k4 = k_s.reshape(B, hs, T, self.n_blocks, 4).permute(0, 1, 3, 2, 4)
 
         if kv_cache is None:
             q_rot4, k_rot4, U_l, U_r = fused_spin4_transport_qk(gen, q4, k4)
-            q_rot = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
-            k_rot = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+            q_rot_s = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, hs, T, self.head_dim)
+            k_rot_s = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, hs, T, self.head_dim)
+            if self.n_rope_heads > 0:
+                q_rot_r, k_rot_r = apply_rope_so2(q[:, hs:], k[:, hs:], base=self.rope_base)
+                q_rot = torch.cat((q_rot_s, q_rot_r), dim=1)
+                k_rot = torch.cat((k_rot_s, k_rot_r), dim=1)
+            else:
+                q_rot, k_rot = q_rot_s, k_rot_s
             v_all = v
             drop_p = self.dropout if self.training else 0.0
             out = F.scaled_dot_product_attention(q_rot, k_rot, v_all, dropout_p=drop_p, is_causal=self.causal)
@@ -337,8 +353,25 @@ class Spin4FrameTransportAttention(nn.Module):
             U_l, U_r = U_both[0], U_both[1]
             q_rot4 = spin4_apply(U_l, U_r, q4.to(dtype=U_l.dtype)).to(dtype=q4.dtype)
             k_rot4 = spin4_apply(U_l, U_r, k4.to(dtype=U_l.dtype)).to(dtype=k4.dtype)
-            q_rot = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
-            k_rot_new = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, self.n_heads, T, self.head_dim)
+            q_rot_s = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, hs, T, self.head_dim)
+            k_rot_s = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, hs, T, self.head_dim)
+            if self.n_rope_heads > 0:
+                past_len = kv_cache.seq_len
+                half = self.head_dim // 2
+                freqs = 1.0 / (self.rope_base ** (torch.arange(0, half, device=q.device, dtype=q.dtype) / half))
+                pos = torch.arange(past_len, past_len + T, device=q.device, dtype=q.dtype)
+                angles = torch.outer(pos, freqs)
+                cos = angles.cos()[None, None, :, :]
+                sin = angles.sin()[None, None, :, :]
+
+                def _rot_off(x_in: torch.Tensor) -> torch.Tensor:
+                    x1, x2 = x_in[..., 0::2], x_in[..., 1::2]
+                    return torch.stack([x1 * cos - x2 * sin, x1 * sin + x2 * cos], dim=-1).flatten(-2)
+
+                q_rot = torch.cat((q_rot_s, _rot_off(q[:, hs:])), dim=1)
+                k_rot_new = torch.cat((k_rot_s, _rot_off(k[:, hs:])), dim=1)
+            else:
+                q_rot, k_rot_new = q_rot_s, k_rot_s
             k_rot = torch.cat((kv_cache.k_rot, k_rot_new), dim=2)
             v_all = torch.cat((kv_cache.v, v), dim=2)
             drop_p = self.dropout if self.training else 0.0
@@ -399,6 +432,7 @@ class Spin4TransformerBlock(nn.Module):
         rope_base: float = 10000.0,
         max_bivector_delta: float = 1.5,
         abelian_only: bool = False,
+        n_spin4_heads: Optional[int] = None,
         n_structural_cues: int = 0,
         dropout: float = 0.0,
     ) -> None:
@@ -413,6 +447,7 @@ class Spin4TransformerBlock(nn.Module):
             rope_base=rope_base,
             max_bivector_delta=max_bivector_delta,
             abelian_only=abelian_only,
+            n_spin4_heads=n_spin4_heads,
             n_structural_cues=n_structural_cues,
             dropout=dropout,
         )

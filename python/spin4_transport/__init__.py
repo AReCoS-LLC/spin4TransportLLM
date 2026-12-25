@@ -4,7 +4,7 @@
 plus Control-Theory Orthogonal Subspace Filtering & Cl(N,0) Deterministic Reorganizer.
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 from .spin4 import (
     cayley_unit_quaternion,

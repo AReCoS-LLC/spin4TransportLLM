@@ -14,11 +14,11 @@ Use the `spin4-transport` MCP server tools (`python -m spin4_transport mcp`) or 
 3. **Demonstrate nested-clause frame transport** (`simulate_clause_transport`):
    - Mathematical mechanism demonstration contrasting Abelian $\mathrm{SO}(2)$ RoPE linear phase drift vs. $\mathrm{Spin}(4)$ transport using explicit caller-supplied clause boundaries and exact inverse closing rotations (illustrates geometry; does not prove learned cancellation).
 4. **Generate drop-in PyTorch blocks** (`generate_dropin_snippet`):
-   - Emits a ready-to-train `Spin4TransformerBlock` with `W_up = 0` exact RoPE initialization (plus `from_rope_weights` warm-start support).
+   - Emits a ready-to-train `Spin4TransformerBlock` with `W_up = 0` exact RoPE initialization (`from_rope_weights` zero-spike continual warm-start), optional direct-sum hybrid `n_spin4_heads` head partitioning, $O(1)$-frame `Spin4KVCache` incremental decoding, and arbitrary-length (`T > 2048 -> 128K+`) chunked Triton kernels.
 5. **Closed-vocabulary schema curation & negation safety** (`reorganize_scrambled_sentence`, `curate_corpus_batch`):
    - Preserves negation tokens (`not`, `never`, `no`), runs do-support agreement rotors, and blocks silent negation-scope flips via `FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM`.
-6. **Zero-oracle orthogonal subspace filtering & topic gating** (`verify_subspace_filter_decoupling`):
-   - Verifies exact Gram-Schmidt decoupling across Syntax, Topic, and Notch subspaces (`<= 1e-11`), LOO Fisher LDA orthogonal energy-ratio topic gating (`g_topic in [0, 1]`), and closed-loop anti-ringing damping.
+6. **Zero-oracle orthogonal subspace filtering, topic gating & Newton calibration** (`verify_subspace_filter_decoupling`):
+   - Verifies exact Gram-Schmidt decoupling across Syntax, Topic, and Notch subspaces (`<= 1e-11`), LOO Fisher LDA orthogonal energy-ratio topic gating (`g_topic in [0, 1]`), zero-leakage convex Newton gain calibration (`calibrate_optimal_gain_newton`), and 1-line HuggingFace / vLLM `LogitsProcessor` wrappers (`as_torch_logits_processor`, `as_vllm_logits_processor`).
 
 > **Scope note:** This plugin does not change Claude's or Gemini's own internal attention; architectural gains require training or fine-tuning models with `spin4_transport`.
 

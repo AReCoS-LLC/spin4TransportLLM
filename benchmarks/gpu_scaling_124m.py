@@ -102,6 +102,13 @@ class GPTScaleLM(nn.Module):
                         d_model, n_heads, d_ff, causal=True, bivector_rank=bivector_rank, abelian_only=False
                     )
                 )
+            elif variant == "hybrid_spin4_rope":
+                blocks.append(
+                    Spin4TransformerBlock(
+                        d_model, n_heads, d_ff, causal=True, bivector_rank=bivector_rank,
+                        abelian_only=False, n_spin4_heads=max(1, n_heads // 2)
+                    )
+                )
             else:
                 raise ValueError(variant)
         self.blocks = nn.ModuleList(blocks)

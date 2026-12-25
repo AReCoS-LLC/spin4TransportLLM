@@ -1,0 +1,414 @@
+{
+  "benchmark": "v0.5.0 Public Enterprise Path A Evaluation (SciQ + PubMedQA + WikiText-2 Neutral Preservation)",
+  "wall_seconds": 1725.4,
+  "models": {
+    "Xenova/gpt2": {
+      "sciq": {
+        "decoupling": {
+          "u_syn_vs_u_top_fro": 9.560297414613692e-17,
+          "u_top_vs_u_not_fro": 0.0,
+          "u_syn_vs_u_not_fro": 0.0,
+          "tolerance": 1e-11,
+          "status": "VERIFIED"
+        },
+        "loo_d_prime": 0.952,
+        "lam_newton_calibrated": 0.0,
+        "raw": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 39.033,
+            "mean_beam": 291.98,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 108.319,
+            "mean_beam": 486.42,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        },
+        "euc_always_on_lam45": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 45.418,
+            "mean_beam": 220.25,
+            "mean_kl_vs_raw": 0.13709,
+            "mean_final_gate": 1.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 126.97,
+            "mean_beam": 353.88,
+            "mean_kl_vs_raw": 0.10371,
+            "mean_final_gate": 1.0
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        },
+        "euc_causal_gated_lam45": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 41.664,
+            "mean_beam": 242.52,
+            "mean_kl_vs_raw": 0.05539,
+            "mean_final_gate": 0.5703
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 116.365,
+            "mean_beam": 404.64,
+            "mean_kl_vs_raw": 0.03756,
+            "mean_final_gate": 0.5478
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        },
+        "newton_causal_gated": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 39.033,
+            "mean_beam": 291.98,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.5703
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 108.319,
+            "mean_beam": 486.42,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.5478
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        },
+        "taha_newton_causal_gated": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 39.106,
+            "mean_beam": 276.31,
+            "mean_kl_vs_raw": 0.0026,
+            "mean_final_gate": 0.5703
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 110.089,
+            "mean_beam": 463.33,
+            "mean_kl_vs_raw": 0.00239,
+            "mean_final_gate": 0.5478
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        }
+      },
+      "pubmedqa": {
+        "decoupling": {
+          "u_syn_vs_u_top_fro": 8.542342925753251e-17,
+          "u_top_vs_u_not_fro": 0.0,
+          "u_syn_vs_u_not_fro": 0.0,
+          "tolerance": 1e-11,
+          "status": "VERIFIED"
+        },
+        "loo_d_prime": 2.263,
+        "lam_newton_calibrated": 1.2824,
+        "raw": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 47.489,
+            "mean_beam": 319.98,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 108.319,
+            "mean_beam": 486.42,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          }
+        },
+        "euc_always_on_lam45": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 54.626,
+            "mean_beam": 192.54,
+            "mean_kl_vs_raw": 0.15591,
+            "mean_final_gate": 1.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 129.157,
+            "mean_beam": 336.56,
+            "mean_kl_vs_raw": 0.117,
+            "mean_final_gate": 1.0
+          }
+        },
+        "euc_causal_gated_lam45": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 53.221,
+            "mean_beam": 208.89,
+            "mean_kl_vs_raw": 0.12388,
+            "mean_final_gate": 0.908
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 119.165,
+            "mean_beam": 380.29,
+            "mean_kl_vs_raw": 0.05695,
+            "mean_final_gate": 0.5514
+          }
+        },
+        "newton_causal_gated": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 47.918,
+            "mean_beam": 286.64,
+            "mean_kl_vs_raw": 0.01182,
+            "mean_final_gate": 0.908
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 110.034,
+            "mean_beam": 454.26,
+            "mean_kl_vs_raw": 0.00474,
+            "mean_final_gate": 0.5514
+          }
+        },
+        "taha_newton_causal_gated": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 47.729,
+            "mean_beam": 277.26,
+            "mean_kl_vs_raw": 0.01427,
+            "mean_final_gate": 0.908
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 111.426,
+            "mean_beam": 446.13,
+            "mean_kl_vs_raw": 0.00627,
+            "mean_final_gate": 0.5514
+          }
+        }
+      }
+    },
+    "Xenova/distilgpt2": {
+      "sciq": {
+        "decoupling": {
+          "u_syn_vs_u_top_fro": 1.0854164710626876e-16,
+          "u_top_vs_u_not_fro": 0.0,
+          "u_syn_vs_u_not_fro": 0.0,
+          "tolerance": 1e-11,
+          "status": "VERIFIED"
+        },
+        "loo_d_prime": 0.879,
+        "lam_newton_calibrated": 0.0,
+        "raw": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 52.273,
+            "mean_beam": 270.6,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 149.849,
+            "mean_beam": 352.01,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        },
+        "euc_always_on_lam45": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 63.424,
+            "mean_beam": 202.11,
+            "mean_kl_vs_raw": 0.17047,
+            "mean_final_gate": 1.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 182.066,
+            "mean_beam": 254.28,
+            "mean_kl_vs_raw": 0.13012,
+            "mean_final_gate": 1.0
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        },
+        "euc_causal_gated_lam45": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 56.863,
+            "mean_beam": 223.14,
+            "mean_kl_vs_raw": 0.06847,
+            "mean_final_gate": 0.5482
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 162.474,
+            "mean_beam": 293.04,
+            "mean_kl_vs_raw": 0.04203,
+            "mean_final_gate": 0.496
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 36.67
+          }
+        },
+        "newton_causal_gated": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 52.273,
+            "mean_beam": 270.6,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.5482
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 149.849,
+            "mean_beam": 352.01,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.496
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 35.0
+          }
+        },
+        "taha_newton_causal_gated": {
+          "in_domain": {
+            "tokens": 1945,
+            "ppl": 52.597,
+            "mean_beam": 256.55,
+            "mean_kl_vs_raw": 0.00362,
+            "mean_final_gate": 0.5482
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 152.843,
+            "mean_beam": 335.06,
+            "mean_kl_vs_raw": 0.00291,
+            "mean_final_gate": 0.496
+          },
+          "mcqa_60": {
+            "n_questions": 60,
+            "accuracy_pct": 38.33
+          }
+        }
+      },
+      "pubmedqa": {
+        "decoupling": {
+          "u_syn_vs_u_top_fro": 1.0129596057567126e-16,
+          "u_top_vs_u_not_fro": 0.0,
+          "u_syn_vs_u_not_fro": 0.0,
+          "tolerance": 1e-11,
+          "status": "VERIFIED"
+        },
+        "loo_d_prime": 1.84,
+        "lam_newton_calibrated": 0.663,
+        "raw": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 73.9,
+            "mean_beam": 273.55,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 149.849,
+            "mean_beam": 352.01,
+            "mean_kl_vs_raw": 0.0,
+            "mean_final_gate": 0.0
+          }
+        },
+        "euc_always_on_lam45": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 88.886,
+            "mean_beam": 160.72,
+            "mean_kl_vs_raw": 0.20767,
+            "mean_final_gate": 1.0
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 185.511,
+            "mean_beam": 243.4,
+            "mean_kl_vs_raw": 0.14236,
+            "mean_final_gate": 1.0
+          }
+        },
+        "euc_causal_gated_lam45": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 84.833,
+            "mean_beam": 174.79,
+            "mean_kl_vs_raw": 0.15433,
+            "mean_final_gate": 0.8493
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 165.212,
+            "mean_beam": 279.37,
+            "mean_kl_vs_raw": 0.05523,
+            "mean_final_gate": 0.4576
+          }
+        },
+        "newton_causal_gated": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 74.037,
+            "mean_beam": 260.15,
+            "mean_kl_vs_raw": 0.00426,
+            "mean_final_gate": 0.8493
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 150.976,
+            "mean_beam": 341.61,
+            "mean_kl_vs_raw": 0.00125,
+            "mean_final_gate": 0.4576
+          }
+        },
+        "taha_newton_causal_gated": {
+          "in_domain": {
+            "tokens": 2171,
+            "ppl": 74.432,
+            "mean_beam": 244.6,
+            "mean_kl_vs_raw": 0.01237,
+            "mean_final_gate": 0.8493
+          },
+          "wikitext2_neutral": {
+            "tokens": 1397,
+            "ppl": 153.652,
+            "mean_beam": 330.6,
+            "mean_kl_vs_raw": 0.00407,
+            "mean_final_gate": 0.4576
+          }
+        }
+      }
+    }
+  }
+}

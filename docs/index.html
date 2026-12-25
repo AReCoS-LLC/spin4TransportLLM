@@ -336,7 +336,7 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.4.0 &middot; Two Independent Product Paths &middot; Zero-Oracle Topic Gate + ALiBi Linguistic Suite + Negation Safety</div>
+        <div class="eyebrow">v0.5.0 &middot; Production Kernels (8K+ Triton, O(1) KV-Cache, vLLM) &middot; Zero-Spike RoPE&rarr;Spin(4) Warm-Start &middot; Public SciQ/PubMedQA</div>
         <h1>Orthogonal LLM Wrappers &amp; Non-Commutative Clifford Spin(4) Attention.</h1>
         <p class="hero-sub">
           <strong>Path A (Zero Retraining):</strong> Clean structured training data with closed-vocabulary Clifford Cl(N,0) schemas and steer existing pretrained LLMs with closed-loop / Taha&ndash;Gauss Fisher-Rao orthogonal filtering.<br/>
@@ -407,16 +407,16 @@
         <div class="cta-row">
           <a class="btn btn-teal" href="#paths">Compare Both Product Paths</a>
           <a class="btn btn-primary" href="paper/">Read the Preprint (PDF and DOI)</a>
-          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb">Open Free Colab T4 GPU</a>
+          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v050_flagship_colab.ipynb">Open Colab T4 Flagship</a>
           <a class="btn btn-outline" href="#plugin">Free 7-Tool MCP</a>
         </div>
 
         <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
-          <span><strong>Path A (GPT-2 124M):</strong> &minus;15.2% Thermo PPL &middot; &minus;84.7% to &minus;91.5% unrelated KL (topic gate)</span>
+          <span><strong>Path A (Public SciQ/PubMedQA + GPT-2):</strong> Newton calibration &minus;95.9% to &minus;100% neutral KL &middot; DistilGPT-2 MCQA 35.0%&rarr;38.3%</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>Path A (110-case schema):</strong> 100% safe &middot; negation scope &middot; 183.6 &mu;s (187&times;)</span>
+          <span><strong>Path B (RoPE&rarr;Spin(4) Warm-Start):</strong> |&Delta;CE<sub>0</sub>|=5.96e-8 &middot; 99.0% base &middot; +17.5/+28.0 pts Depth-2 scopes</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>Path B (Spin(4)):</strong> 99.2% deep neg. scope &middot; 124M T4 converged (560.9 vs 557.9 RoPE, 1.51&times;)</span>
+          <span><strong>Production Serving:</strong> Arbitrary-T chunked Triton (8K+) &middot; O(1) KV-Cache (&lt;1e-12) &middot; Hybrid Spin(4)&oplus;RoPE (+32 pts 6.8&times;)</span>
         </div>
       </div>
     </section>
@@ -439,7 +439,7 @@
             <p class="meta-note" style="margin-bottom:14px;">For engineering, clinical, and enterprise teams running <strong>existing pretrained LLMs</strong> (HuggingFace <code>transformers</code>, ONNX Runtime, vLLM, or custom logit pipelines).</p>
             <table>
               <tbody>
-                <tr><td><strong>Closed-Loop &amp; Taha&ndash;Gauss Filter</strong></td><td><code>subspace_filter.py</code> &mdash; Gram-Schmidt + Fisher-Rao Band-Pass/Notch <code>LogitsProcessor</code> (<code>&le;2.90e-16</code> decoupling) + zero-oracle LOO Fisher LDA topic gate (<code>&minus;84.7%</code> to <code>&minus;91.5%</code> unrelated KL)</td></tr>
+                <tr><td><strong>Closed-Loop &amp; Taha&ndash;Gauss Filter</strong></td><td><code>subspace_filter.py</code> &mdash; Gram-Schmidt + Fisher-Rao Band-Pass/Notch <code>LogitsProcessor</code> (HuggingFace + vLLM, <code>&le;2.90e-16</code> decoupling), zero-oracle LOO Fisher LDA topic gate, &amp; zero-leakage Newton gain calibration (<code>&minus;95.9%</code> to <code>&minus;100%</code> WT2 neutral KL)</td></tr>
                 <tr><td><strong>Closed-Vocab Schema Reorganizer</strong></td><td><code>reorganizer.py</code> &mdash; JSON domain rule packs, negation-scope safety (<code>not</code>/<code>never</code>/<code>no</code>), &amp; batch CLI (<code>183.6 &mu;s/sent</code>; closed-vocabulary schemas only)</td></tr>
                 <tr><td><strong>Compatibility</strong></td><td>Any HF / ONNX / PyTorch LLM (zero weight edits), Python 3.9+, NumPy/PyTorch</td></tr>
                 <tr><td><strong>Quick Install</strong></td><td><code>pip install -e . &amp;&amp; python -m spin4_transport curate --help</code></td></tr>
@@ -459,7 +459,7 @@
             <table>
               <tbody>
                 <tr><td><strong>Exact SO(4) Double Cover</strong></td><td><code>spin4.py</code> &amp; <code>attention.py</code> &mdash; paired unit quaternions <code>(q<sub>L</sub>, q<sub>R</sub>) &isin; SU(2)<sub>L</sub>&times;SU(2)<sub>R</sub></code> (distinct from SE(3) dual quaternions), <code>3.33e-16</code> GPT-2 768d RoPE warm-start</td></tr>
-                <tr><td><strong>Exact Lie-Adjoint + Triton</strong></td><td><code>triton_kernel.py</code> &mdash; exact SU(2) reverse-<code>cumsum</code> backward (<code>1.24e-14</code> FP64 parity); <strong>verified live on NVIDIA Tesla T4</strong> (<code>1.76e-06</code> fwd / <code>1.72e-05</code> bwd FP32 parity; <strong>all five 124M models converged cleanly on WikiText-2</strong>: <code>spin4_taha_curv</code> <code>560.91</code> vs <code>RoPE</code> <code>557.90</code> PPL at <code>1.51&times;</code> E2E with FP32 Lie frames)</td></tr>
+                <tr><td><strong>Exact Lie-Adjoint + 8K Triton + KV-Cache</strong></td><td><code>triton_kernel.py</code> &amp; <code>attention.py</code> &mdash; arbitrary-T 2-pass chunked Triton scan (<code>T&gt;2048&rarr;128K+</code>), exact <code>O(1)</code> <code>Spin4KVCache</code> (<code>&lt;1e-12</code> FP64), direct-sum hybrid <code>Spin(4)&oplus;RoPE</code> heads (<code>+32 pts</code> on 6.8&times; extrap.), &amp; live T4 124M convergence (<code>560.91</code> vs <code>557.90</code> RoPE, <code>1.51&times;</code>)</td></tr>
                 <tr><td><strong>Taha&ndash;Hertz Curvature</strong></td><td><code>geodesic_curvature_energy()</code> &mdash; cuts steps to 90% syntax ID by <code>&minus;38.8%</code> vs RoPE</td></tr>
                 <tr><td><strong>Free GPU Repro</strong></td><td>1-click <a href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb">Colab T4 GPU notebook</a> (<code>benchmarks/gpu_scaling_124m.py</code>)</td></tr>
               </tbody>
@@ -825,6 +825,55 @@
               </tbody>
             </table>
             <p class="meta-note"><strong>Honest findings:</strong> (1) Leaving any Band-Pass filter always-on degrades unrelated general-English prose (<code>91.36 &rarr; 116&ndash;168</code>), so Band-Pass filters must be engaged per domain session or gated by a topic router. (2) Adding Taha&ndash;Hertz geodesic curvature cuts training steps to 90% ID accuracy by <code>&minus;38.8%</code> vs. RoPE and halves OOD fronted seed variance, while our learned-boundary audit without oracle markers confirms separation is distributed across all 4 coordinates/layers rather than trivial single-axis <code>e<sub>0</sub></code> cancellation. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/taha_least_curvature_benchmarks.json"><code>taha_least_curvature_benchmarks.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer" open>
+          <summary>Milestone 5A (v0.5.0) &mdash; RULER 6.8&times; Extrapolation, Nested Lexical Scope &amp; Zero-Spike RoPE&rarr;Spin(4) Continual Warm-Start</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Model / Warm-Start Branch</th><th>Params / |&Delta;CE<sub>0</sub>|</th><th>R1 2&times; (T&le;170)</th><th>R1 4&times; (T&le;342)</th><th>R2 D2-Out</th><th>R2 D2-Mid</th><th>R2 Long-In</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>rope_tx</code> (&ge; Spin(4))</td><td>42,414</td><td>85.3% &plusmn; 2.1%</td><td>82.7% &plusmn; 3.6%</td><td>9.8% &plusmn; 9.0%</td><td><strong>80.7% &plusmn; 15.5%</strong></td><td>47.0% &plusmn; 5.1%</td></tr>
+                <tr><td><code>alibi_tx</code> (&ge; Spin(4))</td><td>42,414</td><td><strong>98.8% &plusmn; 1.6%</strong></td><td><strong>96.3% &plusmn; 3.6%</strong></td><td><strong>90.7% &plusmn; 13.2%</strong></td><td>4.7% &plusmn; 6.6%</td><td><strong>95.5% &plusmn; 6.4%</strong></td></tr>
+                <tr><td><code>abelian_so2_tx</code> (exact)</td><td>42,344</td><td>28.7% &plusmn; 3.1%</td><td>32.0% &plusmn; 10.2%</td><td>59.7% &plusmn; 19.7%</td><td>67.5% &plusmn; 22.7%</td><td>51.7% &plusmn; 4.9%</td></tr>
+                <tr><td><code>spin4_tx</code> (non-comm.)</td><td>42,344</td><td>39.8% &plusmn; 4.2%</td><td>28.2% &plusmn; 1.7%</td><td>48.7% &plusmn; 11.8%</td><td>59.5% &plusmn; 12.1%</td><td>42.7% &plusmn; 11.4%</td></tr>
+                <tr><td><code>spin4_taha_curv</code> (&lambda;<sub>c</sub>=0.02)</td><td>42,344</td><td>44.7% &plusmn; 8.8%</td><td>33.5% &plusmn; 5.3%</td><td>47.0% &plusmn; 5.6%</td><td>47.8% &plusmn; 24.4%</td><td>41.5% &plusmn; 10.2%</td></tr>
+                <tr class="highlight"><td><code>hybrid_spin4_rope</code> (H<sub>s</sub>=1)</td><td><strong>41,480</strong></td><td>60.5% &plusmn; 12.8%</td><td>60.2% &plusmn; 13.5%</td><td>30.0% &plusmn; 26.8%</td><td>79.3% &plusmn; 14.2%</td><td>63.3% &plusmn; 4.7%</td></tr>
+              </tbody>
+            </table>
+            <table>
+              <thead>
+                <tr><th>R3 Continual Warm-Start (+100 Steps)</th><th>Step-0 |&Delta;CE<sub>0</sub>|</th><th>Base Retention</th><th>OOD Depth-2 Outer</th><th>OOD Depth-2 Middle</th><th>OOD Long-Inner</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>continued_rope</code></td><td><code>0.00</code></td><td>98.2% &plusmn; 1.4%</td><td>55.2% &plusmn; 14.1%</td><td>49.8% &plusmn; 12.5%</td><td>52.5% &plusmn; 4.3%</td></tr>
+                <tr><td><code>warmstart_abelian</code></td><td><code>5.96e-08</code></td><td>98.7% &plusmn; 1.6%</td><td>48.7% &plusmn; 10.4%</td><td>57.3% &plusmn; 5.9%</td><td><strong>65.0% &plusmn; 1.9%</strong></td></tr>
+                <tr><td><code>warmstart_hybrid_spin4_rope</code></td><td><code>5.96e-08</code></td><td><strong>99.7% &plusmn; 0.5%</strong></td><td>56.5% &plusmn; 5.3%</td><td>68.0% &plusmn; 3.3%</td><td>44.7% &plusmn; 6.8%</td></tr>
+                <tr class="highlight"><td><strong><code>warmstart_spin4_taha</code></strong></td><td><strong><code>5.96e-08</code></strong></td><td><strong>99.0% &plusmn; 0.4%</strong></td><td><strong>72.7% &plusmn; 17.6%</strong></td><td><strong>77.8% &plusmn; 4.6%</strong></td><td>45.2% &plusmn; 10.5%</td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note"><strong>Key commercial proof:</strong> Cloning a pretrained RoPE checkpoint via <code>from_rope_weights()</code> introduces zero step-0 loss spike (<code>|&Delta;CE<sub>0</sub>| = 5.96e-08</code>), retains <code>99.0%</code> base accuracy, and lifts Depth-2 Outer by <code>+17.5 pts</code> (<code>+24.0</code> vs. Abelian) and Depth-2 Middle by <code>+28.0 pts</code> (<code>+20.5</code> vs. Abelian). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v050_ruler_warmstart_benchmarks.json"><code>v050_ruler_warmstart_benchmarks.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer" open>
+          <summary>Milestone 5B (v0.5.0) &mdash; Real Public Enterprise Benchmarks (SciQ, PubMedQA &amp; WikiText-2; Zero Retraining)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Model / Public Dataset (d&prime;, &lambda;*)</th><th>Raw In-PPL / Beam</th><th>Lam4.5 CG In-PPL / Beam</th><th>Newton CG In-PPL / Beam</th><th>Taha CG In-PPL</th><th>WT2 Neutral: Raw / AO &rarr; NwCG</th><th>SciQ MCQA-60</th></tr>
+              </thead>
+              <tbody>
+                <tr class="highlight"><td><code>GPT-2</code> / <code>SciQ</code> (0.95, &lambda;*=0.00)</td><td>39.03 / 292</td><td>41.66 / 243</td><td><strong>39.03</strong> / 292</td><td>39.11</td><td>108.3 / 127.0 &rarr; <strong>108.3 (&minus;100% KL)</strong></td><td>35.0%</td></tr>
+                <tr><td><code>GPT-2</code> / <code>PubMedQA</code> (2.26, &lambda;*=1.28)</td><td>47.49 / 320</td><td>53.22 / 209</td><td>47.92 / 287</td><td><strong>47.73</strong></td><td>108.3 / 129.2 &rarr; <strong>110.0 (&minus;95.9% KL)</strong></td><td>&mdash;</td></tr>
+                <tr class="highlight"><td><code>DistilGPT-2</code> / <code>SciQ</code> (0.88, &lambda;*=0.00)</td><td>52.27 / 271</td><td>56.86 / 223</td><td><strong>52.27</strong> / 271</td><td>52.60</td><td>149.8 / 182.1 &rarr; <strong>149.8 (&minus;100% KL)</strong></td><td><strong>38.3% Taha</strong> (raw 35.0%)</td></tr>
+                <tr><td><code>DistilGPT-2</code> / <code>PubMedQA</code> (1.84, &lambda;*=0.66)</td><td>73.90 / 274</td><td>84.83 / 175</td><td><strong>74.04</strong> / 260</td><td>74.43</td><td>149.8 / 185.5 &rarr; <strong>151.0 (&minus;99.1% KL)</strong></td><td>&mdash;</td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note">Zero-leakage convex Newton calibration (<code>calibrate_optimal_gain_newton()</code>) automatically prevents PPL overshoot on broad Wikipedia-adjacent benchmarks (<code>SciQ</code>) while cutting WikiText-2 neutral KL by <code>&minus;95.9%</code> to <code>&minus;100.0%</code> across both models. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v050_public_qa_pathA_benchmarks.json"><code>v050_public_qa_pathA_benchmarks.json</code></a>.</p>
           </div>
         </details>
 

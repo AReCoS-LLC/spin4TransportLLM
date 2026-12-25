@@ -205,6 +205,40 @@ class TestSpin4MathAndAttention(unittest.TestCase):
         self.assertLess((y_fast - y_ref).abs().max().item(), 1e-15)
         self.assertLess((c_fast - c_ref).abs().max().item(), 1e-15)
 
+    def test_hybrid_spin4_rope_heads_warmstart_and_kv_cache_parity(self) -> None:
+        torch.manual_seed(19)
+        d_model, n_heads, T = 48, 4, 17
+        qkv_w = torch.randn(3 * d_model, d_model, dtype=torch.float64) * 0.1
+        out_w = torch.randn(d_model, d_model, dtype=torch.float64) * 0.1
+        x = torch.randn(2, T, d_model, dtype=torch.float64)
+
+        # Reference full-RoPE output
+        qkv = (x @ qkv_w.T).reshape(2, T, 3, n_heads, d_model // n_heads).permute(2, 0, 3, 1, 4)
+        qr, kr = apply_rope_so2(qkv[0], qkv[1])
+        ref_y = torch.nn.functional.scaled_dot_product_attention(qr, kr, qkv[2], is_causal=True).transpose(1, 2).reshape(2, T, d_model) @ out_w.T
+
+        # Hybrid Spin(4) (2 heads) + RoPE (2 heads): exact step-0 RoPE equivalence!
+        hyb = Spin4FrameTransportAttention.from_rope_weights(qkv_w, out_w, n_heads=n_heads, n_spin4_heads=2, causal=True)
+        self.assertEqual(hyb.n_spin4_heads, 2)
+        self.assertEqual(hyb.n_rope_heads, 2)
+        self.assertLess((hyb(x) - ref_y).abs().max().item(), 1e-11)
+
+        # Perturb Spin(4) heads to non-commutative regime and verify exact O(1) KV-cache parity
+        with torch.no_grad():
+            hyb.biv_up.weight.normal_(0.0, 0.25)
+        hyb.eval()
+        with torch.no_grad():
+            y_full = hyb(x)
+            y0, cache = hyb(x[:, :10, :], use_cache=True)
+            outs = [y0]
+            for pos in range(10, 14):
+                yt, cache = hyb(x[:, pos : pos + 1, :], kv_cache=cache, use_cache=True)
+                outs.append(yt)
+            y_tail, cache = hyb(x[:, 14:, :], kv_cache=cache, use_cache=True)
+            outs.append(y_tail)
+            y_inc = torch.cat(outs, dim=1)
+        self.assertLess((y_inc - y_full).abs().max().item(), 1e-12)
+
 
 if __name__ == "__main__":
     unittest.main()
