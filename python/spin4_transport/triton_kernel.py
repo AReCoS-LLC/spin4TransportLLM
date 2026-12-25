@@ -56,6 +56,29 @@ if HAS_TRITON:
         return c0 * inv, c1 * inv, c2 * inv, c3 * inv
 
     @triton.jit
+    def _spin4_rot_store(src_ptr, dst_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3):
+        """Apply R(v) = U_L * v * conj(U_R) in FP32 registers and store."""
+        v0 = tl.load(src_ptr + base4 + 0, mask=mask, other=0.0).to(tl.float32)
+        v1 = tl.load(src_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        v2 = tl.load(src_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        v3 = tl.load(src_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+
+        t0 = UL0 * v0 - UL1 * v1 - UL2 * v2 - UL3 * v3
+        t1 = UL0 * v1 + UL1 * v0 + UL2 * v3 - UL3 * v2
+        t2 = UL0 * v2 - UL1 * v3 + UL2 * v0 + UL3 * v1
+        t3 = UL0 * v3 + UL1 * v2 - UL2 * v1 + UL3 * v0
+
+        r0 = t0 * UR0 + t1 * UR1 + t2 * UR2 + t3 * UR3
+        r1 = -t0 * UR1 + t1 * UR0 - t2 * UR3 + t3 * UR2
+        r2 = -t0 * UR2 + t1 * UR3 + t2 * UR0 - t3 * UR1
+        r3 = -t0 * UR3 - t1 * UR2 + t2 * UR1 + t3 * UR0
+
+        tl.store(dst_ptr + base4 + 0, r0, mask=mask)
+        tl.store(dst_ptr + base4 + 1, r1, mask=mask)
+        tl.store(dst_ptr + base4 + 2, r2, mask=mask)
+        tl.store(dst_ptr + base4 + 3, r3, mask=mask)
+
+    @triton.jit
     def _spin4_fused_fwd_kernel(
         U_ptr,         # (N_rows, T, 6)  [uL0, uL1, uL2, uR0, uR1, uR2]
         Q_ptr,         # (N_rows, T, 4)
@@ -98,26 +121,103 @@ if HAS_TRITON:
         tl.store(UR_out_ptr + base4 + 2, UR2, mask=mask)
         tl.store(UR_out_ptr + base4 + 3, UR3, mask=mask)
 
-        for src_ptr, dst_ptr in ((Q_ptr, Q_out_ptr), (K_ptr, K_out_ptr)):
-            v0 = tl.load(src_ptr + base4 + 0, mask=mask, other=0.0).to(tl.float32)
-            v1 = tl.load(src_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
-            v2 = tl.load(src_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
-            v3 = tl.load(src_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+        # Unrolled Q and K frame rotations (no pointer-tuple loops in Triton JIT)
+        _spin4_rot_store(Q_ptr, Q_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3)
+        _spin4_rot_store(K_ptr, K_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3)
 
-            t0 = UL0 * v0 - UL1 * v1 - UL2 * v2 - UL3 * v3
-            t1 = UL0 * v1 + UL1 * v0 + UL2 * v3 - UL3 * v2
-            t2 = UL0 * v2 - UL1 * v3 + UL2 * v0 + UL3 * v1
-            t3 = UL0 * v3 + UL1 * v2 - UL2 * v1 + UL3 * v0
+    @triton.jit
+    def _spin4_local_bwd(v_ptr, dr_ptr, dv_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3):
+        """Compute local adjoints dv, gUL_part, gUR_part for one rotated tensor (Q or K)."""
+        v0 = tl.load(v_ptr + base4 + 0, mask=mask, other=0.0).to(tl.float32)
+        v1 = tl.load(v_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        v2 = tl.load(v_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        v3 = tl.load(v_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
 
-            r0 = t0 * UR0 + t1 * UR1 + t2 * UR2 + t3 * UR3
-            r1 = -t0 * UR1 + t1 * UR0 - t2 * UR3 + t3 * UR2
-            r2 = -t0 * UR2 + t1 * UR3 + t2 * UR0 - t3 * UR1
-            r3 = -t0 * UR3 - t1 * UR2 + t2 * UR1 + t3 * UR0
+        r0 = tl.load(dr_ptr + base4 + 0, mask=mask, other=0.0).to(tl.float32)
+        r1 = tl.load(dr_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        r2 = tl.load(dr_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        r3 = tl.load(dr_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
 
-            tl.store(dst_ptr + base4 + 0, r0, mask=mask)
-            tl.store(dst_ptr + base4 + 1, r1, mask=mask)
-            tl.store(dst_ptr + base4 + 2, r2, mask=mask)
-            tl.store(dst_ptr + base4 + 3, r3, mask=mask)
+        # dv = conj(UL) * dr * UR
+        a0 = UL0 * r0 + UL1 * r1 + UL2 * r2 + UL3 * r3
+        a1 = UL0 * r1 - UL1 * r0 - UL2 * r3 + UL3 * r2
+        a2 = UL0 * r2 + UL1 * r3 - UL2 * r0 - UL3 * r1
+        a3 = UL0 * r3 - UL1 * r2 + UL2 * r1 - UL3 * r0
+        dv0 = a0 * UR0 - a1 * UR1 - a2 * UR2 - a3 * UR3
+        dv1 = a0 * UR1 + a1 * UR0 + a2 * UR3 - a3 * UR2
+        dv2 = a0 * UR2 - a1 * UR3 + a2 * UR0 + a3 * UR1
+        dv3 = a0 * UR3 + a1 * UR2 - a2 * UR1 + a3 * UR0
+        tl.store(dv_ptr + base4 + 0, dv0, mask=mask)
+        tl.store(dv_ptr + base4 + 1, dv1, mask=mask)
+        tl.store(dv_ptr + base4 + 2, dv2, mask=mask)
+        tl.store(dv_ptr + base4 + 3, dv3, mask=mask)
+
+        # gUL = dr * UR * conj(v)
+        b0 = r0 * UR0 - r1 * UR1 - r2 * UR2 - r3 * UR3
+        b1 = r0 * UR1 + r1 * UR0 + r2 * UR3 - r3 * UR2
+        b2 = r0 * UR2 - r1 * UR3 + r2 * UR0 + r3 * UR1
+        b3 = r0 * UR3 + r1 * UR2 - r2 * UR1 + r3 * UR0
+        gUL0 = b0 * v0 + b1 * v1 + b2 * v2 + b3 * v3
+        gUL1 = -b0 * v1 + b1 * v0 - b2 * v3 + b3 * v2
+        gUL2 = -b0 * v2 + b1 * v3 + b2 * v0 - b3 * v1
+        gUL3 = -b0 * v3 - b1 * v2 + b2 * v1 + b3 * v0
+
+        # gUR = conj(dr) * UL * v
+        c0 = r0 * UL0 + r1 * UL1 + r2 * UL2 + r3 * UL3
+        c1 = r0 * UL1 - r1 * UL0 - r2 * UL3 + r3 * UL2
+        c2 = r0 * UL2 + r1 * UL3 - r2 * UL0 - r3 * UL1
+        c3 = r0 * UL3 - r1 * UL2 + r2 * UL1 - r3 * UL0
+        gUR0 = c0 * v0 - c1 * v1 - c2 * v2 - c3 * v3
+        gUR1 = c0 * v1 + c1 * v0 + c2 * v3 - c3 * v2
+        gUR2 = c0 * v2 - c1 * v3 + c2 * v0 + c3 * v1
+        gUR3 = c0 * v3 + c1 * v2 - c2 * v1 + c3 * v0
+        return gUL0, gUL1, gUL2, gUL3, gUR0, gUR1, gUR2, gUR3
+
+    @triton.jit
+    def _su2_adjoint_side_store(
+        U_ptr, dU_out_ptr, U_src_ptr,
+        base_u, prev_base4, mask, prev_mask,
+        U0, U1, U2, U3, gU0, gU1, gU2, gU3,
+        SIDE_OFFSET: tl.constexpr,
+    ):
+        """SU(2) Lie-algebra reverse cumsum + rational Cayley backward for L or R side."""
+        A1 = tl.where(mask, -gU0 * U1 + gU1 * U0 - gU2 * U3 + gU3 * U2, 0.0)
+        A2 = tl.where(mask, -gU0 * U2 + gU1 * U3 + gU2 * U0 - gU3 * U1, 0.0)
+        A3 = tl.where(mask, -gU0 * U3 - gU1 * U2 + gU2 * U1 + gU3 * U0, 0.0)
+
+        S1 = tl.cumsum(A1, axis=0, reverse=True)
+        S2 = tl.cumsum(A2, axis=0, reverse=True)
+        S3 = tl.cumsum(A3, axis=0, reverse=True)
+
+        # G = (0, S) * U
+        G0 = -S1 * U1 - S2 * U2 - S3 * U3
+        G1 = S1 * U0 + S2 * U3 - S3 * U2
+        G2 = -S1 * U3 + S2 * U0 + S3 * U1
+        G3 = S1 * U2 - S2 * U1 + S3 * U0
+
+        # U_{t-1} (identity at t=0)
+        P0 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 0, mask=prev_mask, other=1.0).to(tl.float32), 1.0)
+        P1 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 1, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
+        P2 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 2, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
+        P3 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 3, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
+
+        # dq = conj(U_{t-1}) * G
+        dq0 = P0 * G0 + P1 * G1 + P2 * G2 + P3 * G3
+        dq1 = P0 * G1 - P1 * G0 - P2 * G3 + P3 * G2
+        dq2 = P0 * G2 + P1 * G3 - P2 * G0 - P3 * G1
+        dq3 = P0 * G3 - P1 * G2 + P2 * G1 - P3 * G0
+
+        # Cayley backward: du = q0 * (dq_v - <dq, q> * q_v)
+        u1 = tl.load(U_ptr + base_u + SIDE_OFFSET + 0, mask=mask, other=0.0).to(tl.float32)
+        u2 = tl.load(U_ptr + base_u + SIDE_OFFSET + 1, mask=mask, other=0.0).to(tl.float32)
+        u3 = tl.load(U_ptr + base_u + SIDE_OFFSET + 2, mask=mask, other=0.0).to(tl.float32)
+        q0 = tl.rsqrt(1.0 + u1 * u1 + u2 * u2 + u3 * u3)
+        q1, q2, q3 = q0 * u1, q0 * u2, q0 * u3
+        dot = dq0 * q0 + dq1 * q1 + dq2 * q2 + dq3 * q3
+
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 0, q0 * (dq1 - dot * q1), mask=mask)
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 1, q0 * (dq2 - dot * q2), mask=mask)
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 2, q0 * (dq3 - dot * q3), mask=mask)
 
     @triton.jit
     def _spin4_fused_bwd_kernel(
@@ -151,109 +251,28 @@ if HAS_TRITON:
         UR2 = tl.load(UR_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
         UR3 = tl.load(UR_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
 
-        gUL0 = tl.zeros([BLOCK_T], dtype=tl.float32)
-        gUL1 = tl.zeros([BLOCK_T], dtype=tl.float32)
-        gUL2 = tl.zeros([BLOCK_T], dtype=tl.float32)
-        gUL3 = tl.zeros([BLOCK_T], dtype=tl.float32)
-        gUR0 = tl.zeros([BLOCK_T], dtype=tl.float32)
-        gUR1 = tl.zeros([BLOCK_T], dtype=tl.float32)
-        gUR2 = tl.zeros([BLOCK_T], dtype=tl.float32)
-        gUR3 = tl.zeros([BLOCK_T], dtype=tl.float32)
+        qUL0, qUL1, qUL2, qUL3, qUR0, qUR1, qUR2, qUR3 = _spin4_local_bwd(
+            Q_ptr, dQ_rot_ptr, dQ_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3
+        )
+        kUL0, kUL1, kUL2, kUL3, kUR0, kUR1, kUR2, kUR3 = _spin4_local_bwd(
+            K_ptr, dK_rot_ptr, dK_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3
+        )
 
-        # Accumulate exact local adjoints from Q and K
-        for v_ptr, dr_ptr, dv_ptr in ((Q_ptr, dQ_rot_ptr, dQ_out_ptr), (K_ptr, dK_rot_ptr, dK_out_ptr)):
-            v0 = tl.load(v_ptr + base4 + 0, mask=mask, other=0.0).to(tl.float32)
-            v1 = tl.load(v_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
-            v2 = tl.load(v_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
-            v3 = tl.load(v_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+        gUL0, gUL1, gUL2, gUL3 = qUL0 + kUL0, qUL1 + kUL1, qUL2 + kUL2, qUL3 + kUL3
+        gUR0, gUR1, gUR2, gUR3 = qUR0 + kUR0, qUR1 + kUR1, qUR2 + kUR2, qUR3 + kUR3
 
-            r0 = tl.load(dr_ptr + base4 + 0, mask=mask, other=0.0).to(tl.float32)
-            r1 = tl.load(dr_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
-            r2 = tl.load(dr_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
-            r3 = tl.load(dr_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
-
-            # dv = conj(UL) * dr * UR
-            # a = conj(UL) * dr
-            a0 = UL0 * r0 + UL1 * r1 + UL2 * r2 + UL3 * r3
-            a1 = UL0 * r1 - UL1 * r0 - UL2 * r3 + UL3 * r2
-            a2 = UL0 * r2 + UL1 * r3 - UL2 * r0 - UL3 * r1
-            a3 = UL0 * r3 - UL1 * r2 + UL2 * r1 - UL3 * r0
-            dv0 = a0 * UR0 - a1 * UR1 - a2 * UR2 - a3 * UR3
-            dv1 = a0 * UR1 + a1 * UR0 + a2 * UR3 - a3 * UR2
-            dv2 = a0 * UR2 - a1 * UR3 + a2 * UR0 + a3 * UR1
-            dv3 = a0 * UR3 + a1 * UR2 - a2 * UR1 + a3 * UR0
-            tl.store(dv_ptr + base4 + 0, dv0, mask=mask)
-            tl.store(dv_ptr + base4 + 1, dv1, mask=mask)
-            tl.store(dv_ptr + base4 + 2, dv2, mask=mask)
-            tl.store(dv_ptr + base4 + 3, dv3, mask=mask)
-
-            # gUL += dr * UR * conj(v)
-            b0 = r0 * UR0 - r1 * UR1 - r2 * UR2 - r3 * UR3
-            b1 = r0 * UR1 + r1 * UR0 + r2 * UR3 - r3 * UR2
-            b2 = r0 * UR2 - r1 * UR3 + r2 * UR0 + r3 * UR1
-            b3 = r0 * UR3 + r1 * UR2 - r2 * UR1 + r3 * UR0
-            gUL0 += b0 * v0 + b1 * v1 + b2 * v2 + b3 * v3
-            gUL1 += -b0 * v1 + b1 * v0 - b2 * v3 + b3 * v2
-            gUL2 += -b0 * v2 + b1 * v3 + b2 * v0 - b3 * v1
-            gUL3 += -b0 * v3 - b1 * v2 + b2 * v1 + b3 * v0
-
-            # gUR += conj(dr) * UL * v
-            c0 = r0 * UL0 + r1 * UL1 + r2 * UL2 + r3 * UL3
-            c1 = r0 * UL1 - r1 * UL0 - r2 * UL3 + r3 * UL2
-            c2 = r0 * UL2 + r1 * UL3 - r2 * UL0 - r3 * UL1
-            c3 = r0 * UL3 - r1 * UL2 + r2 * UL1 - r3 * UL0
-            gUR0 += c0 * v0 - c1 * v1 - c2 * v2 - c3 * v3
-            gUR1 += c0 * v1 + c1 * v0 + c2 * v3 - c3 * v2
-            gUR2 += c0 * v2 - c1 * v3 + c2 * v0 + c3 * v1
-            gUR3 += c0 * v3 + c1 * v2 - c2 * v1 + c3 * v0
-
-        # Shift index for U_{t-1} (identity at t=0)
         prev_t = tl.maximum(offs_t - 1, 0)
         prev_mask = (offs_t > 0) & mask
         prev_base4 = row * T_len * 4 + prev_t * 4
 
-        for side_offset, U0, U1, U2, U3, gU0, gU1, gU2, gU3, U_src_ptr in (
-            (0, UL0, UL1, UL2, UL3, gUL0, gUL1, gUL2, gUL3, UL_ptr),
-            (3, UR0, UR1, UR2, UR3, gUR0, gUR1, gUR2, gUR3, UR_ptr),
-        ):
-            # A_imag = Im(gU * conj(U)) in su(2)
-            A1 = tl.where(mask, -gU0 * U1 + gU1 * U0 - gU2 * U3 + gU3 * U2, 0.0)
-            A2 = tl.where(mask, -gU0 * U2 + gU1 * U3 + gU2 * U0 - gU3 * U1, 0.0)
-            A3 = tl.where(mask, -gU0 * U3 - gU1 * U2 + gU2 * U1 + gU3 * U0, 0.0)
-
-            S1 = tl.cumsum(A1, axis=0, reverse=True)
-            S2 = tl.cumsum(A2, axis=0, reverse=True)
-            S3 = tl.cumsum(A3, axis=0, reverse=True)
-
-            # G = (0, S) * U
-            G0 = -S1 * U1 - S2 * U2 - S3 * U3
-            G1 = S1 * U0 + S2 * U3 - S3 * U2
-            G2 = -S1 * U3 + S2 * U0 + S3 * U1
-            G3 = S1 * U2 - S2 * U1 + S3 * U0
-
-            # U_{t-1}
-            P0 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 0, mask=prev_mask, other=1.0).to(tl.float32), 1.0)
-            P1 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 1, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
-            P2 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 2, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
-            P3 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 3, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
-
-            # dq = conj(U_{t-1}) * G
-            dq0 = P0 * G0 + P1 * G1 + P2 * G2 + P3 * G3
-            dq1 = P0 * G1 - P1 * G0 - P2 * G3 + P3 * G2
-            dq2 = P0 * G2 + P1 * G3 - P2 * G0 - P3 * G1
-            dq3 = P0 * G3 - P1 * G2 + P2 * G1 - P3 * G0
-
-            # Cayley backward: du = q0 * (dq_v - <dq, q> * q_v)
-            u1 = tl.load(U_ptr + base_u + side_offset + 0, mask=mask, other=0.0).to(tl.float32)
-            u2 = tl.load(U_ptr + base_u + side_offset + 1, mask=mask, other=0.0).to(tl.float32)
-            u3 = tl.load(U_ptr + base_u + side_offset + 2, mask=mask, other=0.0).to(tl.float32)
-            q0 = tl.rsqrt(1.0 + u1 * u1 + u2 * u2 + u3 * u3)
-            q1, q2, q3 = q0 * u1, q0 * u2, q0 * u3
-            dot = dq0 * q0 + dq1 * q1 + dq2 * q2 + dq3 * q3
-
-            tl.store(dU_out_ptr + base_u + side_offset + 0, q0 * (dq1 - dot * q1), mask=mask)
-            tl.store(dU_out_ptr + base_u + side_offset + 1, q0 * (dq2 - dot * q2), mask=mask)
-            tl.store(dU_out_ptr + base_u + side_offset + 2, q0 * (dq3 - dot * q3), mask=mask)
+        _su2_adjoint_side_store(
+            U_ptr, dU_out_ptr, UL_ptr, base_u, prev_base4, mask, prev_mask,
+            UL0, UL1, UL2, UL3, gUL0, gUL1, gUL2, gUL3, SIDE_OFFSET=0,
+        )
+        _su2_adjoint_side_store(
+            U_ptr, dU_out_ptr, UR_ptr, base_u, prev_base4, mask, prev_mask,
+            UR0, UR1, UR2, UR3, gUR0, gUR1, gUR2, gUR3, SIDE_OFFSET=3,
+        )
 
 
 def _adjoint_backward_torch(
@@ -271,14 +290,10 @@ def _adjoint_backward_torch(
     U_l_conj = quat_conj(U_l)
     U_r_conj = quat_conj(U_r)
 
-    # 1. Exact inverse rotation for Q and K gradients: dv = conj(U_L) * dr * U_R
     grad_q4 = spin4_apply(U_l_conj, U_r_conj, grad_q_rot)
     grad_k4 = spin4_apply(U_l_conj, U_r_conj, grad_k_rot)
 
-    # 2. Local adjoints wrt U_L and U_R
-    # gU_L = dr_Q * U_R * conj(q4) + dr_K * U_R * conj(k4)
     gU_l = quat_mul(quat_mul(grad_q_rot, U_r), quat_conj(q4)) + quat_mul(quat_mul(grad_k_rot, U_r), quat_conj(k4))
-    # gU_R = conj(dr_Q) * U_L * q4 + conj(dr_K) * U_L * k4
     gU_r = quat_mul(quat_mul(quat_conj(grad_q_rot), U_l), q4) + quat_mul(quat_mul(quat_conj(grad_k_rot), U_l), k4)
 
     if grad_U_l is not None:
@@ -286,22 +301,17 @@ def _adjoint_backward_torch(
     if grad_U_r is not None:
         gU_r = gU_r + grad_U_r
 
-    # 3. Batched Lie-algebra reverse cumsum across both L and R simultaneously
-    U_both = torch.stack((U_l, U_r), dim=0)    # (2, ..., T, 4)
-    gU_both = torch.stack((gU_l, gU_r), dim=0) # (2, ..., T, 4)
+    U_both = torch.stack((U_l, U_r), dim=0)
+    gU_both = torch.stack((gU_l, gU_r), dim=0)
 
-    # Tangent projection on S^3: A = (0, Im(gU * conj(U)))
     A_full = quat_mul(gU_both, quat_conj(U_both))
-    A_imag = A_full[..., 1:]  # (2, ..., T, 3)
+    A_imag = A_full[..., 1:]
 
-    # Exact reverse cumsum along sequence axis dim=-2
     S_imag = torch.flip(torch.cumsum(torch.flip(A_imag, dims=(-2,)), dim=-2), dims=(-2,))
-    S_quat = torch.cat((torch.zeros_like(S_imag[..., :1]), S_imag), dim=-1)  # (2, ..., T, 4)
+    S_quat = torch.cat((torch.zeros_like(S_imag[..., :1]), S_imag), dim=-1)
 
-    # G_t = (0, S_t) * U_t
     G_both = quat_mul(S_quat, U_both)
 
-    # U_{t-1}: identity (1, 0, 0, 0) at t=0, U_{t-1} for t >= 1
     id_q = torch.zeros_like(U_both[..., :1, :])
     id_q[..., 0] = 1.0
     if U_both.shape[-2] > 1:
@@ -309,18 +319,16 @@ def _adjoint_backward_torch(
     else:
         U_prev = id_q
 
-    # dq_t = conj(U_{t-1}) * G_t
-    dq_both = quat_mul(quat_conj(U_prev), G_both)  # (2, ..., T, 4)
+    dq_both = quat_mul(quat_conj(U_prev), G_both)
 
-    # 4. Exact rational Cayley backward: du = q0 * (dq_v - <dq, q> * q_v)
-    u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)  # (2, ..., T, 3)
-    q_both = cayley_unit_quaternion(u_both)                    # (2, ..., T, 4)
+    u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+    q_both = cayley_unit_quaternion(u_both)
     q0 = q_both[..., :1]
     qv = q_both[..., 1:]
     dot = torch.sum(dq_both * q_both, dim=-1, keepdim=True)
-    du_both = q0 * (dq_both[..., 1:] - dot * qv)               # (2, ..., T, 3)
+    du_both = q0 * (dq_both[..., 1:] - dot * qv)
 
-    grad_gen = torch.cat((du_both[0], du_both[1]), dim=-1)     # (..., T, 6)
+    grad_gen = torch.cat((du_both[0], du_both[1]), dim=-1)
     return grad_gen, grad_q4, grad_k4
 
 
@@ -341,7 +349,7 @@ class Spin4TransportFunction(torch.autograd.Function):
             k_out = torch.empty_like(k_c)
             ul_out = torch.empty_like(q_c)
             ur_out = torch.empty_like(q_c)
-            block_t = triton.next_power_of_2(T)
+            block_t = max(16, triton.next_power_of_2(T))
             _spin4_fused_fwd_kernel[(n_rows,)](
                 gen_c, q_c, k_c, q_out, k_out, ul_out, ur_out,
                 T_len=T, BLOCK_T=block_t,
@@ -366,8 +374,12 @@ class Spin4TransportFunction(torch.autograd.Function):
         gen, q4, k4, U_l, U_r = ctx.saved_tensors
         if grad_q_rot is None:
             grad_q_rot = torch.zeros_like(q4)
+        else:
+            grad_q_rot = grad_q_rot.to(dtype=q4.dtype)
         if grad_k_rot is None:
             grad_k_rot = torch.zeros_like(k4)
+        else:
+            grad_k_rot = grad_k_rot.to(dtype=k4.dtype)
 
         use_triton_bwd = (
             HAS_TRITON
@@ -390,7 +402,7 @@ class Spin4TransportFunction(torch.autograd.Function):
             du_out = torch.empty_like(gen_c)
             dq_out = torch.empty_like(q_c)
             dk_out = torch.empty_like(k_c)
-            block_t = triton.next_power_of_2(T)
+            block_t = max(16, triton.next_power_of_2(T))
             _spin4_fused_bwd_kernel[(n_rows,)](
                 gen_c, q_c, k_c, ul_c, ur_c, dq_r_c, dk_r_c,
                 du_out, dq_out, dk_out, T_len=T, BLOCK_T=block_t,
