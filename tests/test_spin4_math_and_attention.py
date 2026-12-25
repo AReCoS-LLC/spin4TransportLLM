@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "python"))
 
 from spin4_transport import (
     Spin4FrameTransportAttention,
+    Spin4KVCache,
     Spin4TransformerBlock,
     apply_rope_so2,
     cayley_unit_quaternion,
@@ -24,6 +25,7 @@ from spin4_transport import (
     spin4_compose,
     spin4_to_so4_matrix,
 )
+from spin4_transport.triton_kernel import _chunked_forward_torch_ref, fused_spin4_transport_qk
 
 
 class TestSpin4MathAndAttention(unittest.TestCase):
@@ -148,6 +150,60 @@ class TestSpin4MathAndAttention(unittest.TestCase):
         s4_attn = Spin4FrameTransportAttention.from_rope_weights(qkv_w, out_w, n_heads=n_heads, causal=True)
         s4_y = s4_attn(x)
         self.assertLess((s4_y - ref_y).abs().max().item(), 1e-11)
+
+    def test_chunked_arbitrary_length_scan_exact_parity(self) -> None:
+        # Non-multiple of chunk_size (T=650, chunk_size=128 -> 6 chunks including ragged tail)
+        B, H, NB, T = 2, 2, 3, 650
+        gen = torch.randn(B, H, NB, T, 6, dtype=torch.float64) * 0.4
+        q4 = torch.randn(B, H, NB, T, 4, dtype=torch.float64)
+        k4 = torch.randn(B, H, NB, T, 4, dtype=torch.float64)
+
+        qr_ref, kr_ref, ul_ref, ur_ref = fused_spin4_transport_qk(gen, q4, k4)
+        qr_chk, kr_chk, ul_chk, ur_chk = _chunked_forward_torch_ref(gen, q4, k4, chunk_size=128)
+
+        self.assertLess((qr_chk - qr_ref).abs().max().item(), 1e-12)
+        self.assertLess((kr_chk - kr_ref).abs().max().item(), 1e-12)
+        self.assertLess((ul_chk - ul_ref).abs().max().item(), 1e-12)
+        self.assertLess((ur_chk - ur_ref).abs().max().item(), 1e-12)
+
+    def test_kv_cache_o1_incremental_decoding_exact_parity(self) -> None:
+        torch.manual_seed(7)
+        blk = Spin4TransformerBlock(d_model=32, n_heads=2, d_ff=64, causal=True).double()
+        with torch.no_grad():
+            blk.attn.biv_up.weight.normal_(0.0, 0.25)  # exercise full non-commutative transport!
+        blk.eval()
+        x = torch.randn(2, 19, 32, dtype=torch.float64)
+
+        with torch.no_grad():
+            y_full = blk(x)
+            # Prefill 11 tokens, then decode 1-by-1 for 4 tokens, then a 4-token chunk
+            y0, cache = blk(x[:, :11, :], use_cache=True)
+            self.assertIsInstance(cache, Spin4KVCache)
+            self.assertEqual(cache.seq_len, 11)
+            outs = [y0]
+            for pos in range(11, 15):
+                yt, cache = blk(x[:, pos : pos + 1, :], kv_cache=cache, use_cache=True)
+                outs.append(yt)
+            y_tail, cache = blk(x[:, 15:, :], kv_cache=cache, use_cache=True)
+            outs.append(y_tail)
+            y_inc = torch.cat(outs, dim=1)
+
+        self.assertEqual(cache.seq_len, 19)
+        self.assertLess((y_inc - y_full).abs().max().item(), 1e-12)
+
+    def test_zero_duplicate_return_curvature_exact_parity(self) -> None:
+        torch.manual_seed(11)
+        blk = Spin4TransformerBlock(d_model=32, n_heads=2, d_ff=64, causal=True).double()
+        with torch.no_grad():
+            blk.attn.biv_up.weight.normal_(0.0, 0.2)
+        x = torch.randn(2, 16, 32, dtype=torch.float64, requires_grad=True)
+
+        y_ref = blk(x)
+        c_ref = blk.attn.geodesic_curvature_energy(blk.ln1(x))
+        y_fast, c_fast = blk(x, return_curvature=True)
+
+        self.assertLess((y_fast - y_ref).abs().max().item(), 1e-15)
+        self.assertLess((c_fast - c_ref).abs().max().item(), 1e-15)
 
 
 if __name__ == "__main__":

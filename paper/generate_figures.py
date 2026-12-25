@@ -73,12 +73,12 @@ def make_fig1(s4: dict, th: dict) -> None:
                 ax1.text(b.get_x() + b.get_width() / 2, v + e + 2.2, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=TEAL)
     ax1.set_xticks(x)
     ax1.set_xticklabels(groups)
-    ax1.set_ylim(0, 118)
+    ax1.set_ylim(0, 134)
     ax1.set_ylabel("Accuracy (%)")
     ax1.set_title("(a) Parameter-Matched OOD Syntax & Abelian Ablation")
     ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
     ax1.set_axisbelow(True)
-    ax1.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, edgecolor=LIGHT_GRID)
+    ax1.legend(loc="upper center", ncol=2, frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.3)
 
     # Panel (b): Taha-Hertz Least-Curvature Step Efficiency vs RoPE
     t2 = th["exp_t2_spin4_least_curvature"]["syntax_ood_and_learned_boundary"]
@@ -185,12 +185,12 @@ def make_fig3(wr: dict) -> None:
                 ax1.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.0f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold", color=TEAL)
     ax1.set_xticks(x)
     ax1.set_xticklabels(metrics)
-    ax1.set_ylim(0, 118)
+    ax1.set_ylim(0, 132)
     ax1.set_ylabel("Percentage (%)")
     ax1.set_title("(a) 110-Sentence Schema Benchmark vs. 3 Baselines")
     ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
     ax1.set_axisbelow(True)
-    ax1.legend(loc="upper center", ncol=2, frameon=True, facecolor="white", framealpha=0.92, edgecolor=LIGHT_GRID, fontsize=7.6)
+    ax1.legend(loc="upper center", ncol=2, frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.5)
 
     # Panel (b): Log-scale Latency
     mlbls = ["Clifford\nCl(N,0)", "Coarse\nPOS", "Bigram\nMarkov", "Naive\nO(n!)"]
@@ -327,7 +327,7 @@ def make_fig5_topic_gate(tg: dict) -> None:
         ax2.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.0f}", ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=NAVY)
     ax2.set_xticks(x)
     ax2.set_xticklabels(dnames)
-    ax2.set_ylim(75, 200)
+    ax2.set_ylim(75, 215)
     ax2.set_ylabel("Unrelated Neutral-Prose PPL (lower = better)")
     ax2.set_title("(b) Neutral-Prose PPL Recovery (-85% to -92% KL)")
     ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
@@ -364,7 +364,7 @@ def make_fig6_linguistic_suite(ls: dict) -> None:
         ax.bar(x + (idx - 2.0) * w, vals, w, yerr=errs, capsize=1.8, color=col, label=mlbl, edgecolor="white", linewidth=0.4, error_kw={"lw": 0.65})
     ax.set_xticks(x)
     ax.set_xticklabels([t[0] for t in tasks])
-    ax.set_ylim(0, 118)
+    ax.set_ylim(0, 126)
     ax.set_ylabel("OOD Accuracy (%, 3 Seeds, Param-Matched)")
     ax.set_title("BLiMP / SyntaxGym-Style Linguistic Generalization Suite: Honest Architectural Tradeoffs Across 5 Positional Models")
     ax.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)

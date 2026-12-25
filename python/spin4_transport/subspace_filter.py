@@ -549,6 +549,57 @@ class OrthogonalSubspaceFilter:
 
         return _Spin4SubspaceLogitsProcessor()
 
+    def as_vllm_logits_processor(self, *, use_topic_gate: Optional[bool] = None):
+        """Return a vLLM-compatible per-request logits processor callable.
+
+        Compatible with both vLLM v0 ``(token_ids, logits) -> logits`` and v1
+        ``(prompt_token_ids, output_token_ids, logits) -> logits`` signatures.
+        """
+        import torch
+
+        parent = self
+        gate_on = parent.enable_topic_gate if use_topic_gate is None else bool(use_topic_gate)
+
+        class _Spin4VLLMLogitsProcessor:
+            def __init__(self) -> None:
+                self._sum_l: float = 0.0
+                self._cnt_l: int = 0
+                self._last_len: int = -1
+
+            def reset(self) -> None:
+                self._sum_l = 0.0
+                self._cnt_l = 0
+                self._last_len = -1
+
+            def __call__(self, *args) -> torch.Tensor:
+                if len(args) == 2:
+                    token_ids, logits = args
+                    recent = list(token_ids)
+                elif len(args) == 3:
+                    prompt_ids, output_ids, logits = args
+                    recent = list(prompt_ids) + list(output_ids)
+                else:
+                    raise TypeError("Expected (token_ids, logits) or (prompt_ids, output_ids, logits)")
+                z_np = logits.detach().cpu().numpy()
+                g_val: Optional[float] = None
+                if gate_on and parent.topic_gate is not None and parent.topic_gate.slope > 0.0:
+                    seq_len = len(recent)
+                    if seq_len <= self._last_len:
+                        self._sum_l = 0.0
+                        self._cnt_l = 0
+                    self._last_len = seq_len
+                    self._sum_l += parent.log_energy_ratio(z_np)
+                    self._cnt_l += 1
+                    g_val = parent.topic_gate_score(context_log_f_mean=self._sum_l / float(self._cnt_l))
+                filt = parent.filter_logits(
+                    z_np,
+                    recent_token_ids=recent,
+                    topic_gate_override=g_val if gate_on else 1.0,
+                )
+                return torch.from_numpy(filt).to(device=logits.device, dtype=logits.dtype)
+
+        return _Spin4VLLMLogitsProcessor()
+
 
 class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
     """Fisher-Rao Appellian Least-Curvature Subspace Filter (Taha-Gauss PMPG Adoption).

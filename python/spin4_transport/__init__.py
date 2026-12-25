@@ -18,6 +18,7 @@ from .spin4 import (
 )
 from .attention import (
     Spin4FrameTransportAttention,
+    Spin4KVCache,
     Spin4TransformerBlock,
     alibi_slopes,
     apply_rope_so2,
@@ -57,6 +58,7 @@ __all__ = [
     "spin4_compose",
     "spin4_to_so4_matrix",
     "Spin4FrameTransportAttention",
+    "Spin4KVCache",
     "Spin4TransformerBlock",
     "apply_rope_so2",
     "CliffordSentenceReorganizer",

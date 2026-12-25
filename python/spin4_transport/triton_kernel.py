@@ -274,6 +274,285 @@ if HAS_TRITON:
             UR0, UR1, UR2, UR3, gUR0, gUR1, gUR2, gUR3, SIDE_OFFSET=3,
         )
 
+    # ------------------------------------------------------------------
+    # Arbitrary-Length Multi-Block Chunked Triton Kernels (T > 2048 -> 128K+)
+    # Exact SU(2) associativity (fwd) + pure additive reverse block-cumsum (bwd)
+    # ------------------------------------------------------------------
+
+    @triton.jit
+    def _spin4_chunk_scan_fwd_kernel(
+        U_ptr,         # (N_rows, T, 6)
+        UL_loc_ptr,    # (N_rows, T, 4) FP32 local inclusive chunk prefix
+        UR_loc_ptr,    # (N_rows, T, 4) FP32 local inclusive chunk prefix
+        PL_ptr,        # (N_rows, C, 4) FP32 chunk endpoint summary
+        PR_ptr,        # (N_rows, C, 4) FP32 chunk endpoint summary
+        T_len,
+        C_len,
+        BLOCK_T: tl.constexpr,
+    ):
+        row = tl.program_id(0)
+        chunk = tl.program_id(1)
+        local_t = tl.arange(0, BLOCK_T)
+        offs_t = chunk * BLOCK_T + local_t
+        mask = offs_t < T_len
+
+        base_u = row * T_len * 6 + offs_t * 6
+        uL1 = tl.load(U_ptr + base_u + 0, mask=mask, other=0.0).to(tl.float32)
+        uL2 = tl.load(U_ptr + base_u + 1, mask=mask, other=0.0).to(tl.float32)
+        uL3 = tl.load(U_ptr + base_u + 2, mask=mask, other=0.0).to(tl.float32)
+        uR1 = tl.load(U_ptr + base_u + 3, mask=mask, other=0.0).to(tl.float32)
+        uR2 = tl.load(U_ptr + base_u + 4, mask=mask, other=0.0).to(tl.float32)
+        uR3 = tl.load(U_ptr + base_u + 5, mask=mask, other=0.0).to(tl.float32)
+
+        invL = tl.rsqrt(1.0 + uL1 * uL1 + uL2 * uL2 + uL3 * uL3)
+        qL0, qL1, qL2, qL3 = invL, uL1 * invL, uL2 * invL, uL3 * invL
+
+        invR = tl.rsqrt(1.0 + uR1 * uR1 + uR2 * uR2 + uR3 * uR3)
+        qR0, qR1, qR2, qR3 = invR, uR1 * invR, uR2 * invR, uR3 * invR
+
+        # Out-of-bounds lanes have u=0 -> q=(1,0,0,0) identity, so endpoint lane BLOCK_T-1
+        # automatically holds the exact product of all valid tokens in this chunk.
+        UL0, UL1, UL2, UL3 = tl.associative_scan((qL0, qL1, qL2, qL3), axis=0, combine_fn=_quat_mul_combine)
+        UR0, UR1, UR2, UR3 = tl.associative_scan((qR0, qR1, qR2, qR3), axis=0, combine_fn=_quat_mul_combine)
+
+        base4 = row * T_len * 4 + offs_t * 4
+        tl.store(UL_loc_ptr + base4 + 0, UL0, mask=mask)
+        tl.store(UL_loc_ptr + base4 + 1, UL1, mask=mask)
+        tl.store(UL_loc_ptr + base4 + 2, UL2, mask=mask)
+        tl.store(UL_loc_ptr + base4 + 3, UL3, mask=mask)
+        tl.store(UR_loc_ptr + base4 + 0, UR0, mask=mask)
+        tl.store(UR_loc_ptr + base4 + 1, UR1, mask=mask)
+        tl.store(UR_loc_ptr + base4 + 2, UR2, mask=mask)
+        tl.store(UR_loc_ptr + base4 + 3, UR3, mask=mask)
+
+        is_last = local_t == (BLOCK_T - 1)
+        base_c = row * C_len * 4 + chunk * 4 + local_t * 0
+        tl.store(PL_ptr + base_c + 0, UL0, mask=is_last)
+        tl.store(PL_ptr + base_c + 1, UL1, mask=is_last)
+        tl.store(PL_ptr + base_c + 2, UL2, mask=is_last)
+        tl.store(PL_ptr + base_c + 3, UL3, mask=is_last)
+        tl.store(PR_ptr + base_c + 0, UR0, mask=is_last)
+        tl.store(PR_ptr + base_c + 1, UR1, mask=is_last)
+        tl.store(PR_ptr + base_c + 2, UR2, mask=is_last)
+        tl.store(PR_ptr + base_c + 3, UR3, mask=is_last)
+
+    @triton.jit
+    def _spin4_chunk_apply_fwd_kernel(
+        Q_ptr,         # (N_rows, T, 4)
+        K_ptr,         # (N_rows, T, 4)
+        UL_ptr,        # (N_rows, T, 4) FP32 in-place local -> global
+        UR_ptr,        # (N_rows, T, 4) FP32 in-place local -> global
+        OL_ptr,        # (N_rows, C, 4) FP32 exclusive chunk offset O_c = prod_{k<c} P_k
+        OR_ptr,        # (N_rows, C, 4) FP32 exclusive chunk offset
+        Q_out_ptr,     # (N_rows, T, 4)
+        K_out_ptr,     # (N_rows, T, 4)
+        T_len,
+        C_len,
+        BLOCK_T: tl.constexpr,
+    ):
+        row = tl.program_id(0)
+        chunk = tl.program_id(1)
+        offs_t = chunk * BLOCK_T + tl.arange(0, BLOCK_T)
+        mask = offs_t < T_len
+
+        base_c = row * C_len * 4 + chunk * 4
+        oL0 = tl.load(OL_ptr + base_c + 0).to(tl.float32)
+        oL1 = tl.load(OL_ptr + base_c + 1).to(tl.float32)
+        oL2 = tl.load(OL_ptr + base_c + 2).to(tl.float32)
+        oL3 = tl.load(OL_ptr + base_c + 3).to(tl.float32)
+        oR0 = tl.load(OR_ptr + base_c + 0).to(tl.float32)
+        oR1 = tl.load(OR_ptr + base_c + 1).to(tl.float32)
+        oR2 = tl.load(OR_ptr + base_c + 2).to(tl.float32)
+        oR3 = tl.load(OR_ptr + base_c + 3).to(tl.float32)
+
+        base4 = row * T_len * 4 + offs_t * 4
+        lL0 = tl.load(UL_ptr + base4 + 0, mask=mask, other=1.0).to(tl.float32)
+        lL1 = tl.load(UL_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        lL2 = tl.load(UL_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        lL3 = tl.load(UL_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+        lR0 = tl.load(UR_ptr + base4 + 0, mask=mask, other=1.0).to(tl.float32)
+        lR1 = tl.load(UR_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        lR2 = tl.load(UR_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        lR3 = tl.load(UR_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+
+        # Left-multiply exclusive prefix offset: U_{cB+j} = O_c * U^loc_{c,j}
+        UL0, UL1, UL2, UL3 = _quat_mul_combine(oL0, oL1, oL2, oL3, lL0, lL1, lL2, lL3)
+        UR0, UR1, UR2, UR3 = _quat_mul_combine(oR0, oR1, oR2, oR3, lR0, lR1, lR2, lR3)
+
+        tl.store(UL_ptr + base4 + 0, UL0, mask=mask)
+        tl.store(UL_ptr + base4 + 1, UL1, mask=mask)
+        tl.store(UL_ptr + base4 + 2, UL2, mask=mask)
+        tl.store(UL_ptr + base4 + 3, UL3, mask=mask)
+        tl.store(UR_ptr + base4 + 0, UR0, mask=mask)
+        tl.store(UR_ptr + base4 + 1, UR1, mask=mask)
+        tl.store(UR_ptr + base4 + 2, UR2, mask=mask)
+        tl.store(UR_ptr + base4 + 3, UR3, mask=mask)
+
+        _spin4_rot_store(Q_ptr, Q_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3)
+        _spin4_rot_store(K_ptr, K_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3)
+
+    @triton.jit
+    def _spin4_chunk_bwd_local_kernel(
+        Q_ptr,         # (N_rows, T, 4)
+        K_ptr,         # (N_rows, T, 4)
+        UL_ptr,        # (N_rows, T, 4)
+        UR_ptr,        # (N_rows, T, 4)
+        dQ_rot_ptr,    # (N_rows, T, 4)
+        dK_rot_ptr,    # (N_rows, T, 4)
+        dQ_out_ptr,    # (N_rows, T, 4)
+        dK_out_ptr,    # (N_rows, T, 4)
+        S_loc_ptr,     # (N_rows, T, 6) FP32 local reverse cumsum [SL1..3, SR1..3]
+        M_chunk_ptr,   # (N_rows, C, 6) FP32 chunk total Lie-algebra sum
+        T_len,
+        C_len,
+        BLOCK_T: tl.constexpr,
+    ):
+        row = tl.program_id(0)
+        chunk = tl.program_id(1)
+        local_t = tl.arange(0, BLOCK_T)
+        offs_t = chunk * BLOCK_T + local_t
+        mask = offs_t < T_len
+        base4 = row * T_len * 4 + offs_t * 4
+
+        UL0 = tl.load(UL_ptr + base4 + 0, mask=mask, other=1.0).to(tl.float32)
+        UL1 = tl.load(UL_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        UL2 = tl.load(UL_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        UL3 = tl.load(UL_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+        UR0 = tl.load(UR_ptr + base4 + 0, mask=mask, other=1.0).to(tl.float32)
+        UR1 = tl.load(UR_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        UR2 = tl.load(UR_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        UR3 = tl.load(UR_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+
+        qUL0, qUL1, qUL2, qUL3, qUR0, qUR1, qUR2, qUR3 = _spin4_local_bwd(
+            Q_ptr, dQ_rot_ptr, dQ_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3
+        )
+        kUL0, kUL1, kUL2, kUL3, kUR0, kUR1, kUR2, kUR3 = _spin4_local_bwd(
+            K_ptr, dK_rot_ptr, dK_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3
+        )
+
+        gUL0, gUL1, gUL2, gUL3 = qUL0 + kUL0, qUL1 + kUL1, qUL2 + kUL2, qUL3 + kUL3
+        gUR0, gUR1, gUR2, gUR3 = qUR0 + kUR0, qUR1 + kUR1, qUR2 + kUR2, qUR3 + kUR3
+
+        AL1 = tl.where(mask, -gUL0 * UL1 + gUL1 * UL0 - gUL2 * UL3 + gUL3 * UL2, 0.0)
+        AL2 = tl.where(mask, -gUL0 * UL2 + gUL1 * UL3 + gUL2 * UL0 - gUL3 * UL1, 0.0)
+        AL3 = tl.where(mask, -gUL0 * UL3 - gUL1 * UL2 + gUL2 * UL1 + gUL3 * UL0, 0.0)
+        AR1 = tl.where(mask, -gUR0 * UR1 + gUR1 * UR0 - gUR2 * UR3 + gUR3 * UR2, 0.0)
+        AR2 = tl.where(mask, -gUR0 * UR2 + gUR1 * UR3 + gUR2 * UR0 - gUR3 * UR1, 0.0)
+        AR3 = tl.where(mask, -gUR0 * UR3 - gUR1 * UR2 + gUR2 * UR1 + gUR3 * UR0, 0.0)
+
+        SL1 = tl.cumsum(AL1, axis=0, reverse=True)
+        SL2 = tl.cumsum(AL2, axis=0, reverse=True)
+        SL3 = tl.cumsum(AL3, axis=0, reverse=True)
+        SR1 = tl.cumsum(AR1, axis=0, reverse=True)
+        SR2 = tl.cumsum(AR2, axis=0, reverse=True)
+        SR3 = tl.cumsum(AR3, axis=0, reverse=True)
+
+        base6 = row * T_len * 6 + offs_t * 6
+        tl.store(S_loc_ptr + base6 + 0, SL1, mask=mask)
+        tl.store(S_loc_ptr + base6 + 1, SL2, mask=mask)
+        tl.store(S_loc_ptr + base6 + 2, SL3, mask=mask)
+        tl.store(S_loc_ptr + base6 + 3, SR1, mask=mask)
+        tl.store(S_loc_ptr + base6 + 4, SR2, mask=mask)
+        tl.store(S_loc_ptr + base6 + 5, SR3, mask=mask)
+
+        is_first = local_t == 0
+        base_c6 = row * C_len * 6 + chunk * 6 + local_t * 0
+        tl.store(M_chunk_ptr + base_c6 + 0, SL1, mask=is_first)
+        tl.store(M_chunk_ptr + base_c6 + 1, SL2, mask=is_first)
+        tl.store(M_chunk_ptr + base_c6 + 2, SL3, mask=is_first)
+        tl.store(M_chunk_ptr + base_c6 + 3, SR1, mask=is_first)
+        tl.store(M_chunk_ptr + base_c6 + 4, SR2, mask=is_first)
+        tl.store(M_chunk_ptr + base_c6 + 5, SR3, mask=is_first)
+
+    @triton.jit
+    def _su2_chunk_pullback_store(
+        U_ptr, dU_out_ptr, U_src_ptr,
+        base_u, prev_base4, mask, prev_mask,
+        U0, U1, U2, U3, S1, S2, S3,
+        SIDE_OFFSET: tl.constexpr,
+    ):
+        G0 = -S1 * U1 - S2 * U2 - S3 * U3
+        G1 = S1 * U0 + S2 * U3 - S3 * U2
+        G2 = -S1 * U3 + S2 * U0 + S3 * U1
+        G3 = S1 * U2 - S2 * U1 + S3 * U0
+
+        P0 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 0, mask=prev_mask, other=1.0).to(tl.float32), 1.0)
+        P1 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 1, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
+        P2 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 2, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
+        P3 = tl.where(prev_mask, tl.load(U_src_ptr + prev_base4 + 3, mask=prev_mask, other=0.0).to(tl.float32), 0.0)
+
+        dq0 = P0 * G0 + P1 * G1 + P2 * G2 + P3 * G3
+        dq1 = P0 * G1 - P1 * G0 - P2 * G3 + P3 * G2
+        dq2 = P0 * G2 + P1 * G3 - P2 * G0 - P3 * G1
+        dq3 = P0 * G3 - P1 * G2 + P2 * G1 - P3 * G0
+
+        u1 = tl.load(U_ptr + base_u + SIDE_OFFSET + 0, mask=mask, other=0.0).to(tl.float32)
+        u2 = tl.load(U_ptr + base_u + SIDE_OFFSET + 1, mask=mask, other=0.0).to(tl.float32)
+        u3 = tl.load(U_ptr + base_u + SIDE_OFFSET + 2, mask=mask, other=0.0).to(tl.float32)
+        q0 = tl.rsqrt(1.0 + u1 * u1 + u2 * u2 + u3 * u3)
+        q1, q2, q3 = q0 * u1, q0 * u2, q0 * u3
+        dot = dq0 * q0 + dq1 * q1 + dq2 * q2 + dq3 * q3
+
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 0, q0 * (dq1 - dot * q1), mask=mask)
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 1, q0 * (dq2 - dot * q2), mask=mask)
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 2, q0 * (dq3 - dot * q3), mask=mask)
+
+    @triton.jit
+    def _spin4_chunk_bwd_finish_kernel(
+        U_ptr,         # (N_rows, T, 6)
+        UL_ptr,        # (N_rows, T, 4)
+        UR_ptr,        # (N_rows, T, 4)
+        S_loc_ptr,     # (N_rows, T, 6)
+        E_chunk_ptr,   # (N_rows, C, 6) exclusive suffix sum E_c = sum_{k>c} M_k
+        dU_out_ptr,    # (N_rows, T, 6)
+        T_len,
+        C_len,
+        BLOCK_T: tl.constexpr,
+    ):
+        row = tl.program_id(0)
+        chunk = tl.program_id(1)
+        offs_t = chunk * BLOCK_T + tl.arange(0, BLOCK_T)
+        mask = offs_t < T_len
+        base4 = row * T_len * 4 + offs_t * 4
+        base6 = row * T_len * 6 + offs_t * 6
+        base_c6 = row * C_len * 6 + chunk * 6
+
+        eL1 = tl.load(E_chunk_ptr + base_c6 + 0).to(tl.float32)
+        eL2 = tl.load(E_chunk_ptr + base_c6 + 1).to(tl.float32)
+        eL3 = tl.load(E_chunk_ptr + base_c6 + 2).to(tl.float32)
+        eR1 = tl.load(E_chunk_ptr + base_c6 + 3).to(tl.float32)
+        eR2 = tl.load(E_chunk_ptr + base_c6 + 4).to(tl.float32)
+        eR3 = tl.load(E_chunk_ptr + base_c6 + 5).to(tl.float32)
+
+        SL1 = tl.load(S_loc_ptr + base6 + 0, mask=mask, other=0.0).to(tl.float32) + eL1
+        SL2 = tl.load(S_loc_ptr + base6 + 1, mask=mask, other=0.0).to(tl.float32) + eL2
+        SL3 = tl.load(S_loc_ptr + base6 + 2, mask=mask, other=0.0).to(tl.float32) + eL3
+        SR1 = tl.load(S_loc_ptr + base6 + 3, mask=mask, other=0.0).to(tl.float32) + eR1
+        SR2 = tl.load(S_loc_ptr + base6 + 4, mask=mask, other=0.0).to(tl.float32) + eR2
+        SR3 = tl.load(S_loc_ptr + base6 + 5, mask=mask, other=0.0).to(tl.float32) + eR3
+
+        UL0 = tl.load(UL_ptr + base4 + 0, mask=mask, other=1.0).to(tl.float32)
+        UL1 = tl.load(UL_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        UL2 = tl.load(UL_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        UL3 = tl.load(UL_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+        UR0 = tl.load(UR_ptr + base4 + 0, mask=mask, other=1.0).to(tl.float32)
+        UR1 = tl.load(UR_ptr + base4 + 1, mask=mask, other=0.0).to(tl.float32)
+        UR2 = tl.load(UR_ptr + base4 + 2, mask=mask, other=0.0).to(tl.float32)
+        UR3 = tl.load(UR_ptr + base4 + 3, mask=mask, other=0.0).to(tl.float32)
+
+        prev_t = tl.maximum(offs_t - 1, 0)
+        prev_mask = (offs_t > 0) & mask
+        prev_base4 = row * T_len * 4 + prev_t * 4
+
+        _su2_chunk_pullback_store(
+            U_ptr, dU_out_ptr, UL_ptr, base6, prev_base4, mask, prev_mask,
+            UL0, UL1, UL2, UL3, SL1, SL2, SL3, SIDE_OFFSET=0,
+        )
+        _su2_chunk_pullback_store(
+            U_ptr, dU_out_ptr, UR_ptr, base6, prev_base4, mask, prev_mask,
+            UR0, UR1, UR2, UR3, SR1, SR2, SR3, SIDE_OFFSET=3,
+        )
+
 
 def _adjoint_backward_torch(
     gen: torch.Tensor,
@@ -339,12 +618,58 @@ def _adjoint_backward_torch(
     return grad_gen.to(dtype=gen.dtype), grad_q4.to(dtype=q4.dtype), grad_k4.to(dtype=k4.dtype)
 
 
+CHUNK_BLOCK_T = 512
+
+
+def _chunked_forward_torch_ref(
+    gen: torch.Tensor,
+    q4: torch.Tensor,
+    k4: torch.Tensor,
+    *,
+    chunk_size: int = CHUNK_BLOCK_T,
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Pure-PyTorch exact block-factored SU(2) prefix scan (mirrors arbitrary-T Triton kernels)."""
+    T = gen.shape[-2]
+    u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+    q_both = cayley_unit_quaternion(u_both)
+    if T <= chunk_size:
+        U_both = quat_parallel_prefix(q_both, dim=-2)
+    else:
+        n_chunks = (T + chunk_size - 1) // chunk_size
+        pad = n_chunks * chunk_size - T
+        if pad > 0:
+            id_pad = torch.zeros((*q_both.shape[:-2], pad, 4), dtype=q_both.dtype, device=q_both.device)
+            id_pad[..., 0] = 1.0
+            q_pad = torch.cat((q_both, id_pad), dim=-2)
+        else:
+            q_pad = q_both
+        q_chunks = q_pad.reshape(*q_both.shape[:-2], n_chunks, chunk_size, 4)
+        U_loc = quat_parallel_prefix(q_chunks, dim=-2)  # (2, ..., C, B, 4)
+        P_sum = U_loc[..., -1, :]                       # (2, ..., C, 4)
+        P_inc = quat_parallel_prefix(P_sum, dim=-2)     # inclusive chunk products
+        id_c = torch.zeros_like(P_inc[..., :1, :])
+        id_c[..., 0] = 1.0
+        O_exc = torch.cat((id_c, P_inc[..., :-1, :]), dim=-2)  # exclusive left offsets
+        U_glob = quat_mul(O_exc.unsqueeze(-2), U_loc)
+        U_glob = U_glob / torch.linalg.vector_norm(U_glob, dim=-1, keepdim=True).clamp_min(1e-12)
+        U_both = U_glob.reshape(*q_both.shape[:-2], n_chunks * chunk_size, 4)[..., :T, :]
+    U_l, U_r = U_both[0], U_both[1]
+    q_rot = spin4_apply(U_l, U_r, q4.to(dtype=U_l.dtype)).to(dtype=q4.dtype)
+    k_rot = spin4_apply(U_l, U_r, k4.to(dtype=U_l.dtype)).to(dtype=k4.dtype)
+    return q_rot, k_rot, U_l, U_r
+
+
 class Spin4TransportFunction(torch.autograd.Function):
-    """Differentiable fused Spin(4) transport with exact Lie-algebra reverse-cumsum backward."""
+    """Differentiable fused Spin(4) transport with exact Lie-algebra reverse-cumsum backward.
+
+    Supports arbitrary sequence length ``T`` on CUDA via single-block SRAM Triton kernels
+    (``T <= 2048``) and exact 2-pass multi-block associative chunked Triton kernels
+    (``T > 2048``, tested up to ``8192+`` with zero PyTorch fallback).
+    """
 
     @staticmethod
     def forward(ctx, gen: torch.Tensor, q4: torch.Tensor, k4: torch.Tensor):
-        use_triton = HAS_TRITON and gen.is_cuda and gen.shape[-2] <= 2048
+        use_triton = HAS_TRITON and gen.is_cuda
         if use_triton:
             orig_shape = q4.shape
             T = orig_shape[-2]
@@ -357,11 +682,32 @@ class Spin4TransportFunction(torch.autograd.Function):
             # Always store cumulative unit-quaternion frames in FP32 to avoid FP16 drift
             ul_out = torch.empty_like(q_c, dtype=torch.float32)
             ur_out = torch.empty_like(q_c, dtype=torch.float32)
-            block_t = max(16, triton.next_power_of_2(T))
-            _spin4_fused_fwd_kernel[(n_rows,)](
-                gen_c, q_c, k_c, q_out, k_out, ul_out, ur_out,
-                T_len=T, BLOCK_T=block_t,
-            )
+            if T <= 2048:
+                block_t = max(16, triton.next_power_of_2(T))
+                _spin4_fused_fwd_kernel[(n_rows,)](
+                    gen_c, q_c, k_c, q_out, k_out, ul_out, ur_out,
+                    T_len=T, BLOCK_T=block_t,
+                )
+            else:
+                block_t = CHUNK_BLOCK_T
+                n_chunks = (T + block_t - 1) // block_t
+                pl = torch.empty((n_rows, n_chunks, 4), dtype=torch.float32, device=gen.device)
+                pr = torch.empty((n_rows, n_chunks, 4), dtype=torch.float32, device=gen.device)
+                _spin4_chunk_scan_fwd_kernel[(n_rows, n_chunks)](
+                    gen_c, ul_out, ur_out, pl, pr,
+                    T_len=T, C_len=n_chunks, BLOCK_T=block_t,
+                )
+                p_both = torch.stack((pl, pr), dim=0)
+                p_inc = quat_parallel_prefix(p_both, dim=-2)
+                id_c = torch.zeros_like(p_inc[..., :1, :])
+                id_c[..., 0] = 1.0
+                o_exc = torch.cat((id_c, p_inc[..., :-1, :]), dim=-2)
+                ol = o_exc[0].contiguous()
+                or_ = o_exc[1].contiguous()
+                _spin4_chunk_apply_fwd_kernel[(n_rows, n_chunks)](
+                    q_c, k_c, ul_out, ur_out, ol, or_, q_out, k_out,
+                    T_len=T, C_len=n_chunks, BLOCK_T=block_t,
+                )
             q_rot = q_out.reshape(orig_shape)
             k_rot = k_out.reshape(orig_shape)
             U_l = ul_out.reshape(orig_shape)
@@ -392,7 +738,6 @@ class Spin4TransportFunction(torch.autograd.Function):
         use_triton_bwd = (
             HAS_TRITON
             and gen.is_cuda
-            and gen.shape[-2] <= 2048
             and grad_U_l is None
             and grad_U_r is None
         )
@@ -410,11 +755,29 @@ class Spin4TransportFunction(torch.autograd.Function):
             du_out = torch.empty_like(gen_c)
             dq_out = torch.empty_like(q_c)
             dk_out = torch.empty_like(k_c)
-            block_t = max(16, triton.next_power_of_2(T))
-            _spin4_fused_bwd_kernel[(n_rows,)](
-                gen_c, q_c, k_c, ul_c, ur_c, dq_r_c, dk_r_c,
-                du_out, dq_out, dk_out, T_len=T, BLOCK_T=block_t,
-            )
+            if T <= 2048:
+                block_t = max(16, triton.next_power_of_2(T))
+                _spin4_fused_bwd_kernel[(n_rows,)](
+                    gen_c, q_c, k_c, ul_c, ur_c, dq_r_c, dk_r_c,
+                    du_out, dq_out, dk_out, T_len=T, BLOCK_T=block_t,
+                )
+            else:
+                block_t = CHUNK_BLOCK_T
+                n_chunks = (T + block_t - 1) // block_t
+                s_loc = torch.empty((n_rows, T, 6), dtype=torch.float32, device=gen.device)
+                m_chunk = torch.empty((n_rows, n_chunks, 6), dtype=torch.float32, device=gen.device)
+                _spin4_chunk_bwd_local_kernel[(n_rows, n_chunks)](
+                    q_c, k_c, ul_c, ur_c, dq_r_c, dk_r_c, dq_out, dk_out,
+                    s_loc, m_chunk, T_len=T, C_len=n_chunks, BLOCK_T=block_t,
+                )
+                # Exclusive suffix sum across chunks: E_c = sum_{k=c+1}^{C-1} M_k
+                m_rev = torch.flip(torch.cumsum(torch.flip(m_chunk, dims=(-2,)), dim=-2), dims=(-2,))
+                z_end = torch.zeros_like(m_rev[:, :1, :])
+                e_chunk = torch.cat((m_rev[:, 1:, :], z_end), dim=-2).contiguous()
+                _spin4_chunk_bwd_finish_kernel[(n_rows, n_chunks)](
+                    gen_c, ul_c, ur_c, s_loc, e_chunk, du_out,
+                    T_len=T, C_len=n_chunks, BLOCK_T=block_t,
+                )
             return (
                 du_out.reshape(gen.shape),
                 dq_out.reshape(orig_shape),
