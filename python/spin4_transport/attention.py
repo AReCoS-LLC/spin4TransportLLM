@@ -198,10 +198,25 @@ class Spin4FrameTransportAttention(nn.Module):
 
     def _compute_generators(self, x: torch.Tensor, cue_ids: Optional[torch.Tensor] = None) -> torch.Tensor:
         B, T, _ = x.shape
-        delta = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(x)))
-        if self.cue_emb is not None and cue_ids is not None:
-            delta = delta + self.cue_emb(cue_ids)
-        gen = (self.rope_bias + delta).reshape(B, T, self.n_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
+        # Under FP16/BF16 AMP with FP32 master weights (even when LayerNorm outputs FP32),
+        # keep Lie-algebra generators in FP32 so Cayley & reverse-cumsum adjoints never overflow FP16.
+        in_amp = (
+            x.dtype in (torch.float16, torch.bfloat16)
+            or (x.device.type == "cuda" and torch.is_autocast_enabled())
+            or (x.device.type == "cpu" and torch.is_autocast_cpu_enabled())
+        )
+        if in_amp and self.biv_down.weight.dtype == torch.float32:
+            with torch.amp.autocast(device_type=x.device.type, enabled=False):
+                xf = x.float()
+                delta = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(xf)))
+                if self.cue_emb is not None and cue_ids is not None:
+                    delta = delta + self.cue_emb(cue_ids).float()
+                gen = (self.rope_bias.float() + delta).reshape(B, T, self.n_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
+        else:
+            delta = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(x)))
+            if self.cue_emb is not None and cue_ids is not None:
+                delta = delta + self.cue_emb(cue_ids)
+            gen = (self.rope_bias + delta).reshape(B, T, self.n_heads, self.n_blocks, 6).permute(0, 2, 3, 1, 4)
         if self.abelian_only:
             gen = gen * self._abelian_mask.to(dtype=gen.dtype, device=gen.device)
         return gen
