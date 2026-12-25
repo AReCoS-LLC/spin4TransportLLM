@@ -221,46 +221,40 @@ def make_fig3(wr: dict) -> None:
 
 def make_fig4(s4: dict, wr: dict, th: dict) -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.2, 3.85))
-    b3 = s4["bench3_tinystories_bpe"]["models"]
-    t2_lm = th["exp_t2_spin4_least_curvature"]["tinystories_bpe_curvature"]
-
-    # Panel (a): Real GPT-2 BPE TinyStories Val PPL (Honest Operating Boundary)
-    names = ["AbsPos\n(91.0k)", "RoPE\n(89.9k)", "Abelian\nSO(2)", "Spin(4)\nUnreg.", "Spin(4) +\nTaha Curv."]
-    ppls = [
-        b3["abs_tx"]["best_val_ppl_mean"],
-        b3["rope_tx"]["best_val_ppl_mean"],
-        b3["abelian_so2_tx"]["best_val_ppl_mean"],
-        b3["spin4_tx"]["best_val_ppl_mean"],
-        t2_lm["spin4_taha_curv"]["best_val_ppl_mean"],
-    ]
-    stds = [
-        b3["abs_tx"]["best_val_ppl_std"],
-        b3["rope_tx"]["best_val_ppl_std"],
-        b3["abelian_so2_tx"]["best_val_ppl_std"],
-        b3["spin4_tx"]["best_val_ppl_std"],
-        t2_lm["spin4_taha_curv"]["best_val_ppl_std"],
-    ]
-    cols = [SLATE, AMBER, "#475569", NAVY, TEAL]
-    bars = ax1.bar(np.arange(len(names)), ppls, 0.56, yerr=stds, capsize=3, color=cols, error_kw={"lw": 0.9})
-    for b, v, s in zip(bars, ppls, stds):
-        ax1.text(b.get_x() + b.get_width() / 2, v + s + 0.8, f"{v:.2f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
-    ax1.set_xticks(np.arange(len(names)))
-    ax1.set_xticklabels(names)
-    ax1.set_ylim(35, 60)
-    ax1.set_ylabel("Best Validation Perplexity (lower = better)")
-    ax1.set_title("(a) TinyStories GPT-2 BPE Perplexity (Honest Boundary)")
-    ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
-    ax1.set_axisbelow(True)
-
-    # Panel (b): Overhead Ratio Evolution from v0.1 CPU (7.80x) -> NVIDIA Tesla T4 124M Triton (1.32x)!
     gpu = json.loads((RES / "gpu_124m_benchmarks.json").read_text(encoding="utf-8"))
+
+    # Panel (a): Real 124M-Parameter Tesla T4 GPU WikiText-2 Validation PPL Curves (5 Models, Steps 100-400)
+    styles = [
+        ("alibi_tx", "ALiBi (500.8)", "#6366F1", "s", "--"),
+        ("abelian_so2_tx", "Abelian SO(2) (553.2)", SLATE, "^", "-."),
+        ("rope_tx", "RoPE (557.9)", AMBER, "o", "-"),
+        ("spin4_taha_curv", "Spin(4)+Taha (560.9)", TEAL, "D", "-"),
+        ("spin4_tx", "Spin(4) Unreg. (574.8)", CRIMSON, "v", ":"),
+    ]
+    for vk, lbl, col, mk, ls in styles:
+        pts = [c for c in gpu["results"][vk]["curve"] if c["step"] >= 100]
+        xs = [c["step"] for c in pts]
+        ys = [c["val_ppl"] for c in pts]
+        ax1.plot(xs, ys, label=lbl, color=col, marker=mk, linestyle=ls, linewidth=1.7, markersize=5.0)
+    ax1.set_xticks([100, 200, 300, 400])
+    ax1.set_xlim(85, 420)
+    ax1.set_ylim(470, 1120)
+    ax1.set_xlabel("Training Step (B=8, T=256, 819.2k WikiText-2 BPE Tokens)")
+    ax1.set_ylabel("Validation Perplexity (lower = better)")
+    ax1.set_title("(a) 124M Tesla T4 WikiText-2 Convergence (5 Models)")
+    ax1.grid(True, linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax1.set_axisbelow(True)
+    ax1.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.6)
+
+    # Panel (b): Wall-Clock Step Overhead vs RoPE from v0.1 CPU (7.80x) -> Tesla T4 124M E2E (1.51x)
     rope_tps = gpu["results"]["rope_tx"]["curve"][-1]["tok_per_s"]
     spin4_tps = gpu["results"]["spin4_tx"]["curve"][-1]["tok_per_s"]
+    taha_tps = gpu["results"]["spin4_taha_curv"]["curve"][-1]["tok_per_s"]
     e2e_ratio = rope_tps / spin4_tps
-    layer_ratio = gpu["triton_gpu_layer_benchmark"]["spin4_over_rope_ratio"]
+    taha_ratio = rope_tps / taha_tps
     b4 = s4["bench4_throughput_and_warmstart"]
-    knames = ["v0.1 Eager\nCPU", "v0.2 SDPA\nCPU", "T4 Triton\nAttn Layer", "T4 Triton\n124M E2E"]
-    kvals = [7.80, b4["eager_cpu_slowdown_ratio"], layer_ratio, round(e2e_ratio, 2)]
+    knames = ["v0.1 Eager\nCPU", "v0.2 SDPA\nCPU", "T4 124M\nSpin(4)+Taha", "T4 124M\nSpin(4) E2E"]
+    kvals = [7.80, b4["eager_cpu_slowdown_ratio"], round(taha_ratio, 2), round(e2e_ratio, 2)]
     kcols = [CRIMSON, AMBER, NAVY, TEAL]
     bars2 = ax2.bar(np.arange(len(knames)), kvals, 0.54, color=kcols)
     ax2.axhline(1.0, color="#0F172A", linestyle=":", linewidth=1.0, label="RoPE parity (1.0x)")
@@ -270,7 +264,7 @@ def make_fig4(s4: dict, wr: dict, th: dict) -> None:
     ax2.set_xticklabels(knames)
     ax2.set_ylim(0, 9.2)
     ax2.set_ylabel("Wall-Clock Step Overhead vs. RoPE (x)")
-    ax2.set_title("(b) Overhead Drop: CPU (7.8x) to Tesla T4 124M (1.32x)")
+    ax2.set_title(f"(b) Overhead Drop: CPU (7.8x) to T4 124M ({e2e_ratio:.2f}x)")
     ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
     ax2.set_axisbelow(True)
     ax2.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, edgecolor=LIGHT_GRID)
