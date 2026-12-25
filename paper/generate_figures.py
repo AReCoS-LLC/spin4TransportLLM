@@ -251,22 +251,28 @@ def make_fig4(s4: dict, wr: dict, th: dict) -> None:
     ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
     ax1.set_axisbelow(True)
 
-    # Panel (b): CPU Kernel Evolution & Exact SU(2) Lie-Adjoint Speedup
-    w3 = wr["bench_w3_lie_adjoint_backward"]["cpu_1thread_fwd_bwd_B4_H4_d64_T128"]
+    # Panel (b): Overhead Ratio Evolution from v0.1 CPU (7.80x) -> NVIDIA Tesla T4 124M Triton (1.32x)!
+    gpu = json.loads((RES / "gpu_124m_benchmarks.json").read_text(encoding="utf-8"))
+    rope_tps = gpu["results"]["rope_tx"]["curve"][-1]["tok_per_s"]
+    spin4_tps = gpu["results"]["spin4_tx"]["curve"][-1]["tok_per_s"]
+    e2e_ratio = rope_tps / spin4_tps
+    layer_ratio = gpu["triton_gpu_layer_benchmark"]["spin4_over_rope_ratio"]
     b4 = s4["bench4_throughput_and_warmstart"]
-    knames = ["v0.1 Eager\n(B16,T64)", "v0.2 Batched\nSDPA (-46.6%)", "Transport Eager\n(B4,T128)", "SU(2) Lie-Adjoint\n(-25.7%)"]
-    kvals = [592.96, b4["spin4_sdpa_fwd_bwd_ms"], w3["transport_eager_autograd_ms"], w3["transport_lie_adjoint_ms"]]
-    kcols = [CRIMSON, NAVY, SLATE, TEAL]
+    knames = ["v0.1 Eager\nCPU", "v0.2 SDPA\nCPU", "T4 Triton\nAttn Layer", "T4 Triton\n124M E2E"]
+    kvals = [7.80, b4["eager_cpu_slowdown_ratio"], layer_ratio, round(e2e_ratio, 2)]
+    kcols = [CRIMSON, AMBER, NAVY, TEAL]
     bars2 = ax2.bar(np.arange(len(knames)), kvals, 0.54, color=kcols)
+    ax2.axhline(1.0, color="#0F172A", linestyle=":", linewidth=1.0, label="RoPE parity (1.0x)")
     for b, v in zip(bars2, kvals):
-        ax2.text(b.get_x() + b.get_width() / 2, v + 12, f"{v:.1f} ms", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+        ax2.text(b.get_x() + b.get_width() / 2, v + 0.18, f"{v:.2f}x", ha="center", va="bottom", fontsize=8.2, fontweight="bold")
     ax2.set_xticks(np.arange(len(knames)))
     ax2.set_xticklabels(knames)
-    ax2.set_ylim(0, 680)
-    ax2.set_ylabel("1-Thread CPU Fwd+Bwd Latency (ms)")
-    ax2.set_title("(b) Engineering Speedups & Exact Lie-Adjoint Backward")
+    ax2.set_ylim(0, 9.2)
+    ax2.set_ylabel("Wall-Clock Step Overhead vs. RoPE (x)")
+    ax2.set_title("(b) Overhead Drop: CPU (7.8x) to Tesla T4 124M (1.32x)")
     ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
     ax2.set_axisbelow(True)
+    ax2.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, edgecolor=LIGHT_GRID)
 
     fig.tight_layout()
     fig.savefig(OUT / "fig4_lie_adjoint_and_tinystories.pdf", bbox_inches="tight")

@@ -13,7 +13,7 @@ Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@areco
 
 > **Mathematical Distinction:** $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ uses a **pair of independent unit quaternions** $(q_L, q_R) \in S^3 \times S^3$ covering 4D rotations — mathematically distinct from conventional rigid-body $\mathrm{SE}(3)$ dual quaternions ($\mathbb{H} + \varepsilon \mathbb{H},\; \varepsilon^2 = 0$).
 >
-> **Triton GPU Status:** Both forward (`_spin4_fused_fwd_kernel`) and backward (`_spin4_fused_bwd_kernel`) Triton SRAM kernels are **implemented reference kernels** in `python/spin4_transport/triton_kernel.py`; independent CUDA GPU throughput measurements are runnable at $0 cost via our 1-click [Google Colab T4 GPU Notebook](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb).
+> **Triton GPU Status (Verified on NVIDIA Tesla T4):** Both forward (`_spin4_fused_fwd_kernel`) and backward (`_spin4_fused_bwd_kernel`) Triton SRAM kernels were compiled and verified live on an NVIDIA Tesla T4 (`1.76e-06` FP32 fwd / `1.72e-05` FP32 bwd parity vs. PyTorch autograd), reducing end-to-end 124M Transformer overhead from `7.8×` CPU (v0.1) to **`1.32×` RoPE** (`1,999.1` vs. `2,645.4 tok/s`, `+7.7%` peak VRAM: `3,037.8 MB` vs. `2,820.5 MB`; raw JSON: [`benchmarks/results/gpu_124m_benchmarks.json`](benchmarks/results/gpu_124m_benchmarks.json)). Reproduce for $0 via our 1-click [Google Colab T4 GPU Notebook](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb).
 
 ![Spin(4) Transport LLM Overview](docs/banner.png)
 

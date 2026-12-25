@@ -459,7 +459,7 @@
             <table>
               <tbody>
                 <tr><td><strong>Exact SO(4) Double Cover</strong></td><td><code>spin4.py</code> &amp; <code>attention.py</code> &mdash; paired unit quaternions <code>(q<sub>L</sub>, q<sub>R</sub>) &isin; SU(2)<sub>L</sub>&times;SU(2)<sub>R</sub></code> (distinct from SE(3) dual quaternions), <code>3.33e-16</code> GPT-2 768d RoPE warm-start</td></tr>
-                <tr><td><strong>Exact Lie-Adjoint + Triton</strong></td><td><code>triton_kernel.py</code> &mdash; exact SU(2) reverse-<code>cumsum</code> backward (<code>1.24e-14</code> FP64 parity, <code>&minus;25.7%</code> CPU transport); <em>Triton forward/backward kernels are implemented reference kernels pending independent GPU benchmarks</em></td></tr>
+                <tr><td><strong>Exact Lie-Adjoint + Triton</strong></td><td><code>triton_kernel.py</code> &mdash; exact SU(2) reverse-<code>cumsum</code> backward (<code>1.24e-14</code> FP64 parity); <strong>verified on NVIDIA Tesla T4 GPU</strong> (<code>1.76e-06</code> fwd / <code>1.72e-05</code> bwd FP32 parity, <strong><code>1.32&times;</code> RoPE wall-clock at 124M scale</strong>: <code>1,999.1</code> vs <code>2,645.4 tok/s</code>)</td></tr>
                 <tr><td><strong>Taha&ndash;Hertz Curvature</strong></td><td><code>geodesic_curvature_energy()</code> &mdash; cuts steps to 90% syntax ID by <code>&minus;38.8%</code> vs RoPE</td></tr>
                 <tr><td><strong>Free GPU Repro</strong></td><td>1-click <a href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb">Colab T4 GPU notebook</a> (<code>benchmarks/gpu_scaling_124m.py</code>)</td></tr>
               </tbody>
@@ -828,21 +828,22 @@
           </div>
         </details>
 
-        <details class="tech-drawer">
-          <summary>Benchmark W3 &amp; 4 &mdash; Exact SU(2) Lie-Algebra Adjoint Backward, SDPA Latency &amp; Honest Operating Boundaries</summary>
+        <details class="tech-drawer" open>
+          <summary>Benchmark W3 &amp; GPU (v0.3.2) &mdash; Measured NVIDIA Tesla T4 124M + Fused Triton Fwd/Bwd &amp; Exact Lie-Adjoint Parity</summary>
           <div class="drawer-body">
             <table>
               <thead>
-                <tr><th>Benchmark (1-Thread CPU / FP64 Parity)</th><th>Measured Result</th><th>Engineering Note</th></tr>
+                <tr><th>Benchmark (NVIDIA Tesla T4 GPU + 1-Thread CPU / FP64 Parity)</th><th>Measured Result</th><th>Engineering Note</th></tr>
               </thead>
               <tbody>
-                <tr class="highlight"><td>Exact SU(2) Lie-Algebra Adjoint Backward Parity (FP64)</td><td><code>1.24e-14</code> (<code>gen</code>) / <code>8.88e-16</code> (<code>Q,K</code>)</td><td>Zero prefix-tree buffers saved; pure reverse <code>cumsum</code> + single-pass Triton SRAM backward kernel (<code>triton_kernel.py</code>)</td></tr>
-                <tr class="highlight"><td>Pure Transport Fwd+Bwd (<code>B=4, H=4, d=64, T=128</code>)</td><td><code>104.82 ms &rarr; 77.90 ms (&minus;25.7%)</code></td><td>Exact Lie-algebra reverse cumsum beats eager Hillis-Steele autograd on CPU</td></tr>
-                <tr><td>Standard <code>RoPE</code> vs <code>Spin(4)</code> v0.2 SDPA Block (<code>B=16, T=64</code>)</td><td><code>61.77 ms</code> vs <code>316.45 ms (5.12&times;)</code></td><td><code>&minus;46.6%</code> faster than v0.1 (<code>592.96 ms</code>); GPU scaling harness in <code>benchmarks/gpu_scaling_124m.py</code></td></tr>
+                <tr class="highlight"><td><strong>NVIDIA Tesla T4 Triton Fwd+Bwd Parity (FP32)</strong></td><td><code>1.76e-06</code> (fwd Q) / <code>1.72e-05</code> (bwd gen)</td><td>Both fused Triton SRAM kernels compiled &amp; verified live on Tesla T4 CUDA (<code>has_triton=true</code>)</td></tr>
+                <tr class="highlight"><td><strong>124M GPT-2 Scale End-to-End Throughput (Tesla T4, FP16)</strong></td><td><code>RoPE 2,645.4</code> vs <code>Spin(4) 1,999.1 tok/s</code> (<strong><code>1.32&times;</code></strong>)</td><td>Peak VRAM: <code>2,820.5 MB</code> (RoPE) vs <code>3,037.8 MB</code> (Spin(4), <code>+7.7%</code>); <code>spin4_taha_curv</code>: <code>1,978.2 tok/s</code> (<code>1.34&times;</code>)</td></tr>
+                <tr><td>Isolated Attention Layer (<code>B=4, H=12, d=768, T=256</code>, T4 FP16)</td><td><code>RoPE 2.843 ms</code> vs <code>Spin(4) Triton 9.179 ms (3.23&times;)</code></td><td>Drops to <code>1.32&times;</code> end-to-end across full 124M 12-layer Transformer; raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_124m_benchmarks.json"><code>gpu_124m_benchmarks.json</code></a></td></tr>
+                <tr><td>Exact SU(2) Lie-Algebra Adjoint Backward Parity (FP64)</td><td><code>1.24e-14</code> (<code>gen</code>) / <code>8.88e-16</code> (<code>Q,K</code>)</td><td>Zero prefix-tree buffers saved; pure reverse <code>cumsum</code> (<code>&minus;25.7%</code> CPU transport: <code>104.82 &rarr; 77.90 ms</code>)</td></tr>
                 <tr><td>GPT-2 124M (<code>d=768, H=12</code>) Warm-Start Fidelity</td><td><code>3.33e-16</code> (FP64)</td><td>Exact step-0 equivalence via <code>Spin4FrameTransportAttention.from_rope_weights</code></td></tr>
               </tbody>
             </table>
-            <p class="meta-note"><strong>Honest boundaries:</strong> Track 2 wrapper tools (Clifford <code>Cl(N,0)</code> reorganizer &amp; closed-loop <code>OrthogonalSubspaceFilter</code>) work immediately around existing pretrained LLMs with zero retraining. Track 3 <code>Spin(4)</code> attention results are small-scale CPU experiments (<code>45k&ndash;91k</code> params, 3 seeds) showing promising gains on selected structural-generalization tasks, pending 124M cloud-GPU runs. For an immediately deployable deterministic engineering/physics verifier, see <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a>.</p>
+            <p class="meta-note"><strong>Honest GPU note:</strong> Real Tesla T4 throughput, VRAM, and Triton FP32 parity are now independently measured and committed in <code>gpu_124m_benchmarks.json</code>. In that first T4 pass, default <code>N(0,1)</code> tied-embedding init caused FP16 logit overflow for all 4 models (including RoPE); standard GPT-2 <code>std=0.02</code> initialization is now fixed in <code>benchmarks/gpu_scaling_124m.py</code> for clean 124M validation perplexity curves on the next Colab run.</p>
           </div>
         </details>
         <!-- BENCHMARK_DRAWERS_END -->

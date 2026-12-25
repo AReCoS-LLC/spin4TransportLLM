@@ -1,0 +1,198 @@
+{
+  "config": {
+    "dataset": "wikitext2",
+    "d_model": 768,
+    "n_heads": 12,
+    "n_layers": 12,
+    "d_ff": 3072,
+    "bivector_rank": 16,
+    "seq_len": 256,
+    "batch_size": 4,
+    "steps": 200,
+    "eval_every": 50,
+    "lr": 0.0003,
+    "bf16": false,
+    "amp": true,
+    "curv_weight": 0.01,
+    "compile": false,
+    "variants": [
+      "rope_tx",
+      "abelian_so2_tx",
+      "spin4_tx",
+      "spin4_taha_curv"
+    ],
+    "save": "benchmarks/results/gpu_124m_benchmarks.json"
+  },
+  "device": "cuda",
+  "results": {
+    "rope_tx": {
+      "params": 123616512,
+      "curve": [
+        {
+          "step": 50,
+          "tokens_seen": 51200,
+          "wall_s": 18.76,
+          "tok_per_s": 2729.3,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 2820.5
+        },
+        {
+          "step": 100,
+          "tokens_seen": 102400,
+          "wall_s": 37.72,
+          "tok_per_s": 2714.4,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 2820.5
+        },
+        {
+          "step": 150,
+          "tokens_seen": 153600,
+          "wall_s": 57.27,
+          "tok_per_s": 2682.2,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 2820.5
+        },
+        {
+          "step": 200,
+          "tokens_seen": 204800,
+          "wall_s": 77.42,
+          "tok_per_s": 2645.4,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 2820.5
+        }
+      ]
+    },
+    "abelian_so2_tx": {
+      "params": 123998976,
+      "curve": [
+        {
+          "step": 50,
+          "tokens_seen": 51200,
+          "wall_s": 27.23,
+          "tok_per_s": 1880.5,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3033.3
+        },
+        {
+          "step": 100,
+          "tokens_seen": 102400,
+          "wall_s": 53.14,
+          "tok_per_s": 1926.8,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3033.3
+        },
+        {
+          "step": 150,
+          "tokens_seen": 153600,
+          "wall_s": 78.92,
+          "tok_per_s": 1946.3,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3033.3
+        },
+        {
+          "step": 200,
+          "tokens_seen": 204800,
+          "wall_s": 104.23,
+          "tok_per_s": 1964.8,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3033.3
+        }
+      ]
+    },
+    "spin4_tx": {
+      "params": 123998976,
+      "curve": [
+        {
+          "step": 50,
+          "tokens_seen": 51200,
+          "wall_s": 25.7,
+          "tok_per_s": 1992.3,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3037.8
+        },
+        {
+          "step": 100,
+          "tokens_seen": 102400,
+          "wall_s": 51.42,
+          "tok_per_s": 1991.3,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3037.8
+        },
+        {
+          "step": 150,
+          "tokens_seen": 153600,
+          "wall_s": 76.78,
+          "tok_per_s": 2000.6,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3037.8
+        },
+        {
+          "step": 200,
+          "tokens_seen": 204800,
+          "wall_s": 102.45,
+          "tok_per_s": 1999.1,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3037.8
+        }
+      ]
+    },
+    "spin4_taha_curv": {
+      "params": 123998976,
+      "curve": [
+        {
+          "step": 50,
+          "tokens_seen": 51200,
+          "wall_s": 25.89,
+          "tok_per_s": 1977.7,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3186.6
+        },
+        {
+          "step": 100,
+          "tokens_seen": 102400,
+          "wall_s": 51.76,
+          "tok_per_s": 1978.5,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3186.6
+        },
+        {
+          "step": 150,
+          "tokens_seen": 153600,
+          "wall_s": 77.65,
+          "tok_per_s": 1978.1,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3186.6
+        },
+        {
+          "step": 200,
+          "tokens_seen": 204800,
+          "wall_s": 103.53,
+          "tok_per_s": 1978.2,
+          "val_ppl": 485165195.41,
+          "peak_vram_mb": 3186.6
+        }
+      ]
+    }
+  },
+  "triton_gpu_layer_benchmark": {
+    "gpu": "Tesla T4",
+    "has_triton": true,
+    "triton_fp32_parity": {
+      "fwd_q_max_err_fp32": 1.7583370208740234e-06,
+      "bwd_gen_max_err_fp32": 1.71661376953125e-05,
+      "bwd_q_max_err_fp32": 1.6689300537109375e-06
+    },
+    "shape": {
+      "B": 4,
+      "H": 12,
+      "d_model": 768,
+      "T": 256,
+      "dtype": "float16"
+    },
+    "rope_fwd_bwd_ms": 2.843,
+    "rope_peak_vram_mb": 53.1,
+    "spin4_triton_fwd_bwd_ms": 9.179,
+    "spin4_peak_vram_mb": 99.3,
+    "spin4_over_rope_ratio": 3.229
+  }
+}

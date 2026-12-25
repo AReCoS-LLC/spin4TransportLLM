@@ -98,6 +98,25 @@ class GPTScaleLM(nn.Module):
         self.blocks = nn.ModuleList(blocks)
         self.ln_f = nn.LayerNorm(d_model)
         self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+        # Standard GPT-2 initialization (Radford et al. 2019): std=0.02 prevents tied-embedding
+        # logit variance blowup (d_model=768 -> std=27.7 under default N(0,1)) in FP16/BF16 AMP.
+        nn.init.normal_(self.tok_emb.weight, mean=0.0, std=0.02)
+        resid_std = 0.02 / math.sqrt(2.0 * n_layers)
+        for blk in self.blocks:
+            for name, mod in blk.named_modules():
+                if isinstance(mod, nn.Linear):
+                    if name.endswith("biv_up"):
+                        nn.init.zeros_(mod.weight)  # preserve exact step-0 RoPE equivalence!
+                    elif name.endswith("biv_down"):
+                        nn.init.orthogonal_(mod.weight)
+                    elif name.endswith("out_proj") or name.endswith("ff.2"):
+                        nn.init.normal_(mod.weight, mean=0.0, std=resid_std)
+                        if mod.bias is not None:
+                            nn.init.zeros_(mod.bias)
+                    else:
+                        nn.init.normal_(mod.weight, mean=0.0, std=0.02)
+                        if mod.bias is not None:
+                            nn.init.zeros_(mod.bias)
         # Weight tying (standard GPT-2 / Llama convention)
         self.lm_head.weight = self.tok_emb.weight
 
