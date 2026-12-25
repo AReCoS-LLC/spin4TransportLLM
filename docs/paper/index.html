@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models</title>
+  <meta name="description" content="Preprint by Ahmed Hussein, AReCoS LLC. DOI 10.5281/zenodo.25616980." />
+  <meta name="citation_title" content="Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models" />
+  <meta name="citation_author" content="Hussein, Ahmed" />
+  <meta name="citation_author_institution" content="AReCoS LLC" />
+  <meta name="citation_author_orcid" content="https://orcid.org/0000-0001-9182-7027" />
+  <meta name="citation_publication_date" content="2026/12/24" />
+  <meta name="citation_publisher" content="Zenodo" />
+  <meta name="citation_doi" content="10.5281/zenodo.25616980" />
+  <meta name="citation_language" content="en" />
+  <meta name="citation_abstract_html_url" content="https://arecos-llc.github.io/spin4TransportLLM/paper/" />
+  <meta name="citation_pdf_url" content="https://arecos-llc.github.io/spin4TransportLLM/paper/Spin4TransportLLM_Preprint_2026.pdf" />
+  <link rel="canonical" href="https://arecos-llc.github.io/spin4TransportLLM/paper/" />
+  <style>
+    body { margin: 0; background: #FFFFFF; color: #14212A; font: 16px/1.6 "Segoe UI", "IBM Plex Sans", Arial, sans-serif; }
+    main { max-width: 780px; margin: 0 auto; padding: 32px 20px 56px; }
+    header { border-bottom: 1px solid #B9C6CC; padding-bottom: 10px; margin-bottom: 28px; font-size: 14px; }
+    h1 { font-size: 27px; line-height: 1.3; margin: 0 0 14px; }
+    h2 { font-size: 18px; color: #1F4E9E; margin: 32px 0 8px; }
+    a { color: #1F4E9E; }
+    .meta { color: #4E5E69; margin: 4px 0; }
+    .pdf { display: inline-block; margin-top: 16px; padding: 9px 18px; background: #1F4E9E; color: #FFFFFF; text-decoration: none; border-radius: 3px; }
+    pre { background: #F4F5F7; border-left: 3px solid #1F4E9E; padding: 12px 14px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <header><a href="../">Project home</a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">Source code on GitHub</a></header>
+  <h1>Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models</h1>
+  <p class="meta"><strong>Ahmed Hussein</strong> (<a href="https://orcid.org/0000-0001-9182-7027">ORCID 0000-0001-9182-7027</a>), AReCoS LLC</p>
+  <p class="meta">Preprint, December 24, 2026 &middot; DOI: <a href="https://doi.org/10.5281/zenodo.25616980">10.5281/zenodo.25616980</a></p>
+  <a class="pdf" href="Spin4TransportLLM_Preprint_2026.pdf">Download the PDF</a>
+  <h2>Abstract</h2>
+  <p>Standard decoder-only Large Language Models (LLMs) waste training compute on noisy or structurally malformed inputs, rely on fixed-frequency Abelian SO(2) Rotary Positional Embeddings (RoPE) that cannot represent non-commutative nested clause transport, and search across unconstrained 50,000–250,000 token vocabularies during domain-specific inference. We present a unified geometric framework organized into two independent deployment paths.</p>
+  <p><strong>Path A (Zero-Retraining Orthogonal LLM Wrappers)</strong> operates directly around existing pretrained LLMs: (i) a deterministic closed-vocabulary Clifford Cl(N,0) schema reorganizer and corpus curator that solves minimum-inversion role recovery in 190.6 µs/sentence (211× faster than O(n!) search), achieving 100.0% scrambled recovery, 100.0% Agent↔Patient role-swap safety (vs. 0.0% across three conventional baselines), and 0.0% false garbage rejections on unseen valid English; and (ii) a control-theory closed-loop orthogonal Band-Pass and Notch subspace filter (paired with a Fisher-Rao Appellian formulation inspired by Taha's Principle of Minimum Pressure Gradient) enforcing exact Gram–Schmidt decoupling (≤ 2.90 × 10<sup>−16</sup>) across Syntax, Topic, and Distractor subspaces. On real pretrained GPT-2 (124M, zero retraining) across three independent domains (Thermodynamics/HVAC-R, Aerospace/Control, Biomedical/Clinical), the closed-loop filter cuts held-out in-topic perplexity by up to −15.2%, narrows the effective search beam exp(H) by −83.9% to −87.9%, and suppresses open-loop high-Q repetition ringing from 0.64–0.75 down to 0.03–0.06 at λ = 8, while our unrelated-prose audit clarifies when topic gating is required.</p>
+  <p><strong>Path B (Model-Training Architecture)</strong> generalizes Abelian SO(2) RoPE to non-commutative Spin(4) ≅ SU(2)<sub>L</sub> × SU(2)<sub>R</sub> → SO(4) paired unit-quaternion frame-transport attention (explicitly distinct from rigid-body SE(3) dual quaternions), with exact 3.33 × 10<sup>−16</sup> FP64 step-0 RoPE warm-start fidelity, an exact SU(2) Lie-algebra reverse-cumsum adjoint backward theorem (1.24 × 10<sup>−14</sup> FP64 gradient parity, −25.7% CPU transport latency, plus reference Triton forward/backward kernels), and Taha–Hertz discrete geodesic curvature regularization. Under strict parameter-matched Abelian ablations, non-commutative Spin(4) delivers 1.83× higher out-of-distribution (OOD) fronted-clause accuracy (45.3% vs. 24.8%), and adding Taha–Hertz curvature cuts training steps to 90% unseen accuracy by −38.8% vs. RoPE (60.0 → 36.7 steps) while halving OOD seed variance.</p>
+  <h2>Cite this paper</h2>
+  <pre>@misc{hussein2026spin4,
+  author    = {Hussein, Ahmed},
+  title     = {{Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models}},
+  year      = {2026},
+  month     = dec,
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25616980},
+  url       = {https://doi.org/10.5281/zenodo.25616980}
+}</pre>
+  <p class="meta">The paper is licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The source code has its own license; see the <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">repository</a>.</p>
+</main>
+</body>
+</html>
