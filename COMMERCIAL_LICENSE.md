@@ -1,6 +1,6 @@
 # AReCoS LLC Commercial & Enterprise License Agreement
 
-**Effective Software:** `spin4TransportLLM` (`spin4-transport-llm` v0.3.1+ — Two Independent Product Paths: **Path A: Orthogonal LLM Wrappers** for teams deploying existing pretrained LLMs without retraining, and **Path B: Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Paired Unit-Quaternion Frame-Transport Attention** for model-training teams)  
+**Effective Software:** `spin4TransportLLM` (`spin4-transport-llm` v0.5.0 — Two Independent Product Paths: **Path A: Orthogonal LLM Wrappers** for teams deploying existing pretrained LLMs without retraining, and **Path B: Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Paired Unit-Quaternion Frame-Transport Attention** for model-training teams)  
 **Licensor:** AReCoS LLC (Ahmed Hussein) · [https://arecos.net](https://arecos.net) · [`info@arecos.net`](mailto:info@arecos.net)  
 **License Model:** Dual License — `AGPL-3.0-only OR Commercial`
 
@@ -25,7 +25,7 @@ Designed specifically for teams **training, continually pretraining, or fine-tun
 
 | Architecture Track | Scope & Concrete Deliverables | Licensing |
 | :--- | :--- | :---: |
-| **Open-Source / Academic** | GNU AGPL-3.0 (`LICENSE`), PyTorch `Spin4FrameTransportAttention` / `Spin4TransformerBlock`, exact $\mathrm{SU}(2)$ Lie-algebra adjoint backward pass, implemented Triton reference forward/backward kernels *(pending independent GPU benchmark measurements)*, and `benchmarks/gpu_scaling_124m.py`. | **Free (AGPL-3.0)** |
+| **Open-Source / Academic** | GNU AGPL-3.0 (`LICENSE`), PyTorch `Spin4FrameTransportAttention` / `Spin4TransformerBlock`, direct-sum hybrid `n_spin4_heads`, $O(1)$ `Spin4KVCache`, exact $\mathrm{SU}(2)$ Lie-algebra adjoint backward pass, arbitrary-length (`T > 2048 -> 128K+`) Triton forward/backward kernels (verified live on NVIDIA Tesla T4 GPU: `1.76e-06` fwd / `1.72e-05` bwd FP32 parity, 5-model 124M WikiText-2 convergence), and `benchmarks/gpu_scaling_124m.py`. | **Free (AGPL-3.0)** |
 | **Paid Architectural Evaluation Pilot** | (1) Mutual NDA + RoPE-to-$\mathrm{Spin}(4)$ warm-start wiring (`3.33e-16` FP64 step-0 parity) into Megatron, TorchTitan, or Hugging Face; (2) Strict parameter-matched GPU scaling comparison (`RoPE` vs. `Abelian SO(2)` vs. `Spin(4)` + Taha–Hertz least-curvature); (3) Go/no-go report on tokens-to-loss, OOD structural benchmarks, and measured GPU throughput. | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Paid%20Architectural%20Evaluation%20Pilot)** |
 | **Commercial / Enterprise Architecture License** | Closed-source pretraining, proprietary fine-tuning, API serving, IP/patent coverage, and custom Triton/CUDA kernel optimization. | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Commercial%20Enterprise%20License)** |
 
