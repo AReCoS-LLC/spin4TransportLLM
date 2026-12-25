@@ -102,8 +102,113 @@ class DecouplingAudit:
         }
 
 
+@dataclass(frozen=True)
+class TopicGateCalibration:
+    """Leave-one-out Fisher LDA calibration for zero-oracle orthogonal energy-ratio topic gating.
+
+    Uses the rank-normalized log-F-ratio between the orthogonal topic passband ``U_top``
+    and the syntax passband ``U_syn``:
+
+        l(z_hat) = log( (||U_top^T z_hat||^2 / r_top + eps) / (||U_syn^T z_hat||^2 / r_syn + eps) )
+
+    Calibrated strictly via leave-one-out on the anchor profiles ``(M_syn, M_top)`` passed to
+    ``fit_from_logit_profiles`` (zero dictionaries, zero test-set peeking, zero magic constants).
+    Under homoscedastic Gaussian moments ``(mu_0, mu_1, s_p^2)``, the exact Bayes posterior
+    probability of being in-topic is:
+
+        g_topic = sigmoid( ((mu_1 - mu_0) / s_p^2) * (l_bar - (mu_0 + mu_1) / 2) ).
+    """
+
+    midpoint: float
+    slope: float
+    mu_syn: float
+    mu_top: float
+    sigma_pooled: float
+    separation_d_prime: float
+    loo_syn_scores: Tuple[float, ...]
+    loo_top_scores: Tuple[float, ...]
+
+    def to_dict(self) -> Dict:
+        return {
+            "midpoint": self.midpoint,
+            "slope": self.slope,
+            "mu_syn": self.mu_syn,
+            "mu_top": self.mu_top,
+            "sigma_pooled": self.sigma_pooled,
+            "separation_d_prime": self.separation_d_prime,
+            "loo_syn_scores": list(self.loo_syn_scores),
+            "loo_top_scores": list(self.loo_top_scores),
+        }
+
+
+def _sigmoid(x: float) -> float:
+    xc = max(min(float(x), 60.0), -60.0)
+    return 1.0 / (1.0 + math.exp(-xc))
+
+
+def _rank_norm_log_f_ratio(z_hat: np.ndarray, U_syn: np.ndarray, U_top: np.ndarray, eps: float = 1e-12) -> float:
+    """Compute dimension-normalized log-energy ratio log(e_bar_top / e_bar_syn)."""
+    r_s = max(int(U_syn.shape[1]), 1)
+    r_t = max(int(U_top.shape[1]), 1)
+    e_s = float(np.sum((U_syn.T @ z_hat) ** 2)) / r_s if U_syn.size else 0.0
+    e_t = float(np.sum((U_top.T @ z_hat) ** 2)) / r_t if U_top.size else 0.0
+    return math.log((e_t + eps) / (e_s + eps))
+
+
+def _calibrate_topic_gate_loo(
+    M_syn: np.ndarray,
+    M_top: np.ndarray,
+    syntax_rank: int,
+    topic_rank: int,
+) -> Optional[TopicGateCalibration]:
+    """Compute unbiased leave-one-out Fisher LDA parameters strictly from anchor profiles."""
+    m_s = M_syn.shape[1]
+    m_t = M_top.shape[1]
+    if m_s < 2 or m_t < 2:
+        return None
+    loo_syn: List[float] = []
+    for i in range(m_s):
+        sub_syn = np.delete(M_syn, i, axis=1)
+        Us = orthonormal_basis(sub_syn, rank=min(syntax_rank, sub_syn.shape[1]))
+        Ut = gram_schmidt_perp(M_top, Us, rank=min(topic_rank, m_t))
+        if Us.shape[1] == 0 or Ut.shape[1] == 0:
+            return None
+        loo_syn.append(_rank_norm_log_f_ratio(M_syn[:, i], Us, Ut))
+
+    Us_full = orthonormal_basis(M_syn, rank=min(syntax_rank, m_s))
+    loo_top: List[float] = []
+    for j in range(m_t):
+        sub_top = np.delete(M_top, j, axis=1)
+        Ut = gram_schmidt_perp(sub_top, Us_full, rank=min(topic_rank, sub_top.shape[1]))
+        if Us_full.shape[1] == 0 or Ut.shape[1] == 0:
+            return None
+        loo_top.append(_rank_norm_log_f_ratio(M_top[:, j], Us_full, Ut))
+
+    mu0 = float(np.mean(loo_syn))
+    mu1 = float(np.mean(loo_top))
+    v0 = float(np.var(loo_syn, ddof=1))
+    v1 = float(np.var(loo_top, ddof=1))
+    vp = ((m_s - 1) * v0 + (m_t - 1) * v1) / float(m_s + m_t - 2)
+    sp = math.sqrt(max(vp, 1e-12))
+    slope = (mu1 - mu0) / max(vp, 1e-6)
+    mid = 0.5 * (mu0 + mu1)
+    d_prime = (mu1 - mu0) / sp
+    return TopicGateCalibration(
+        midpoint=mid,
+        slope=slope,
+        mu_syn=mu0,
+        mu_top=mu1,
+        sigma_pooled=sp,
+        separation_d_prime=d_prime,
+        loo_syn_scores=tuple(loo_syn),
+        loo_top_scores=tuple(loo_top),
+    )
+
+
 class OrthogonalSubspaceFilter:
-    """Syntax-protected Band-Pass + Gram-Schmidt Notch filter with closed-loop damping."""
+    """Syntax-protected Band-Pass + Gram-Schmidt Notch filter with closed-loop damping
+    and optional zero-oracle orthogonal energy-ratio topic-gate routing.
+    """
 
     def __init__(
         self,
@@ -120,6 +225,8 @@ class OrthogonalSubspaceFilter:
         k_osc: float = 3.0,
         k_visc: float = 1.25,
         window: int = 12,
+        topic_gate: Optional[TopicGateCalibration] = None,
+        enable_topic_gate: bool = False,
     ) -> None:
         self.U_syn = np.asarray(U_syn, dtype=np.float64)
         self.U_top = np.asarray(U_top, dtype=np.float64)
@@ -133,6 +240,8 @@ class OrthogonalSubspaceFilter:
         self.k_osc = float(k_osc)
         self.k_visc = float(k_visc)
         self.window = int(window)
+        self.topic_gate = topic_gate
+        self.enable_topic_gate = bool(enable_topic_gate)
 
     @classmethod
     def fit_from_logit_profiles(
@@ -151,13 +260,17 @@ class OrthogonalSubspaceFilter:
         k_osc: float = 3.0,
         k_visc: float = 1.25,
         window: int = 12,
+        enable_topic_gate: bool = False,
     ) -> "OrthogonalSubspaceFilter":
-        """Fit exact Gram-Schmidt decoupled passband/stopband directions from logit vectors."""
+        """Fit exact Gram-Schmidt decoupled passband/stopband directions & LOO topic gate."""
         M_syn = np.stack([_normalize_profile(z) for z in syntax_logits], axis=1)
         M_top = np.stack([_normalize_profile(z) for z in topic_logits], axis=1)
 
-        U_syn = orthonormal_basis(M_syn, rank=min(syntax_rank, M_syn.shape[1]))
-        U_top = gram_schmidt_perp(M_top, U_syn, rank=topic_rank or M_top.shape[1])
+        eff_syn_rank = min(syntax_rank, M_syn.shape[1])
+        eff_top_rank = topic_rank or M_top.shape[1]
+        U_syn = orthonormal_basis(M_syn, rank=eff_syn_rank)
+        U_top = gram_schmidt_perp(M_top, U_syn, rank=eff_top_rank)
+        gate_cal = _calibrate_topic_gate_loo(M_syn, M_top, eff_syn_rank, eff_top_rank)
 
         topic_mean = M_top.mean(axis=1)
         topic_dir = topic_mean - U_syn @ (U_syn.T @ topic_mean)
@@ -192,6 +305,8 @@ class OrthogonalSubspaceFilter:
             k_osc=k_osc,
             k_visc=k_visc,
             window=window,
+            topic_gate=gate_cal,
+            enable_topic_gate=enable_topic_gate,
         )
 
     @classmethod
@@ -208,6 +323,102 @@ class OrthogonalSubspaceFilter:
         top_z = [logit_fn(p) for p in topic_prompts]
         not_z = [logit_fn(p) for p in notch_prompts] if notch_prompts else None
         return cls.fit_from_logit_profiles(syn_z, top_z, not_z, **kwargs)
+
+    def with_topic_gate(self, enabled: bool = True) -> "OrthogonalSubspaceFilter":
+        """Return a copy with zero-oracle topic-gate routing enabled or disabled."""
+        return OrthogonalSubspaceFilter(
+            U_syn=self.U_syn,
+            U_top=self.U_top,
+            U_not=self.U_not,
+            topic_pass_gain=self.topic_pass_gain,
+            notch_stop_gain=self.notch_stop_gain,
+            lam_pass=self.lam_pass,
+            lam_notch=self.lam_notch,
+            closed_loop=self.closed_loop,
+            h_ref=self.h_ref,
+            k_osc=self.k_osc,
+            k_visc=self.k_visc,
+            window=self.window,
+            topic_gate=self.topic_gate,
+            enable_topic_gate=enabled,
+        )
+
+    def subspace_energies(self, logits: np.ndarray) -> Dict[str, float]:
+        """Compute exact orthogonal projection energies onto U_syn, U_top, and U_not."""
+        zh = _normalize_profile(logits)
+        e_syn = float(np.sum((self.U_syn.T @ zh) ** 2)) if self.U_syn.size else 0.0
+        e_top = float(np.sum((self.U_top.T @ zh) ** 2)) if self.U_top.size else 0.0
+        e_not = float(np.sum((self.U_not.T @ zh) ** 2)) if self.U_not.size else 0.0
+        r_s = max(int(self.U_syn.shape[1]), 1)
+        r_t = max(int(self.U_top.shape[1]), 1)
+        return {
+            "e_syn": e_syn,
+            "e_top": e_top,
+            "e_not": e_not,
+            "e_syn_per_dim": e_syn / r_s,
+            "e_top_per_dim": e_top / r_t,
+            "energy_ratio": e_top / (e_top + e_syn + 1e-12),
+            "log_f_ratio": _rank_norm_log_f_ratio(zh, self.U_syn, self.U_top),
+        }
+
+    def log_energy_ratio(self, logits: np.ndarray) -> float:
+        """Return rank-normalized log-F-ratio log((||U_top^T z_hat||^2 / r_top) / (||U_syn^T z_hat||^2 / r_syn))."""
+        zh = _normalize_profile(logits)
+        return _rank_norm_log_f_ratio(zh, self.U_syn, self.U_top)
+
+    def topic_gate_score(
+        self,
+        logits: Optional[np.ndarray] = None,
+        *,
+        context_logits: Optional[Sequence[np.ndarray]] = None,
+        context_log_f_mean: Optional[float] = None,
+    ) -> float:
+        """Compute zero-oracle Bayes posterior topic gate ``g_topic in [0, 1]``.
+
+        Accepts either a single logit vector ``logits``, a causal prompt sequence of logit
+        vectors ``context_logits``, or a streaming mean log-F-ratio ``context_log_f_mean``.
+        """
+        if self.topic_gate is None or self.topic_gate.slope <= 0.0:
+            return 1.0
+        if context_log_f_mean is not None:
+            l_bar = float(context_log_f_mean)
+        elif context_logits is not None and len(context_logits) > 0:
+            l_bar = float(np.mean([self.log_energy_ratio(z) for z in context_logits]))
+        elif logits is not None:
+            l_bar = self.log_energy_ratio(logits)
+        else:
+            raise ValueError("Provide logits, context_logits, or context_log_f_mean.")
+        return _sigmoid(self.topic_gate.slope * (l_bar - self.topic_gate.midpoint))
+
+    def compute_causal_topic_gates(self, logits_seq: np.ndarray) -> np.ndarray:
+        """Compute strictly causal prefix topic gates ``g_topic[t] in [0, 1]`` from ``logits_seq[:t+1]``.
+
+        Zero lookahead: at position ``t``, ``g_topic[t]`` depends solely on the running mean
+        of the rank-normalized log-F-ratio across steps ``0..t``.
+        """
+        arr = np.asarray(logits_seq, dtype=np.float64)
+        T = arr.shape[0]
+        if self.topic_gate is None or self.topic_gate.slope <= 0.0:
+            return np.ones((T,), dtype=np.float64)
+        gates = np.empty((T,), dtype=np.float64)
+        running_sum = 0.0
+        for t in range(T):
+            running_sum += self.log_energy_ratio(arr[t])
+            gates[t] = self.topic_gate_score(context_log_f_mean=running_sum / float(t + 1))
+        return gates
+
+    def _resolve_topic_gate(
+        self,
+        logits: np.ndarray,
+        *,
+        topic_gate_override: Optional[float] = None,
+        context_log_f_mean: Optional[float] = None,
+    ) -> float:
+        if topic_gate_override is not None:
+            return float(np.clip(topic_gate_override, 0.0, 1.0))
+        if not self.enable_topic_gate or self.topic_gate is None or self.topic_gate.slope <= 0.0:
+            return 1.0
+        return self.topic_gate_score(logits, context_log_f_mean=context_log_f_mean)
 
     def verify_decoupling(self, tol: float = 1e-11) -> DecouplingAudit:
         """Strictly verify mutual orthogonality ||U_i^T U_j||_F < tol across all 3 subspaces."""
@@ -227,10 +438,18 @@ class OrthogonalSubspaceFilter:
         self,
         logits: np.ndarray,
         recent_token_ids: Optional[Sequence[int]] = None,
+        *,
+        topic_gate_override: Optional[float] = None,
+        context_log_f_mean: Optional[float] = None,
     ) -> Tuple[float, float, float, float]:
-        """Compute closed-loop (lam_pass_eff, lam_notch_eff, eta_H, e_osc)."""
+        """Compute closed-loop (lam_pass_eff, lam_notch_eff, eta_H, e_osc) scaled by g_topic."""
+        g_topic = self._resolve_topic_gate(
+            logits,
+            topic_gate_override=topic_gate_override,
+            context_log_f_mean=context_log_f_mean,
+        )
         if not self.closed_loop:
-            return self.lam_pass, self.lam_notch, 1.0, 0.0
+            return g_topic * self.lam_pass, g_topic * self.lam_notch, 1.0, 0.0
 
         h0, _ = shannon_entropy_and_eff_vocab(logits)
         eta_h = float(np.clip((h0 - self.h_ref) / (h0 + 1e-12), 0.0, 1.0))
@@ -241,21 +460,33 @@ class OrthogonalSubspaceFilter:
             e_osc = 1.0 - (len(set(tail)) / float(len(tail)))
 
         damp = math.exp(-self.k_osc * e_osc)
-        lam_p_eff = self.lam_pass * eta_h * damp
-        lam_n_eff = self.lam_notch * eta_h
+        lam_p_eff = g_topic * self.lam_pass * eta_h * damp
+        lam_n_eff = g_topic * self.lam_notch * eta_h
         return lam_p_eff, lam_n_eff, eta_h, e_osc
 
     def filter_logits(
         self,
         logits: np.ndarray,
         recent_token_ids: Optional[Sequence[int]] = None,
+        *,
+        topic_gate_override: Optional[float] = None,
+        context_log_f_mean: Optional[float] = None,
     ) -> np.ndarray:
-        """Apply syntax-protected Band-Pass + Notch filtering to a 1D logit vector R^V."""
+        """Apply syntax-protected Band-Pass + Notch filtering scaled by ``g_topic in [0, 1]``."""
         z = np.asarray(logits, dtype=np.float64)
-        lam_p, lam_n, _, _ = self.effective_gains(z, recent_token_ids)
+        g_topic = self._resolve_topic_gate(
+            z,
+            topic_gate_override=topic_gate_override,
+            context_log_f_mean=context_log_f_mean,
+        )
+        lam_p, lam_n, _, _ = self.effective_gains(
+            z,
+            recent_token_ids,
+            topic_gate_override=g_topic,
+        )
         out = z + lam_p * self.topic_pass_gain - lam_n * self.notch_stop_gain
 
-        if self.closed_loop and recent_token_ids and self.k_visc > 0.0:
+        if self.closed_loop and recent_token_ids and self.k_visc > 0.0 and g_topic > 0.0:
             tail = list(recent_token_ids)[-self.window:]
             counts: Dict[int, int] = {}
             for tid in tail:
@@ -266,21 +497,53 @@ class OrthogonalSubspaceFilter:
                 g_p = float(self.topic_pass_gain[tid])
                 if g_p > 0.0:
                     # Viscoelastic damping acts ONLY on passband tokens (syntax g_p == 0 untouched!)
-                    out[tid] -= self.k_visc * self.lam_pass * g_p * float(cnt)
+                    out[tid] -= g_topic * self.k_visc * self.lam_pass * g_p * float(cnt)
         return out
 
-    def as_torch_logits_processor(self):
-        """Return a HuggingFace `transformers.LogitsProcessor`-compatible callable."""
+    def as_torch_logits_processor(self, *, use_topic_gate: Optional[bool] = None):
+        """Return a HuggingFace `transformers.LogitsProcessor`-compatible callable.
+
+        When topic gating is active, tracks a strictly causal running mean of each sequence's
+        log-F-ratio across generation steps (automatically reset when a new shorter prompt arrives).
+        """
         import torch
 
         parent = self
+        gate_on = parent.enable_topic_gate if use_topic_gate is None else bool(use_topic_gate)
 
         class _Spin4SubspaceLogitsProcessor:
+            def __init__(self) -> None:
+                self._sum_l: Dict[int, float] = {}
+                self._cnt_l: Dict[int, int] = {}
+                self._last_len: Dict[int, int] = {}
+
+            def reset(self) -> None:
+                self._sum_l.clear()
+                self._cnt_l.clear()
+                self._last_len.clear()
+
             def __call__(self, input_ids: torch.Tensor, scores: torch.Tensor) -> torch.Tensor:
                 out = scores.clone()
                 for b in range(scores.shape[0]):
+                    z_np = scores[b].detach().cpu().numpy()
                     recent = input_ids[b].tolist() if input_ids is not None else None
-                    filt = parent.filter_logits(scores[b].detach().cpu().numpy(), recent_token_ids=recent)
+                    g_val: Optional[float] = None
+                    if gate_on and parent.topic_gate is not None and parent.topic_gate.slope > 0.0:
+                        seq_len = len(recent) if recent is not None else 0
+                        if b not in self._last_len or seq_len <= self._last_len[b]:
+                            self._sum_l[b] = 0.0
+                            self._cnt_l[b] = 0
+                        self._last_len[b] = seq_len
+                        self._sum_l[b] += parent.log_energy_ratio(z_np)
+                        self._cnt_l[b] += 1
+                        g_val = parent.topic_gate_score(
+                            context_log_f_mean=self._sum_l[b] / float(self._cnt_l[b])
+                        )
+                    filt = parent.filter_logits(
+                        z_np,
+                        recent_token_ids=recent,
+                        topic_gate_override=g_val if gate_on else 1.0,
+                    )
                     out[b] = torch.from_numpy(filt).to(device=scores.device, dtype=scores.dtype)
                 return out
 
@@ -304,13 +567,10 @@ class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
             max_{lam}  w^T G_t lam  -  (1 / (2*beta)) * lam^T G_t lam  -  (gamma / 2) * ||lam||^2
         whose exact closed-form first-principles KKT solution is the Wiener-Taha gain:
             (G_t + beta * gamma * I) lam*(t) = beta * G_t w
-            dz*(t) = B @ lam*(t).
+            dz*(t) = g_topic * (B @ lam*(t)).
 
-    All four operating regimes emerge automatically from this single closed-form law:
-      1. Confident syntax tokens (sharp p_t -> G_t -> 0)       => lam*(t) -> 0 (zero syntax harm).
-      2. Unrelated general-English prose (low topic var G_t)   => lam*(t) -> 0 (minimal unrelated degradation).
-      3. High-Q repetition onset (collapsed p_t -> G_t -> 0)   => lam*(t) -> 0 (automatic anti-ringing).
-      4. Uncertain in-topic technical steps (high G_t)         => lam*(t) -> beta * w (full band-pass focus).
+    With optional zero-oracle topic-gate routing ``g_topic in [0, 1]`` from the prompt's
+    orthogonal energy ratio, unrelated neutral-English prose stays near raw LLM perplexity.
     """
 
     def __init__(
@@ -326,6 +586,8 @@ class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
         gamma: float = 0.008,
         k_visc: float = 1.25,
         window: int = 12,
+        topic_gate: Optional[TopicGateCalibration] = None,
+        enable_topic_gate: bool = False,
     ) -> None:
         super().__init__(
             U_syn=U_syn,
@@ -338,6 +600,8 @@ class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
             closed_loop=True,
             k_visc=k_visc,
             window=window,
+            topic_gate=topic_gate,
+            enable_topic_gate=enable_topic_gate,
         )
         self.lam_pass_max = float(lam_pass_max)
         self.lam_notch_max = float(lam_notch_max)
@@ -361,7 +625,9 @@ class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
         gamma: float = 0.008,
         k_visc: float = 1.25,
         window: int = 12,
+        enable_topic_gate: Optional[bool] = None,
     ) -> "TahaGaussLeastCurvatureFilter":
+        gate_on = base.enable_topic_gate if enable_topic_gate is None else bool(enable_topic_gate)
         return cls(
             U_syn=base.U_syn,
             U_top=base.U_top,
@@ -373,6 +639,8 @@ class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
             gamma=gamma,
             k_visc=k_visc,
             window=window,
+            topic_gate=base.topic_gate,
+            enable_topic_gate=gate_on,
         )
 
     def solve_appellian_step(self, logits: np.ndarray) -> Tuple[np.ndarray, float, np.ndarray]:
@@ -404,13 +672,21 @@ class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
         self,
         logits: np.ndarray,
         recent_token_ids: Optional[Sequence[int]] = None,
+        *,
+        topic_gate_override: Optional[float] = None,
+        context_log_f_mean: Optional[float] = None,
     ) -> np.ndarray:
-        """Apply exact Fisher-Rao Taha-Gauss Least-Curvature steering + passband damping."""
+        """Apply exact Fisher-Rao Taha-Gauss steering scaled by ``g_topic`` + passband damping."""
         z = np.asarray(logits, dtype=np.float64)
+        g_topic = self._resolve_topic_gate(
+            z,
+            topic_gate_override=topic_gate_override,
+            context_log_f_mean=context_log_f_mean,
+        )
         dz, _, lam_star = self.solve_appellian_step(z)
-        out = z + dz
+        out = z + g_topic * dz
 
-        if recent_token_ids and self.k_visc > 0.0:
+        if recent_token_ids and self.k_visc > 0.0 and g_topic > 0.0:
             tail = list(recent_token_ids)[-self.window:]
             counts: Dict[int, int] = {}
             for tid in tail:
@@ -421,5 +697,5 @@ class TahaGaussLeastCurvatureFilter(OrthogonalSubspaceFilter):
             for tid, cnt in counts.items():
                 g_p = float(self.topic_pass_gain[tid])
                 if g_p > 0.0:
-                    out[tid] -= self.k_visc * max(lam_p_eff, 0.5) * g_p * float(cnt)
+                    out[tid] -= g_topic * self.k_visc * max(lam_p_eff, 0.5) * g_p * float(cnt)
         return out

@@ -195,6 +195,80 @@ class TestCliffordSentenceReorganizer(unittest.TestCase):
         self.assertEqual(summary["counts"]["GARBAGE_REJECTED"], 2)
         self.assertEqual(summary["curated_clean_count"], 3)
 
+    def test_negation_valid_recovery_and_agreement_rotor(self) -> None:
+        # 1. Valid negation forms preserve exact negation tokens & governed head scope
+        r_not = self.reorg.reorganize("John does not drink the water".split())
+        self.assertEqual(r_not.status, "VALID_AS_IS")
+        self.assertEqual(r_not.negation_tokens, ("not",))
+        self.assertEqual(r_not.negation_scope[0]["operator"], "not")
+        self.assertEqual(r_not.negation_scope[0]["target_token"], "drink")
+
+        r_never = self.reorg.reorganize("Maryam never sleeps in the night".split())
+        self.assertEqual(r_never.status, "VALID_AS_IS")
+        self.assertEqual(r_never.negation_tokens, ("never",))
+        self.assertEqual(r_never.negation_scope[0]["target_token"], "sleeps")
+
+        r_no = self.reorg.reorganize("The pump sends no water to the tank".split())
+        self.assertEqual(r_no.status, "VALID_AS_IS")
+        self.assertEqual(r_no.negation_tokens, ("no",))
+        self.assertEqual(r_no.negation_scope[0]["target_role"], "Fluid")
+        self.assertEqual(r_no.negation_scope[0]["target_token"], "water")
+
+        # 2. Scrambled negation sentences recover uniquely without dropping negation
+        r_scr_not = self.reorg.reorganize("John water the not does drink".split())
+        self.assertEqual(r_scr_not.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r_scr_not.canonical_tokens, ("John", "does", "not", "drink", "the", "water"))
+        self.assertEqual(r_scr_not.negation_tokens, ("not",))
+
+        r_scr_nev = self.reorg.reorganize("John water never the drinks".split())
+        self.assertEqual(r_scr_nev.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r_scr_nev.canonical_tokens, ("John", "never", "drinks", "the", "water"))
+        self.assertEqual(r_scr_nev.negation_tokens, ("never",))
+
+        r_scr_no = self.reorg.reorganize("John drinks water no".split())
+        self.assertEqual(r_scr_no.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r_scr_no.canonical_tokens, ("John", "drinks", "no", "water"))
+        self.assertEqual(r_scr_no.negation_tokens, ("no",))
+
+        # 3. Do-support negation agreement rotor: aux inflection + base lexical verb
+        r_agr1 = self.reorg.reorganize("John do not drinks the water".split())
+        self.assertEqual(r_agr1.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r_agr1.canonical_tokens, ("John", "does", "not", "drink", "the", "water"))
+        self.assertEqual(r_agr1.negation_tokens, ("not",))
+        self.assertEqual(len(r_agr1.agreement_repairs), 2)
+
+        r_agr2 = self.reorg.reorganize("They does not drinks the water".split())
+        self.assertEqual(r_agr2.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r_agr2.canonical_tokens, ("They", "do", "not", "drink", "the", "water"))
+        self.assertEqual(r_agr2.negation_tokens, ("not",))
+
+        r_agr3 = self.reorg.reorganize("Maryam never sleep in the night".split())
+        self.assertEqual(r_agr3.status, "REORGANIZED_UNIQUE")
+        self.assertEqual(r_agr3.canonical_tokens, ("Maryam", "never", "sleeps", "in", "the", "night"))
+
+    def test_negation_scope_ambiguity_blocks_silent_polarity_flip(self) -> None:
+        # "no" could negate Subject ("no dog chased cat") OR Object ("dog chased no cat")!
+        r_amb_person = self.reorg.reorganize("no dog cat chased".split())
+        self.assertEqual(r_amb_person.status, "AMBIGUOUS_CANDIDATES")
+        self.assertIsNone(r_amb_person.canonical_tokens)
+        self.assertEqual(r_amb_person.llm_flag, "FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM")
+        self.assertEqual(r_amb_person.negation_tokens, ("no",))
+
+        # Engineering domain: "no pump sends the water to the tank" vs "the pump sends no water to the tank"
+        r_amb_eng = self.reorg.reorganize("pump the water no sends to the tank".split())
+        self.assertEqual(r_amb_eng.status, "AMBIGUOUS_CANDIDATES")
+        self.assertIsNone(r_amb_eng.canonical_tokens)
+        self.assertEqual(r_amb_eng.llm_flag, "FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM")
+        self.assertEqual(r_amb_eng.negation_tokens, ("no",))
+
+        # Already-scoped valid sentences MUST preserve which noun `no` governs
+        r_subj = self.reorg.reorganize("no dog chased Mary".split())
+        self.assertEqual(r_subj.status, "VALID_AS_IS")
+        self.assertEqual(r_subj.negation_scope[0]["target_token"], "dog")
+        r_obj = self.reorg.reorganize("John chased no Mary".split())
+        self.assertEqual(r_obj.status, "VALID_AS_IS")
+        self.assertEqual(r_obj.negation_scope[0]["target_token"], "mary")
+
 
 if __name__ == "__main__":
     unittest.main()

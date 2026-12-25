@@ -78,6 +78,9 @@ DEFAULT_LEXICON: Dict[str, List[str]] = {
     "up": ["Particle"], "down": ["Particle"], "out": ["Particle"],
     "off": ["Particle"], "away": ["Particle"], "back": ["Particle"],
     "the": ["Det"], "a": ["Det"], "an": ["Det"], "this": ["Det"], "that": ["Det"], "my": ["Det"], "her": ["Det"], "his": ["Det"],
+    # Negation operators & do-support auxiliaries (non-commuting polarity/scope tokens)
+    "not": ["Neg"], "never": ["NegAdv"], "no": ["NegDet"],
+    "does": ["Aux"], "do": ["Aux"], "did": ["Aux"],
     "quickly": ["Adv"], "quietly": ["Adv"], "slowly": ["Adv"], "steadily": ["Adv"], "early": ["Adv"], "late": ["Adv"],
     "cold": ["Adj"], "fresh": ["Adj"], "hot": ["Adj"], "old": ["Adj"], "big": ["Adj"], "warm": ["Adj"], "classical": ["Adj"], "quantum": ["Adj", "Noun"],
     # Everyday intransitive/phrasal verbs (both 3sg and base/plural forms live in the same verb subspace!)
@@ -105,10 +108,12 @@ VERB_BASE_TO_3SG: Dict[str, str] = {
     "work": "works", "play": "plays", "live": "lives", "drink": "drinks", "eat": "eats",
     "read": "reads", "write": "writes", "send": "sends", "pump": "pumps", "move": "moves",
     "transfer": "transfers", "feed": "feeds", "deliver": "delivers", "supply": "supplies",
-    "heat": "heats", "cool": "cools",
+    "heat": "heats", "cool": "cools", "bake": "bakes", "pour": "pours", "sip": "sips",
+    "route": "routes",
 }
 VERB_3SG_TO_BASE: Dict[str, str] = {v: k for k, v in VERB_BASE_TO_3SG.items()}
 PLURAL_SUBJECTS = {"they", "we", "i", "you"}
+NEGATION_TOKENS = frozenset({"not", "never", "no"})
 
 # Exact structural role templates encoded as Clifford Cl(N,0) slot-indexed blades
 DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
@@ -160,6 +165,31 @@ DEFAULT_TEMPLATES: List[Tuple[str, ...]] = [
     ("Det", "Device", "TransferVerb", "Det", "Liquid", "Prep", "Det", "Container"),
     ("Det", "Device", "TransferVerb", "Adj", "Fluid", "Prep", "Det", "Container"),
     ("Det", "Device", "TransferVerb", "Adj", "Liquid", "Prep", "Det", "Container"),
+    # Negation & Polarity-Scope Templates ("not", "never", "no" — non-commuting scope!)
+    ("NegDet", "Person", "ActionVerb", "Person"),
+    ("Person", "ActionVerb", "NegDet", "Person"),
+    ("Person", "LiquidVerb", "NegDet", "Liquid"),
+    ("Person", "FoodVerb", "NegDet", "Food"),
+    ("Person", "ReadVerb", "NegDet", "Text"),
+    ("Det", "Device", "ThermalVerb", "NegDet", "Fluid"),
+    ("Det", "Device", "TransferVerb", "NegDet", "Fluid"),
+    ("NegDet", "Device", "TransferVerb", "Fluid", "Prep", "Det", "Container"),
+    ("Det", "Device", "TransferVerb", "NegDet", "Fluid", "Prep", "Det", "Container"),
+    ("NegDet", "Device", "TransferVerb", "Det", "Fluid", "Prep", "Det", "Container"),
+    ("Person", "NegAdv", "LiquidVerb", "Det", "Liquid"),
+    ("Person", "NegAdv", "FoodVerb", "Det", "Food"),
+    ("Person", "NegAdv", "ReadVerb", "Det", "Text"),
+    ("Person", "NegAdv", "IntransVerb", "Prep", "Det", "Noun"),
+    ("Det", "Device", "NegAdv", "ThermalVerb", "Det", "Fluid"),
+    ("Det", "Device", "NegAdv", "TransferVerb", "Fluid", "Prep", "Det", "Container"),
+    ("Person", "Aux", "Neg", "LiquidVerb", "Det", "Liquid"),
+    ("Person", "Aux", "Neg", "FoodVerb", "Det", "Food"),
+    ("Person", "Aux", "Neg", "ReadVerb", "Det", "Text"),
+    ("Person", "Aux", "Neg", "IntransVerb", "Prep", "Det", "Noun"),
+    ("Det", "Device", "Aux", "Neg", "ThermalVerb", "Fluid"),
+    ("Det", "Device", "Aux", "Neg", "ThermalVerb", "Det", "Fluid"),
+    ("Det", "Device", "Aux", "Neg", "TransferVerb", "Fluid", "Prep", "Det", "Container"),
+    ("Det", "Device", "Aux", "Neg", "TransferVerb", "Det", "Fluid", "Prep", "Det", "Container"),
 ]
 
 
@@ -210,6 +240,8 @@ class ReorgResult:
     candidates: Tuple[ReorgCandidate, ...]
     unknown_tokens: Tuple[str, ...] = ()
     agreement_repairs: Tuple[Dict[str, str], ...] = ()
+    negation_tokens: Tuple[str, ...] = ()
+    negation_scope: Tuple[Dict[str, str], ...] = ()
 
     def to_dict(self) -> Dict:
         return {
@@ -222,6 +254,8 @@ class ReorgResult:
             "llm_flag": self.llm_flag,
             "unknown_tokens": list(self.unknown_tokens),
             "agreement_repairs": list(self.agreement_repairs),
+            "negation_tokens": list(self.negation_tokens),
+            "negation_scope": list(self.negation_scope),
             "candidates": [
                 {
                     "sentence": " ".join(c.tokens),
@@ -364,14 +398,49 @@ class CliffordSentenceReorganizer:
         return 0.0, None
 
     @staticmethod
+    def _extract_negation_tokens(tokens: Sequence[str]) -> Tuple[str, ...]:
+        return tuple(t.lower() for t in tokens if t.lower() in NEGATION_TOKENS)
+
+    @staticmethod
+    def _negation_scope_signature(
+        tokens: Tuple[str, ...],
+        template: Tuple[str, ...],
+    ) -> Tuple[Tuple[str, str, str], ...]:
+        """Bind each negation operator to its immediately governed syntactic head (role, token)."""
+        sig: List[Tuple[str, str, str]] = []
+        for i, role in enumerate(template):
+            tok_low = tokens[i].lower()
+            if tok_low in NEGATION_TOKENS or role in ("Neg", "NegAdv", "NegDet"):
+                if i + 1 < len(template):
+                    sig.append((tok_low, template[i + 1], tokens[i + 1].lower()))
+                else:
+                    sig.append((tok_low, "<EOS>", "<EOS>"))
+        return tuple(sig)
+
+    @staticmethod
+    def _format_negation_scope(sig: Tuple[Tuple[str, str, str], ...]) -> Tuple[Dict[str, str], ...]:
+        return tuple(
+            {"operator": op, "target_role": role, "target_token": tgt}
+            for op, role, tgt in sig
+        )
+
+    @staticmethod
+    def _verify_negation_preserved(orig_tokens: Sequence[str], out_tokens: Sequence[str]) -> bool:
+        """Exact negation cardinality & identity invariant: never drop or substitute a negation token."""
+        orig_neg = sorted(t.lower() for t in orig_tokens if t.lower() in NEGATION_TOKENS)
+        out_neg = sorted(t.lower() for t in out_tokens if t.lower() in NEGATION_TOKENS)
+        return orig_neg == out_neg
+
+    @staticmethod
     def _apply_verb_agreement_rotor(
         tokens: Tuple[str, ...],
         template: Tuple[str, ...],
     ) -> Tuple[Tuple[str, ...], Tuple[Dict[str, str], ...]]:
-        """Check subject-verb number agreement inside the verb subspace and apply the
-        agreement rotor (e_pl <-> e_3sg) if a mismatch is detected (e.g. 'Maryam sleep' -> 'Maryam sleeps').
+        """Check subject-verb/aux number agreement inside the verb subspace and apply the
+        agreement rotor (e_pl <-> e_3sg), enforcing base lexical verb form under do-support.
         """
         subj_pos = next((i for i, r in enumerate(template) if r in ("Person", "Device")), None)
+        aux_pos = next((i for i, r in enumerate(template) if r == "Aux"), None)
         verb_pos = next((i for i, r in enumerate(template) if r.endswith("Verb")), None)
         if subj_pos is None or verb_pos is None:
             return tokens, ()
@@ -382,6 +451,22 @@ class CliffordSentenceReorganizer:
 
         repaired = list(tokens)
         repairs: List[Dict[str, str]] = []
+        if aux_pos is not None:
+            aux_tok = tokens[aux_pos]
+            aux_low = aux_tok.lower()
+            if aux_low == "do" and not is_plural_subj:
+                repaired[aux_pos] = "Does" if aux_tok[0].isupper() else "does"
+                repairs.append({"from": aux_tok, "to": repaired[aux_pos], "rotor": "e_pl -> e_3sg (aux)"})
+            elif aux_low == "does" and is_plural_subj:
+                repaired[aux_pos] = "Do" if aux_tok[0].isupper() else "do"
+                repairs.append({"from": aux_tok, "to": repaired[aux_pos], "rotor": "e_3sg -> e_pl (aux)"})
+            # Under do-support (do/does/did + not + V), the lexical verb takes base form.
+            if aux_low in ("do", "does", "did") and verb_low in VERB_3SG_TO_BASE:
+                target = VERB_3SG_TO_BASE[verb_low]
+                repaired[verb_pos] = target.capitalize() if verb_tok[0].isupper() else target
+                repairs.append({"from": verb_tok, "to": repaired[verb_pos], "rotor": "e_3sg -> e_base (do-support)"})
+            return tuple(repaired), tuple(repairs)
+
         if not is_plural_subj and verb_low in VERB_BASE_TO_3SG:
             target = VERB_BASE_TO_3SG[verb_low]
             repaired[verb_pos] = target.capitalize() if verb_tok[0].isupper() else target
@@ -393,8 +478,11 @@ class CliffordSentenceReorganizer:
         return tuple(repaired), tuple(repairs)
 
     def reorganize(self, tokens: Sequence[str], *, max_candidates: int = 8, allow_morphology: bool = True) -> ReorgResult:
-        """Check exact Cl(N,0) structure; distinguish unfamiliar vocab/structures from garbage."""
+        """Check exact Cl(N,0) structure; distinguish unfamiliar vocab/structures from garbage
+        and strictly preserve negation cardinality and operator scope boundaries.
+        """
         toks = tuple(t.strip(".,!?;:\"'()[]{}") for t in tokens if t.strip(".,!?;:\"'()[]{}"))
+        neg_toks = self._extract_negation_tokens(toks)
         n = len(toks)
         if n == 0:
             return ReorgResult(
@@ -420,11 +508,14 @@ class CliffordSentenceReorganizer:
                 llm_flag="FLAG_UNKNOWN_VOCAB_PASS_TO_LLM_OR_EXTEND_LEXICON",
                 candidates=(),
                 unknown_tokens=unknown,
+                negation_tokens=neg_toks,
             )
 
         orig_score, orig_tmpl = self.clifford_score(toks, allow_morphology=allow_morphology)
         if orig_score > 0.5 and orig_tmpl is not None:
             fixed_toks, repairs = self._apply_verb_agreement_rotor(toks, orig_tmpl)
+            assert self._verify_negation_preserved(toks, fixed_toks), "Negation invariant violated"
+            neg_scope = self._format_negation_scope(self._negation_scope_signature(fixed_toks, orig_tmpl))
             if not repairs:
                 cand = ReorgCandidate(tokens=toks, template=orig_tmpl, swaps=0, clifford_score=1.0)
                 return ReorgResult(
@@ -436,6 +527,8 @@ class CliffordSentenceReorganizer:
                     min_swaps=0,
                     llm_flag="PASS_VALID_STRUCTURE",
                     candidates=(cand,),
+                    negation_tokens=neg_toks,
+                    negation_scope=neg_scope,
                 )
             cand = ReorgCandidate(tokens=fixed_toks, template=orig_tmpl, swaps=0, clifford_score=1.0)
             return ReorgResult(
@@ -448,6 +541,8 @@ class CliffordSentenceReorganizer:
                 llm_flag="FLAG_AGREEMENT_ROTOR_REPAIRED",
                 candidates=(cand,),
                 agreement_repairs=repairs,
+                negation_tokens=neg_toks,
+                negation_scope=neg_scope,
             )
 
         matching_tmpls = [t for t in self.templates if len(t) == n]
@@ -461,6 +556,7 @@ class CliffordSentenceReorganizer:
                 min_swaps=None,
                 llm_flag="FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM",
                 candidates=(),
+                negation_tokens=neg_toks,
             )
 
         role_sets = [set(self.token_roles(t, allow_morphology=allow_morphology)) for t in toks]
@@ -512,6 +608,7 @@ class CliffordSentenceReorganizer:
                     min_swaps=None,
                     llm_flag="FLAG_GARBAGE_SKIP_OR_REJECT",
                     candidates=(),
+                    negation_tokens=neg_toks,
                 )
             return ReorgResult(
                 status="UNSUPPORTED_STRUCTURE",
@@ -522,6 +619,7 @@ class CliffordSentenceReorganizer:
                 min_swaps=None,
                 llm_flag="FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM",
                 candidates=(),
+                negation_tokens=neg_toks,
             )
 
         ranked = sorted(found.values(), key=lambda c: (c.swaps, c.tokens))
@@ -529,9 +627,8 @@ class CliffordSentenceReorganizer:
         tied_best = [c for c in ranked if c.swaps == min_sw]
 
         # First-principles semantic-role preservation: if multiple distinct valid structures
-        # exist that swap distinct entity tokens (e.g., Agent <-> Patient in "dog cat chased"
-        # -> "dog chased cat" vs "cat chased dog"), Kendall-tau swap count must NOT silently
-        # decide who acted on whom; flag AMBIGUOUS_CANDIDATES ranked by ascending swaps.
+        # exist that swap distinct entity tokens (e.g., Agent <-> Patient in "dog cat chased"),
+        # Kendall-tau swap count must NOT silently decide who acted on whom.
         entity_roles = {"Person", "Device", "Container"}
         entity_assignments = {
             tuple((pos, c.tokens[pos].lower()) for pos, role in enumerate(c.template) if role in entity_roles)
@@ -539,9 +636,17 @@ class CliffordSentenceReorganizer:
         }
         has_role_swap_ambiguity = len(entity_assignments) > 1
 
-        if len(tied_best) == 1 and not has_role_swap_ambiguity:
+        # First-principles negation-scope preservation: if multiple valid structures bind a
+        # negation operator ("not", "never", "no") to different governed heads/roles (e.g.
+        # "no dog chased cat" vs "dog chased no cat"), never silently flip polarity scope!
+        neg_sigs = {self._negation_scope_signature(c.tokens, c.template) for c in ranked} if neg_toks else set()
+        has_neg_scope_ambiguity = len(neg_sigs) > 1
+
+        if len(tied_best) == 1 and not has_role_swap_ambiguity and not has_neg_scope_ambiguity:
             best = tied_best[0]
             fixed_toks, repairs = self._apply_verb_agreement_rotor(best.tokens, best.template)
+            assert self._verify_negation_preserved(toks, fixed_toks), "Negation invariant violated"
+            neg_scope = self._format_negation_scope(self._negation_scope_signature(fixed_toks, best.template))
             best_fixed = ReorgCandidate(tokens=fixed_toks, template=best.template, swaps=best.swaps, clifford_score=1.0)
             return ReorgResult(
                 status="REORGANIZED_UNIQUE",
@@ -553,9 +658,16 @@ class CliffordSentenceReorganizer:
                 llm_flag="FLAG_REORGANIZED_AND_AGREEMENT_REPAIRED" if repairs else "FLAG_REORGANIZED_UNIQUE_RECOVERED",
                 candidates=(best_fixed,) + tuple(c for c in ranked[1:max_candidates]),
                 agreement_repairs=repairs,
+                negation_tokens=neg_toks,
+                negation_scope=neg_scope,
             )
 
-        ambig_cands = ranked if has_role_swap_ambiguity else tied_best
+        ambig_cands = ranked if (has_role_swap_ambiguity or has_neg_scope_ambiguity) else tied_best
+        flag = (
+            "FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM"
+            if has_neg_scope_ambiguity
+            else "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM"
+        )
         return ReorgResult(
             status="AMBIGUOUS_CANDIDATES",
             original_tokens=toks,
@@ -563,8 +675,9 @@ class CliffordSentenceReorganizer:
             canonical_tokens=None,
             canonical_clifford_score=1.0,
             min_swaps=min_sw,
-            llm_flag="FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM",
+            llm_flag=flag,
             candidates=tuple(ambig_cands[:max_candidates]),
+            negation_tokens=neg_toks,
         )
 
     def curate_training_corpus(self, sentences: Sequence[Sequence[str]]) -> Dict:

@@ -38,6 +38,50 @@ def apply_rope_so2(q: torch.Tensor, k: torch.Tensor, *, base: float = 10000.0) -
     return _rot(q), _rot(k)
 
 
+def alibi_slopes(n_heads: int) -> list[float]:
+    """Exact geometric head slopes from Press et al. (2022) ALiBi (ICLR 2022).
+
+    For power-of-2 ``n_heads``, returns ``2^{-8k/H}`` for ``k = 1..H``.
+    For non-power-of-2 ``n_heads``, uses the official Press et al. interpolation
+    combining the largest power-of-2 base ``n = 2^floor(log2 H)`` with the first
+    ``H - n`` half-step slopes ``2^{-4(2j-1)/n}``.
+    """
+    if n_heads <= 0:
+        raise ValueError(f"n_heads must be positive, got {n_heads}")
+
+    def _pow2_slopes(n: int) -> list[float]:
+        start = 2.0 ** (-(2.0 ** -(math.log2(n) - 3.0)))
+        ratio = start
+        return [start * (ratio ** i) for i in range(n)]
+
+    if (n_heads & (n_heads - 1)) == 0:
+        return _pow2_slopes(n_heads)
+    closest_pow2 = 1 << (n_heads.bit_length() - 1)
+    base = _pow2_slopes(closest_pow2)
+    extra_base = _pow2_slopes(2 * closest_pow2)
+    return base + extra_base[0::2][: n_heads - closest_pow2]
+
+
+def build_alibi_bias(
+    seq_len: int,
+    n_heads: int,
+    *,
+    causal: bool = True,
+    dtype: torch.dtype = torch.float32,
+    device: Optional[torch.device] = None,
+) -> torch.Tensor:
+    """Build exact ALiBi additive attention bias ``(1, H, T, T)`` for causal or bidirectional attention."""
+    slopes = torch.tensor(alibi_slopes(n_heads), dtype=dtype, device=device)[:, None, None]
+    pos = torch.arange(seq_len, dtype=dtype, device=device)
+    rel = pos[:, None] - pos[None, :]  # i - j
+    if causal:
+        bias = -slopes * rel.clamp_min(0.0)[None, :, :]
+        mask = torch.triu(torch.ones((seq_len, seq_len), dtype=torch.bool, device=device), diagonal=1)
+        bias = bias.masked_fill(mask[None, :, :], float("-inf"))
+        return bias.unsqueeze(0)
+    return (-slopes * rel.abs()[None, :, :]).unsqueeze(0)
+
+
 class Spin4FrameTransportAttention(nn.Module):
     """Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Multi-Head Attention.
 

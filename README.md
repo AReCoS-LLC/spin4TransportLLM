@@ -1,4 +1,4 @@
-# Spin(4) Transport LLM (`spin4TransportLLM` v0.3.1)
+# Spin(4) Transport LLM (`spin4TransportLLM` v0.4.0)
 
 **Two Independent Geometric LLM Paths — Path A (Zero-Retraining Orthogonal LLM Wrappers for Data Preparation & Topic Steering) and Path B (Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Paired Unit-Quaternion Frame-Transport Attention with Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward & Taha–Hertz Least-Curvature Regularization).**
 
@@ -50,7 +50,38 @@ python checks/publish_gate.py
 
 ---
 
-## What's New in v0.3.0 (3-Track Focus Release)
+## What's New in v0.4.0 (Zero-Oracle Topic Gate, ALiBi Linguistic Suite & Negation Scope Safety)
+
+1. **Zero-Oracle Leave-One-Out Fisher LDA Topic-Gate Router ([`subspace_filter.py`](python/spin4_transport/subspace_filter.py), [`v040_topic_gate_benchmarks.json`](benchmarks/results/v040_topic_gate_benchmarks.json)):** Eliminates always-on Band-Pass degradation on unrelated neutral-English prose purely from the orthogonal energy-ratio log-$F$-statistic between $U_{\text{top}}$ and $U_{\text{syn}}$ (zero dictionaries, zero oracle, zero test-set peeking). On real pretrained `Xenova/gpt2` (124M) across 3 domains, full-prefix prompt gates cleanly separate in-topic (`0.89–0.99`) from all 8 unrelated neutral sentences (`0.004–0.249`, LOO $d'=2.39\text{–}2.98$). Causal prefix gating slashes unrelated-prose KL divergence by **−84.7% to −90.4%** (Euclidean) and **−85.1% to −91.5%** (Taha–Gauss), restoring neutral-4 PPL from `116.05–175.44` to **`98.97–103.76`** (raw `91.36`) while preserving in-topic PPL gains (`−13.2%` Thermo, `−7.9%` Aerospace), `−58.3%` to `−82.6%` beam narrowing, and `0.00–0.08` repetition.
+2. **4-Task BLiMP/SyntaxGym Linguistic Generalization Suite + ALiBi Baseline ([`run_linguistic_suite.py`](benchmarks/run_linguistic_suite.py), [`linguistic_suite_benchmarks.json`](benchmarks/results/linguistic_suite_benchmarks.json)):** Adds exact Press et al. (2022) `alibi_slopes` / `build_alibi_bias` in [`attention.py`](python/spin4_transport/attention.py) and evaluates 5 parameter-matched models (`RoPE`, `ALiBi`, `Abelian SO(2)`, `Spin(4)`, `Spin(4) + Taha Curvature`, 3 seeds, `torch.set_num_threads(1)`). **Honest tradeoffs:** fixed monotone biases win flat 3-attractor agreement (`99.3%` vs `81.3–83.7%`) and `ALiBi` leads depth-2 nesting (`93.5%`, while Taha curvature lifts `Spin(4)` `64.0% → 82.7%`) yet collapses on unseen clause reordering (`3.2% / 22.5%`); non-commutative `Spin(4)` wins **deep embedded negation scope (`99.2% ± 0.9%`)** and **both unseen clause-reordering splits (`63.2% / 67.8%`, `+21.2 / +23.6 pts` over exact-param Abelian)**.
+3. **124M GPT-2 `std=0.02` Tied-Embedding Init Verified:** All five 124M variants start cleanly within `0.07` nats of exact uniform entropy `ln(50257) = 10.8249` (`rope_tx`: `10.8546`, `alibi_tx`: `10.7568`, `abelian`/`spin4`/`spin4_taha`: `10.7512`, FP16/FP32 finite, `|z|_max <= 2.967`), ready for multi-epoch WikiText-2 runs in Colab.
+4. **Negation Preservation & Scope Safety ([`reorganizer.py`](python/spin4_transport/reorganizer.py) + browser JS sync):** Preserves `not`, `never`, and `no` verbatim (exact cardinality invariant), runs do-support auxiliary/verb agreement rotors (`"John do not drinks the water"` → `"John does not drink the water"`), and blocks silent polarity flips (`"no dog cat chased"`, `"pump the water no sends to the tank"` → `AMBIGUOUS_CANDIDATES` / `FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM`).
+
+### Milestone 4A — Causal Zero-Oracle Topic Gate on Real `GPT-2` (124M, Raw Unrel-4 PPL = `91.36`)
+| Domain (LOO $d'$) | Mode | In-Topic PPL / Beam | Unrel-4 PPL (KL nats) | Unrel-8 PPL | KL Drop vs. Always-On |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Thermo / HVAC-R** (`2.50`) | Always-On Euc $\lambda{=}5$ | 153.18 / 208.0 | 116.05 (`0.102`) | 137.26 | — |
+| **Thermo / HVAC-R** (`2.50`) | **Causal-Gated Euc $\lambda{=}5$** | **156.83 (`−13.2%`)** / 253.7 | **98.97 (`0.016`)** | **117.56** | **−84.7%** |
+| **Thermo / HVAC-R** (`2.50`) | Causal-Gated Taha–Gauss | 157.57 (`−12.8%`) / 239.6 | 100.95 (`0.017`) | 118.93 | **−85.1%** |
+| **Aerospace / Control** (`2.98`) | Always-On Euc $\lambda{=}5$ | 434.36 / 243.4 | 137.19 (`0.176`) | 166.37 | — |
+| **Aerospace / Control** (`2.98`) | **Causal-Gated Euc $\lambda{=}5$** | **444.06 (`−7.9%`)** / 321.9 | **99.16 (`0.017`)** | **120.68** | **−90.4%** |
+| **Aerospace / Control** (`2.98`) | Causal-Gated Taha–Gauss | 461.03 (`−4.4%`) / 298.4 | 101.73 (`0.023`) | 123.33 | **−91.5%** |
+| **Biomedical / Clinical** (`2.39`) | Always-On Euc $\lambda{=}5$ | 55.88 / 118.0 | 136.59 (`0.188`) | 153.16 | — |
+| **Biomedical / Clinical** (`2.39`) | **Causal-Gated Euc $\lambda{=}5$** | **55.47** / 157.3 (`−68.5%`) | **100.06 (`0.022`)** | **117.45** | **−88.1%** |
+| **Biomedical / Clinical** (`2.39`) | Causal-Gated Taha–Gauss | 56.29 / 137.5 (`−72.5%`) | 103.76 (`0.031`) | 121.21 | **−89.2%** |
+
+### Milestone 4B — BLiMP / SyntaxGym Linguistic Suite (OOD %, 3 Seeds, Strict Parameter Parity)
+| Model | L1 OOD 3-Attr | L2 OOD Deep | L2 OOD Front | L3 OOD Depth-2 | L4 OOD Front | L4 Front+PP+Rel |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `rope_tx` ($\ge$ Spin(4)) | **99.3% ± 0.2%** | 82.7% ± 23.1% | **50.0% ± 0.0%** | 77.5% ± 13.5% | 53.2% ± 24.0% | 60.0% ± 29.2% |
+| `alibi_tx` ($\ge$ Spin(4)) | **99.3% ± 0.9%** | 87.7% ± 12.8% | 34.4% ± 24.4% | **93.5% ± 3.6%** | 3.2% ± 4.5% | 22.5% ± 5.3% |
+| `abelian_so2_tx` (exact) | 83.7% ± 8.6% | 90.2% ± 13.8% | 16.7% ± 23.6% | 76.5% ± 15.1% | 42.0% ± 14.1% | 44.2% ± 8.3% |
+| **`spin4_tx` (non-comm.)** | 81.3% ± 5.4% | **99.2% ± 0.9%** | 5.7% ± 8.0% | 64.0% ± 25.8% | **63.2% ± 32.0%** | **67.8% ± 29.6%** |
+| `spin4_taha_curv` ($\lambda_c{=}0.02$) | 82.2% ± 16.0% | 95.1% ± 6.9% | 14.6% ± 17.4% | 82.7% ± 22.1% | 37.2% ± 19.3% | 49.3% ± 25.0% |
+
+---
+
+## What's Included from v0.3.0 (3-Track Focus Release)
 
 1. **Closed-Loop Control-Theory Orthogonal Band-Pass & Notch Filter ([`subspace_filter.py`](python/spin4_transport/subspace_filter.py)):** Works directly around *any* pretrained LLM (`OrthogonalSubspaceFilter.as_torch_logits_processor()`, zero retraining). Decomposes vocabulary logits into strictly mutually orthogonal Syntax, Target-Topic, and Distractor subspaces (`||U_i^T U_j||_F <= 2.90e-16`), and adds entropy-margin gain scheduling + viscoelastic passband damping to eliminate open-loop high-Q repetition ringing across **3 independent domains on real pretrained GPT-2 124M**.
 2. **Enterprise Clifford $\mathrm{Cl}(N,0)$ Input Reorganizer & Batch Curation CLI ([`reorganizer.py`](python/spin4_transport/reorganizer.py), [`examples/hvac_domain_rules.json`](examples/hvac_domain_rules.json)):** Adds configurable JSON domain rule packs (`from_rules_file`, `save_rules`, `merge_rules_file`), proper-noun + morphological POS inference (`"Maryam morning wakes up in the"` → `"Maryam wakes up in the morning"`), explicit Agent $\leftrightarrow$ Patient semantic-role swap protection (`100%` safe, zero silent flips), audit-ready JSON + Markdown batch curation reports (`python -m spin4_transport curate --input ... --rules ... --md-out ...`), and a **110-sentence benchmark vs. 3 conventional baselines**.
@@ -66,10 +97,10 @@ Reproduce via `python benchmarks/run_wrapper_benchmarks.py` (pass `--offline` fo
 ### Bench W1 — Clifford $\mathrm{Cl}(N,0)$ Reorganizer vs. 3 Conventional Baselines (110 Multi-Category Sentences)
 | Method | Valid Preserved | Scrambled Recovery | Role-Swap Safe | Garbage Recall | Out-of-Scope False Garbage ($\downarrow$) | Latency |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `pos_slot_unconstrained` *(coarse POS)* | 100.0% | 48.6% | 0.0% | 30.0% | 100.0% | 322.0 µs |
-| `bigram_markov_reranker` *(statistical LM)* | 95.0% | 97.1% | 0.0% | 50.0% | 50.0% | 24,759.5 µs |
-| `naive_perm_filter` *(O(n!) brute force)* | 90.0% | 88.6% | 0.0% | 100.0% | 100.0% | 40,147.1 µs |
-| **`clifford_cln0_reorganizer` *(AReCoS v0.3.0)*** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **0.0%** | **190.6 µs (`211×` faster)** |
+| `pos_slot_unconstrained` *(coarse POS)* | 100.0% | 48.6% | 0.0% | 30.0% | 95.0% | 447.3 µs |
+| `bigram_markov_reranker` *(statistical LM)* | 95.0% | 97.1% | 0.0% | 50.0% | 50.0% | 22,599.8 µs |
+| `naive_perm_filter` *(O(n!) brute force)* | 90.0% | 88.6% | 0.0% | 100.0% | 100.0% | 34,292.7 µs |
+| **`clifford_cln0_reorganizer` *(AReCoS v0.4.0)*** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **0.0%** | **183.6 µs (`187×` faster)** |
 
 ### Bench W2 — Real Pretrained `GPT-2` (124M, Zero Retraining) 3-Domain Closed-Loop Band-Pass & Notch Filter
 | Domain *(Gram-Schmidt $\|U_i^\top U_j\|_F$)* | Raw GPT-2 PPL / Beam / Rep12 | Open-Loop $\lambda=7$ PPL / Rep12 *(Ringing)* | Best Closed-Loop PPL / Beam | Closed-Loop $\lambda=8$ Beam / Rep12 |

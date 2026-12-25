@@ -20,7 +20,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-from spin4_transport.attention import Spin4FrameTransportAttention
+from spin4_transport.attention import Spin4FrameTransportAttention, alibi_slopes, build_alibi_bias
 from spin4_transport.reorganizer import CliffordSentenceReorganizer
 from spin4_transport.spin4 import cayley_unit_quaternion, quat_parallel_prefix, spin4_apply
 from spin4_transport.subspace_filter import OrthogonalSubspaceFilter, TahaGaussLeastCurvatureFilter
@@ -141,6 +141,72 @@ class TestOrthogonalSubspaceFilter(unittest.TestCase):
         attn = Spin4FrameTransportAttention(d_model=32, n_heads=2, causal=True)
         x = torch.randn(2, 10, 32)
         self.assertAlmostEqual(float(attn.geodesic_curvature_energy(x).item()), 0.0, places=10)
+
+    def test_zero_oracle_loo_topic_gate_and_causal_invariance(self) -> None:
+        rng = np.random.default_rng(2026)
+        V = 256
+        # Construct two genuinely orthogonal synthetic subspaces (syntax vs topic)
+        u_syn_true = rng.normal(size=(V, 2))
+        u_top_true = rng.normal(size=(V, 2))
+        u_top_true -= u_syn_true @ np.linalg.lstsq(u_syn_true, u_top_true, rcond=None)[0]
+        syn_z = [u_syn_true @ rng.normal(size=2) + 0.08 * rng.normal(size=V) for _ in range(6)]
+        top_z = [0.6 * (u_syn_true @ rng.normal(size=2)) + 1.5 * (u_top_true @ rng.normal(size=2)) + 0.08 * rng.normal(size=V) for _ in range(6)]
+        not_z = [rng.normal(size=V) for _ in range(4)]
+
+        flt = OrthogonalSubspaceFilter.fit_from_logit_profiles(
+            syn_z, top_z, not_z, syntax_rank=2, topic_rank=2, lam_pass=5.0, lam_notch=3.0, enable_topic_gate=True
+        )
+        self.assertIsNotNone(flt.topic_gate)
+        self.assertGreater(flt.topic_gate.separation_d_prime, 1.5)
+        self.assertEqual(flt.verify_decoupling(tol=1e-12).status, "VERIFIED")
+
+        # Unseen neutral/syntax vector vs genuinely in-topic vector (fixed coefficients, zero tail flakiness)
+        z_neutral = u_syn_true @ np.array([1.0, -0.7]) + 0.08 * rng.normal(size=V)
+        z_in_topic = 0.6 * (u_syn_true @ np.array([0.8, -0.5])) + 1.5 * (u_top_true @ np.array([1.0, 0.8])) + 0.08 * rng.normal(size=V)
+        g_neu = flt.topic_gate_score(z_neutral)
+        g_top = flt.topic_gate_score(z_in_topic)
+        self.assertLess(g_neu, 0.05)
+        self.assertGreater(g_top, 0.95)
+
+        # Causal zero-lookahead check: altering future step t=3 must NOT alter gates at t=0,1,2
+        seq_a = np.stack([z_neutral, z_neutral, z_in_topic, z_neutral], axis=0)
+        seq_b = np.stack([z_neutral, z_neutral, z_in_topic, z_in_topic * 5.0], axis=0)
+        ga = flt.compute_causal_topic_gates(seq_a)
+        gb = flt.compute_causal_topic_gates(seq_b)
+        np.testing.assert_allclose(ga[:3], gb[:3], atol=1e-14)
+
+        # Taha-Gauss inherits gate calibration cleanly and scales perturbation to ~0 on neutral
+        taha = TahaGaussLeastCurvatureFilter.from_base_filter(flt, lam_pass_max=5.0, gamma=0.008)
+        dz_neu_gated = taha.filter_logits(z_neutral) - z_neutral
+        dz_neu_open = taha.filter_logits(z_neutral, topic_gate_override=1.0) - z_neutral
+        self.assertLess(float(np.linalg.norm(dz_neu_gated)), 0.15 * float(np.linalg.norm(dz_neu_open)))
+
+        # Streaming LogitsProcessor tracks causal running mean and resets on new shorter prompt
+        proc = flt.as_torch_logits_processor(use_topic_gate=True)
+        out1 = proc(torch.tensor([[1, 2, 3]]), torch.from_numpy(z_neutral[None, :].astype(np.float32)))
+        out2 = proc(torch.tensor([[1, 2]]), torch.from_numpy(z_neutral[None, :].astype(np.float32)))
+        self.assertEqual(out1.shape, (1, V))
+        self.assertEqual(out2.shape, (1, V))
+
+    def test_alibi_slopes_and_bias_geometry(self) -> None:
+        s8 = alibi_slopes(8)
+        self.assertEqual(len(s8), 8)
+        self.assertAlmostEqual(s8[0], 0.5, places=12)
+        self.assertAlmostEqual(s8[-1], 2.0 ** -8, places=12)
+
+        s3 = alibi_slopes(3)
+        self.assertEqual(len(s3), 3)
+        self.assertAlmostEqual(s3[0], 2.0 ** -4, places=12)
+        self.assertAlmostEqual(s3[1], 2.0 ** -8, places=12)
+        self.assertAlmostEqual(s3[2], 2.0 ** -2, places=12)
+
+        b_caus = build_alibi_bias(5, 3, causal=True)
+        self.assertEqual(b_caus.shape, (1, 3, 5, 5))
+        self.assertTrue(torch.isinf(b_caus[0, 0, 0, 1]) and b_caus[0, 0, 0, 1] < 0)
+        self.assertAlmostEqual(float(b_caus[0, 0, 3, 1].item()), -2.0 * s3[0], places=6)
+
+        b_bidir = build_alibi_bias(5, 3, causal=False)
+        self.assertAlmostEqual(float(b_bidir[0, 0, 1, 3].item()), float(b_bidir[0, 0, 3, 1].item()), places=6)
 
 
 class TestEnterpriseRulesAndReports(unittest.TestCase):

@@ -68,6 +68,12 @@ const r6 = cliffordReorganizeJS('dog cat chased');
 assert(r6.status === 'AMBIGUOUS_CANDIDATES', 'Browser agent/patient role-swap safety check failed');
 const r7 = cliffordReorganizeJS('Maryam sleep night the in');
 assert(r7.status === 'REORGANIZED_UNIQUE' && r7.canon === 'Maryam sleeps in the night', 'Browser verb agreement rotor failed');
+const r8 = cliffordReorganizeJS('John water the not does drink');
+assert(r8.status === 'REORGANIZED_UNIQUE' && r8.canon === 'John does not drink the water', 'Browser negation recovery failed');
+const r9 = cliffordReorganizeJS('John do not drinks the water');
+assert(r9.status === 'REORGANIZED_UNIQUE' && r9.canon === 'John does not drink the water', 'Browser do-support negation rotor failed');
+const r10 = cliffordReorganizeJS('no dog cat chased');
+assert(r10.status === 'AMBIGUOUS_CANDIDATES' && r10.flag === 'FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM', 'Browser negation scope safety failed');
 console.log('NODE_JS_SPIN4_OK');
 """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
@@ -118,7 +124,30 @@ def p3_benchmark_json_check() -> None:
     w3 = wdata["bench_w3_lie_adjoint_backward"]["fp64_grad_err_vs_eager"]
     if w3["status"] != "VERIFIED" or w3["gen_max_abs_err"] >= 1e-11:
         raise RuntimeError(f"P3 FAILED: Bench W3 Lie-adjoint FP64 parity failed: {w3}")
-    print("[P3 PASS] Verified v0.2.0 + v0.3.0 benchmark JSON schemas, Abelian ablation, 3-domain GPT-2 filter & Lie-adjoint parity.")
+    # Verify v0.4.0 zero-oracle topic-gate JSON
+    tgj = ROOT / "benchmarks" / "results" / "v040_topic_gate_benchmarks.json"
+    if not tgj.exists():
+        raise RuntimeError(f"P3 FAILED: Missing {tgj}")
+    tgdata = json.loads(tgj.read_text(encoding="utf-8"))
+    for dname in ("thermo_hvac", "aerospace_control", "biomedical_clinical"):
+        sm = tgdata["domains"][dname]["summary"]
+        if sm["euc_unrel_kl_reduction_pct"] < 75.0 or sm["taha_unrel_kl_reduction_pct"] < 75.0:
+            raise RuntimeError(f"P3 FAILED: Topic-gate KL reduction below 75% for {dname}: {sm}")
+        if tgdata["domains"][dname]["decoupling_audit"]["status"] != "VERIFIED":
+            raise RuntimeError(f"P3 FAILED: Decoupling failed in v040 topic gate for {dname}")
+    # Verify v0.4.0 linguistic suite + ALiBi + 124M step-0 init smoke JSON
+    lsj = ROOT / "benchmarks" / "results" / "linguistic_suite_benchmarks.json"
+    if not lsj.exists():
+        raise RuntimeError(f"P3 FAILED: Missing {lsj}")
+    lsdata = json.loads(lsj.read_text(encoding="utf-8"))
+    for req in ("l1_distractor_agreement", "l2_negation_scope_npi", "l3_l4_nesting_and_reordering", "gpt2_124m_step0_init_smoke"):
+        if req not in lsdata:
+            raise RuntimeError(f"P3 FAILED: Missing {req} in linguistic_suite_benchmarks.json")
+    for mk in ("rope_tx", "alibi_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv"):
+        smk = lsdata["gpt2_124m_step0_init_smoke"]["models"][mk]
+        if not smk["all_finite"] or abs(smk["err_vs_ln_V"]) >= 0.5:
+            raise RuntimeError(f"P3 FAILED: 124M step-0 init smoke failed for {mk}: {smk}")
+    print("[P3 PASS] Verified v0.2.0-v0.4.0 benchmark JSON schemas, topic gate, ALiBi linguistic suite & 124M init smoke.")
 
 
 def p4_claims_and_plugin_manifest() -> None:

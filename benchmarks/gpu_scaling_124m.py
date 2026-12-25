@@ -35,15 +35,16 @@ import torch.nn.functional as F
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
-from spin4_transport import Spin4TransformerBlock, apply_rope_so2
+from spin4_transport import Spin4TransformerBlock, apply_rope_so2, build_alibi_bias
 
 
-class StandardRoPEBlock(nn.Module):
-    def __init__(self, d_model: int, n_heads: int, d_ff: int, *, causal: bool = True):
+class StandardPositionalBlock(nn.Module):
+    def __init__(self, d_model: int, n_heads: int, d_ff: int, *, mode: str = "rope", causal: bool = True):
         super().__init__()
         self.d_model = d_model
         self.n_heads = n_heads
         self.dh = d_model // n_heads
+        self.mode = mode
         self.causal = causal
         self.ln1 = nn.LayerNorm(d_model)
         self.qkv = nn.Linear(d_model, 3 * d_model, bias=False)
@@ -56,8 +57,14 @@ class StandardRoPEBlock(nn.Module):
         h = self.ln1(x)
         qkv = self.qkv(h).reshape(B, T, 3, self.n_heads, self.dh).permute(2, 0, 3, 1, 4)
         q, k, v = qkv[0], qkv[1], qkv[2]
-        q, k = apply_rope_so2(q, k)
-        out = F.scaled_dot_product_attention(q, k, v, is_causal=self.causal)
+        if self.mode == "rope":
+            q, k = apply_rope_so2(q, k)
+            out = F.scaled_dot_product_attention(q, k, v, is_causal=self.causal)
+        elif self.mode == "alibi":
+            bias = build_alibi_bias(T, self.n_heads, causal=self.causal, dtype=q.dtype, device=q.device)
+            out = F.scaled_dot_product_attention(q, k, v, attn_mask=bias, is_causal=False)
+        else:
+            out = F.scaled_dot_product_attention(q, k, v, is_causal=self.causal)
         x = x + self.out_proj(out.transpose(1, 2).reshape(B, T, D))
         x = x + self.ff(self.ln2(x))
         return x
@@ -80,7 +87,9 @@ class GPTScaleLM(nn.Module):
         blocks: List[nn.Module] = []
         for _ in range(n_layers):
             if variant == "rope_tx":
-                blocks.append(StandardRoPEBlock(d_model, n_heads, d_ff, causal=True))
+                blocks.append(StandardPositionalBlock(d_model, n_heads, d_ff, mode="rope", causal=True))
+            elif variant == "alibi_tx":
+                blocks.append(StandardPositionalBlock(d_model, n_heads, d_ff, mode="alibi", causal=True))
             elif variant == "abelian_so2_tx":
                 blocks.append(
                     Spin4TransformerBlock(

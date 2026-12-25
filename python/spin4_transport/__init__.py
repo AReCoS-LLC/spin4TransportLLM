@@ -4,7 +4,7 @@
 plus Control-Theory Orthogonal Subspace Filtering & Cl(N,0) Deterministic Reorganizer.
 """
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"
 
 from .spin4 import (
     cayley_unit_quaternion,
@@ -19,10 +19,13 @@ from .spin4 import (
 from .attention import (
     Spin4FrameTransportAttention,
     Spin4TransformerBlock,
+    alibi_slopes,
     apply_rope_so2,
+    build_alibi_bias,
 )
 from .triton_kernel import HAS_TRITON, Spin4TransportFunction, fused_spin4_transport_qk
 from .reorganizer import (
+    NEGATION_TOKENS,
     CliffordSentenceReorganizer,
     ReorgCandidate,
     ReorgResult,
@@ -31,6 +34,7 @@ from .subspace_filter import (
     DecouplingAudit,
     OrthogonalSubspaceFilter,
     TahaGaussLeastCurvatureFilter,
+    TopicGateCalibration,
     gram_schmidt_perp,
     orthonormal_basis,
     shannon_entropy_and_eff_vocab,
@@ -39,7 +43,10 @@ from .subspace_filter import (
 __all__ = [
     "__version__",
     "HAS_TRITON",
+    "NEGATION_TOKENS",
     "Spin4TransportFunction",
+    "alibi_slopes",
+    "build_alibi_bias",
     "cayley_unit_quaternion",
     "exact_rope_spin4_bias",
     "fused_spin4_transport_qk",
@@ -58,6 +65,7 @@ __all__ = [
     "DecouplingAudit",
     "OrthogonalSubspaceFilter",
     "TahaGaussLeastCurvatureFilter",
+    "TopicGateCalibration",
     "gram_schmidt_perp",
     "orthonormal_basis",
     "shannon_entropy_and_eff_vocab",

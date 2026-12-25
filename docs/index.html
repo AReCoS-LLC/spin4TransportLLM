@@ -336,7 +336,7 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.3.1 &middot; Two Independent Product Paths &middot; Zero-Retraining LLM Wrappers + Spin(4) Attention</div>
+        <div class="eyebrow">v0.4.0 &middot; Two Independent Product Paths &middot; Zero-Oracle Topic Gate + ALiBi Linguistic Suite + Negation Safety</div>
         <h1>Orthogonal LLM Wrappers &amp; Non-Commutative Clifford Spin(4) Attention.</h1>
         <p class="hero-sub">
           <strong>Path A (Zero Retraining):</strong> Clean structured training data with closed-vocabulary Clifford Cl(N,0) schemas and steer existing pretrained LLMs with closed-loop / Taha&ndash;Gauss Fisher-Rao orthogonal filtering.<br/>
@@ -412,11 +412,11 @@
         </div>
 
         <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
-          <span><strong>Path A (GPT-2 124M):</strong> &minus;15.2% Thermo PPL &middot; &minus;84% beam &middot; ringing 0.69&rarr;0.03</span>
+          <span><strong>Path A (GPT-2 124M):</strong> &minus;15.2% Thermo PPL &middot; &minus;84.7% to &minus;91.5% unrelated KL (topic gate)</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>Path A (110-case schema):</strong> 100% safe &middot; 0% false garbage &middot; 190.6 &mu;s (211&times;)</span>
+          <span><strong>Path A (110-case schema):</strong> 100% safe &middot; negation scope &middot; 183.6 &mu;s (187&times;)</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>Path B (Spin(4)):</strong> 3.33e-16 RoPE warm-start &middot; &minus;38.8% steps w/ Taha curvature</span>
+          <span><strong>Path B (Spin(4)):</strong> 99.2% deep neg. scope &middot; 1.32&times; RoPE T4 124M</span>
         </div>
       </div>
     </section>
@@ -439,8 +439,8 @@
             <p class="meta-note" style="margin-bottom:14px;">For engineering, clinical, and enterprise teams running <strong>existing pretrained LLMs</strong> (HuggingFace <code>transformers</code>, ONNX Runtime, vLLM, or custom logit pipelines).</p>
             <table>
               <tbody>
-                <tr><td><strong>Closed-Loop &amp; Taha&ndash;Gauss Filter</strong></td><td><code>subspace_filter.py</code> &mdash; Gram-Schmidt + Fisher-Rao Band-Pass/Notch <code>LogitsProcessor</code> (<code>&le;2.90e-16</code> decoupling)</td></tr>
-                <tr><td><strong>Closed-Vocab Schema Reorganizer</strong></td><td><code>reorganizer.py</code> &mdash; JSON domain rule packs + batch JSON/Markdown curation CLI (<code>190.6 &mu;s/sent</code>; strictly scoped to closed-vocabulary schemas, not open English grammar)</td></tr>
+                <tr><td><strong>Closed-Loop &amp; Taha&ndash;Gauss Filter</strong></td><td><code>subspace_filter.py</code> &mdash; Gram-Schmidt + Fisher-Rao Band-Pass/Notch <code>LogitsProcessor</code> (<code>&le;2.90e-16</code> decoupling) + zero-oracle LOO Fisher LDA topic gate (<code>&minus;84.7%</code> to <code>&minus;91.5%</code> unrelated KL)</td></tr>
+                <tr><td><strong>Closed-Vocab Schema Reorganizer</strong></td><td><code>reorganizer.py</code> &mdash; JSON domain rule packs, negation-scope safety (<code>not</code>/<code>never</code>/<code>no</code>), &amp; batch CLI (<code>183.6 &mu;s/sent</code>; closed-vocabulary schemas only)</td></tr>
                 <tr><td><strong>Compatibility</strong></td><td>Any HF / ONNX / PyTorch LLM (zero weight edits), Python 3.9+, NumPy/PyTorch</td></tr>
                 <tr><td><strong>Quick Install</strong></td><td><code>pip install -e . &amp;&amp; python -m spin4_transport curate --help</code></td></tr>
               </tbody>
@@ -774,10 +774,10 @@
                 <tr><th>Method</th><th>Valid Preserved</th><th>Scrambled Recovery</th><th>Role-Swap Safe</th><th>Garbage Recall</th><th>Out-of-Scope False Garbage (&darr;)</th><th>Latency</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>pos_slot_unconstrained</code> (coarse POS)</td><td>100.0%</td><td>48.6%</td><td>0.0%</td><td>30.0%</td><td>100.0%</td><td>322.0 &mu;s</td></tr>
-                <tr><td><code>bigram_markov_reranker</code> (statistical LM)</td><td>95.0%</td><td>97.1%</td><td>0.0%</td><td>50.0%</td><td>50.0%</td><td>24,759.5 &mu;s</td></tr>
-                <tr><td><code>naive_perm_filter</code> (O(n!) brute force)</td><td>90.0%</td><td>88.6%</td><td>0.0%</td><td>100.0%</td><td>100.0%</td><td>40,147.1 &mu;s</td></tr>
-                <tr class="highlight"><td><code>clifford_cln0_reorganizer</code> (AReCoS v0.3.0)</td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>0.0%</strong></td><td><strong>190.6 &mu;s (211&times; faster)</strong></td></tr>
+                <tr><td><code>pos_slot_unconstrained</code> (coarse POS)</td><td>100.0%</td><td>48.6%</td><td>0.0%</td><td>30.0%</td><td>95.0%</td><td>447.3 &mu;s</td></tr>
+                <tr><td><code>bigram_markov_reranker</code> (statistical LM)</td><td>95.0%</td><td>97.1%</td><td>0.0%</td><td>50.0%</td><td>50.0%</td><td>22,599.8 &mu;s</td></tr>
+                <tr><td><code>naive_perm_filter</code> (O(n!) brute force)</td><td>90.0%</td><td>88.6%</td><td>0.0%</td><td>100.0%</td><td>100.0%</td><td>34,292.7 &mu;s</td></tr>
+                <tr class="highlight"><td><code>clifford_cln0_reorganizer</code> (AReCoS v0.4.0)</td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>0.0%</strong></td><td><strong>183.6 &mu;s (187&times; faster)</strong></td></tr>
               </tbody>
             </table>
             <p class="meta-note">Evaluated across 110 sentences (20 valid, 35 scrambled SVO/engineering-PP/phrasal, 15 symmetric Agent&harr;Patient swaps, 20 semantic garbage, 20 valid unseen English). Supports versioned JSON domain rule packs (<code>examples/hvac_domain_rules.json</code>) and batch JSON/Markdown curation reports (<code>python -m spin4_transport curate</code>). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/wrapper_benchmarks.json"><code>wrapper_benchmarks.json</code></a>.</p>
@@ -825,6 +825,45 @@
               </tbody>
             </table>
             <p class="meta-note"><strong>Honest findings:</strong> (1) Leaving any Band-Pass filter always-on degrades unrelated general-English prose (<code>91.36 &rarr; 116&ndash;168</code>), so Band-Pass filters must be engaged per domain session or gated by a topic router. (2) Adding Taha&ndash;Hertz geodesic curvature cuts training steps to 90% ID accuracy by <code>&minus;38.8%</code> vs. RoPE and halves OOD fronted seed variance, while our learned-boundary audit without oracle markers confirms separation is distributed across all 4 coordinates/layers rather than trivial single-axis <code>e<sub>0</sub></code> cancellation. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/taha_least_curvature_benchmarks.json"><code>taha_least_curvature_benchmarks.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer" open>
+          <summary>Milestone 4A (v0.4.0) &mdash; Zero-Oracle LOO Fisher LDA Topic Gate on Real GPT-2 (124M, &minus;85% to &minus;92% Unrelated KL)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Domain (LOO d&prime;)</th><th>Mode</th><th>In-Topic PPL / Beam</th><th>Unrel-4 PPL (KL nats)</th><th>Unrel-8 PPL</th><th>KL Drop vs. Always-On</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Thermo / HVAC-R (2.50)</td><td>Always-On Euc &lambda;=5</td><td>153.18 / 208.0</td><td>116.05 (0.102)</td><td>137.26</td><td>&mdash;</td></tr>
+                <tr class="highlight"><td><strong>Thermo / HVAC-R (2.50)</strong></td><td>Causal-Gated Euc &lambda;=5</td><td><strong>156.83 (&minus;13.2%)</strong> / 253.7</td><td><strong>98.97 (0.016)</strong></td><td><strong>117.56</strong></td><td><strong>&minus;84.7%</strong></td></tr>
+                <tr><td>Aerospace / Control (2.98)</td><td>Always-On Euc &lambda;=5</td><td>434.36 / 243.4</td><td>137.19 (0.176)</td><td>166.37</td><td>&mdash;</td></tr>
+                <tr class="highlight"><td><strong>Aerospace / Control (2.98)</strong></td><td>Causal-Gated Euc &lambda;=5</td><td><strong>444.06 (&minus;7.9%)</strong> / 321.9</td><td><strong>99.16 (0.017)</strong></td><td><strong>120.68</strong></td><td><strong>&minus;90.4%</strong></td></tr>
+                <tr><td>Biomedical / Clinical (2.39)</td><td>Always-On Euc &lambda;=5</td><td>55.88 / 118.0</td><td>136.59 (0.188)</td><td>153.16</td><td>&mdash;</td></tr>
+                <tr class="highlight"><td><strong>Biomedical / Clinical (2.39)</strong></td><td>Causal-Gated Euc &lambda;=5</td><td><strong>55.47</strong> / 157.3 (&minus;68.5%)</td><td><strong>100.06 (0.022)</strong></td><td><strong>117.45</strong></td><td><strong>&minus;88.1%</strong></td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note">Raw GPT-2 baseline: <code>Unrel-4 = 91.36</code>, <code>Unrel-8 = 107.85</code>. Taha&ndash;Gauss Fisher-Rao causal gating cuts unrelated KL by <code>&minus;85.1%</code> (Thermo), <code>&minus;91.5%</code> (Aerospace), and <code>&minus;89.2%</code> (Biomedical). Full-prefix prompt gates: <code>0.89&ndash;0.99</code> in-topic vs. <code>0.004&ndash;0.249</code> across all 8 unrelated neutral sentences. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v040_topic_gate_benchmarks.json"><code>v040_topic_gate_benchmarks.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer" open>
+          <summary>Milestone 4B (v0.4.0) &mdash; BLiMP / SyntaxGym Linguistic Suite + ALiBi Baseline (3 Seeds, Strict Parameter Parity)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Model</th><th>L1 OOD 3-Attr</th><th>L2 OOD Deep</th><th>L2 OOD Front</th><th>L3 OOD Depth-2</th><th>L4 OOD Front</th><th>L4 Front+PP+Rel</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>rope_tx</code> (&ge; Spin(4))</td><td><strong>99.3% &plusmn; 0.2%</strong></td><td>82.7% &plusmn; 23.1%</td><td><strong>50.0% &plusmn; 0.0%</strong></td><td>77.5% &plusmn; 13.5%</td><td>53.2% &plusmn; 24.0%</td><td>60.0% &plusmn; 29.2%</td></tr>
+                <tr><td><code>alibi_tx</code> (&ge; Spin(4))</td><td><strong>99.3% &plusmn; 0.9%</strong></td><td>87.7% &plusmn; 12.8%</td><td>34.4% &plusmn; 24.4%</td><td><strong>93.5% &plusmn; 3.6%</strong></td><td>3.2% &plusmn; 4.5%</td><td>22.5% &plusmn; 5.3%</td></tr>
+                <tr><td><code>abelian_so2_tx</code> (exact)</td><td>83.7% &plusmn; 8.6%</td><td>90.2% &plusmn; 13.8%</td><td>16.7% &plusmn; 23.6%</td><td>76.5% &plusmn; 15.1%</td><td>42.0% &plusmn; 14.1%</td><td>44.2% &plusmn; 8.3%</td></tr>
+                <tr class="highlight"><td><code>spin4_tx</code> (non-comm.)</td><td>81.3% &plusmn; 5.4%</td><td><strong>99.2% &plusmn; 0.9%</strong></td><td>5.7% &plusmn; 8.0%</td><td>64.0% &plusmn; 25.8%</td><td><strong>63.2% &plusmn; 32.0%</strong></td><td><strong>67.8% &plusmn; 29.6%</strong></td></tr>
+                <tr><td><code>spin4_taha_curv</code> (&lambda;<sub>c</sub>=0.02)</td><td>82.2% &plusmn; 16.0%</td><td>95.1% &plusmn; 6.9%</td><td>14.6% &plusmn; 17.4%</td><td>82.7% &plusmn; 22.1%</td><td>37.2% &plusmn; 19.3%</td><td>49.3% &plusmn; 25.0%</td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note"><strong>Honest tradeoffs:</strong> Fixed monotone biases (<code>RoPE</code>/<code>ALiBi</code>) win flat 3-attractor agreement (<code>99.3%</code>), and <code>ALiBi</code> leads depth-2 nesting (<code>93.5%</code>) while collapsing on unseen clause reordering (<code>3.2% / 22.5%</code>). Non-commutative <code>Spin(4)</code> leads deep negation scope (<code>99.2%</code>) and both unseen clause-reordering splits (<code>63.2% / 67.8%</code>). 124M <code>std=0.02</code> step-0 init verified across all 5 models (<code>10.75&ndash;10.85</code> vs <code>ln(50257)=10.8249</code>, zero FP16/FP32 overflow). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/linguistic_suite_benchmarks.json"><code>linguistic_suite_benchmarks.json</code></a>.</p>
           </div>
         </details>
 
@@ -1247,6 +1286,7 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       at:["Prep"], with:["Prep"], by:["Prep"], after:["Prep"], before:["Prep"], for:["Prep"],
       up:["Particle"], down:["Particle"], out:["Particle"], off:["Particle"], away:["Particle"], back:["Particle"],
       the:["Det"], a:["Det"], an:["Det"], this:["Det"], that:["Det"], my:["Det"], her:["Det"], his:["Det"],
+      not:["Neg"], never:["NegAdv"], no:["NegDet"], does:["Aux"], do:["Aux"], did:["Aux"],
       quickly:["Adv"], quietly:["Adv"], slowly:["Adv"], early:["Adv"], late:["Adv"],
       cold:["Adj"], fresh:["Adj"], hot:["Adj"], old:["Adj"], warm:["Adj"], brick:["Inanimate"], rock:["Inanimate"]
     };
@@ -1268,7 +1308,31 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       ["Det","Device","TransferVerb","Liquid","Prep","Det","Container"],
       ["Person","IntransVerb","Particle","Adv","Prep","Det","Noun"],
       ["Det","Device","TransferVerb","Det","Fluid","Prep","Det","Container"],
-      ["Det","Device","TransferVerb","Adj","Fluid","Prep","Det","Container"]
+      ["Det","Device","TransferVerb","Adj","Fluid","Prep","Det","Container"],
+      ["NegDet","Person","ActionVerb","Person"],
+      ["Person","ActionVerb","NegDet","Person"],
+      ["Person","LiquidVerb","NegDet","Liquid"],
+      ["Person","FoodVerb","NegDet","Food"],
+      ["Person","ReadVerb","NegDet","Text"],
+      ["Det","Device","ThermalVerb","NegDet","Fluid"],
+      ["Det","Device","TransferVerb","NegDet","Fluid"],
+      ["NegDet","Device","TransferVerb","Fluid","Prep","Det","Container"],
+      ["Det","Device","TransferVerb","NegDet","Fluid","Prep","Det","Container"],
+      ["NegDet","Device","TransferVerb","Det","Fluid","Prep","Det","Container"],
+      ["Person","NegAdv","LiquidVerb","Det","Liquid"],
+      ["Person","NegAdv","FoodVerb","Det","Food"],
+      ["Person","NegAdv","ReadVerb","Det","Text"],
+      ["Person","NegAdv","IntransVerb","Prep","Det","Noun"],
+      ["Det","Device","NegAdv","ThermalVerb","Det","Fluid"],
+      ["Det","Device","NegAdv","TransferVerb","Fluid","Prep","Det","Container"],
+      ["Person","Aux","Neg","LiquidVerb","Det","Liquid"],
+      ["Person","Aux","Neg","FoodVerb","Det","Food"],
+      ["Person","Aux","Neg","ReadVerb","Det","Text"],
+      ["Person","Aux","Neg","IntransVerb","Prep","Det","Noun"],
+      ["Det","Device","Aux","Neg","ThermalVerb","Fluid"],
+      ["Det","Device","Aux","Neg","ThermalVerb","Det","Fluid"],
+      ["Det","Device","Aux","Neg","TransferVerb","Fluid","Prep","Det","Container"],
+      ["Det","Device","Aux","Neg","TransferVerb","Det","Fluid","Prep","Det","Container"]
     ];
     function kendallSwaps(perm) {
       let inv = 0;
@@ -1288,18 +1352,52 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
     const VERB_BASE_TO_3SG_JS = {
       sleep:"sleeps", wake:"wakes", get:"gets", sit:"sits", stand:"stands", walk:"walks", run:"runs",
       go:"goes", come:"comes", arrive:"arrives", work:"works", play:"plays", live:"lives",
-      drink:"drinks", eat:"eats", read:"reads", write:"writes", send:"sends", pump:"pumps", move:"moves", heat:"heats", cool:"cools"
+      drink:"drinks", eat:"eats", read:"reads", write:"writes", send:"sends", pump:"pumps", move:"moves",
+      transfer:"transfers", feed:"feeds", deliver:"delivers", supply:"supplies", heat:"heats", cool:"cools",
+      bake:"bakes", pour:"pours", sip:"sips", route:"routes"
     };
     const VERB_3SG_TO_BASE_JS = Object.fromEntries(Object.entries(VERB_BASE_TO_3SG_JS).map(([k, v]) => [v, k]));
     const PLURAL_SUBJ_JS = new Set(["they", "we", "i", "you"]);
+    const NEGATION_TOKENS_JS = new Set(["not", "never", "no"]);
+    function negScopeSigJS(toksArr, tmpl) {
+      const sig = [];
+      for (let i = 0; i < tmpl.length; i++) {
+        const low = toksArr[i].toLowerCase();
+        if (NEGATION_TOKENS_JS.has(low) || tmpl[i] === "Neg" || tmpl[i] === "NegAdv" || tmpl[i] === "NegDet") {
+          sig.push(i + 1 < tmpl.length ? `${low}:${tmpl[i + 1]}:${toksArr[i + 1].toLowerCase()}` : `${low}:<EOS>:<EOS>`);
+        }
+      }
+      return sig.join("|");
+    }
     function applyVerbAgreementRotorJS(toksArr, tmpl) {
       const sPos = tmpl.findIndex(r => r === "Person" || r === "Device");
+      const auxPos = tmpl.findIndex(r => r === "Aux");
       const vPos = tmpl.findIndex(r => r.endsWith("Verb"));
       if (sPos < 0 || vPos < 0) return { toks: toksArr, repairs: [] };
       const out = toksArr.slice();
       const repairs = [];
       const isPl = PLURAL_SUBJ_JS.has(out[sPos].toLowerCase());
       const vLow = out[vPos].toLowerCase();
+      if (auxPos >= 0) {
+        const aTok = out[auxPos];
+        const aLow = aTok.toLowerCase();
+        if (aLow === "do" && !isPl) {
+          const fix = /^[A-Z]/.test(aTok) ? "Does" : "does";
+          repairs.push(`${aTok} -> ${fix} (3sg aux rotor)`);
+          out[auxPos] = fix;
+        } else if (aLow === "does" && isPl) {
+          const fix = /^[A-Z]/.test(aTok) ? "Do" : "do";
+          repairs.push(`${aTok} -> ${fix} (pl aux rotor)`);
+          out[auxPos] = fix;
+        }
+        if ((aLow === "do" || aLow === "does" || aLow === "did") && VERB_3SG_TO_BASE_JS[vLow]) {
+          const tgt = VERB_3SG_TO_BASE_JS[vLow];
+          const fix = /^[A-Z]/.test(out[vPos]) ? tgt[0].toUpperCase() + tgt.slice(1) : tgt;
+          repairs.push(`${out[vPos]} -> ${fix} (do-support base rotor)`);
+          out[vPos] = fix;
+        }
+        return { toks: out, repairs };
+      }
       if (!isPl && VERB_BASE_TO_3SG_JS[vLow]) {
         const tgt = VERB_BASE_TO_3SG_JS[vLow];
         const fix = /^[A-Z]/.test(out[vPos]) ? tgt[0].toUpperCase() + tgt.slice(1) : tgt;
@@ -1366,7 +1464,10 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
       const entityRoles = new Set(["Person", "Device", "Container"]);
       const entitySigs = new Set(ranked.map(([, info]) => info.tmpl.map((r, p) => entityRoles.has(r) ? `${p}:${info.toks[p].toLowerCase()}` : "").filter(Boolean).join("|")));
       const hasRoleSwap = entitySigs.size > 1;
-      if (tied.length === 1 && !hasRoleSwap) {
+      const negToks = toks.filter(t => NEGATION_TOKENS_JS.has(t.toLowerCase()));
+      const negSigs = negToks.length ? new Set(ranked.map(([, info]) => negScopeSigJS(info.toks, info.tmpl))) : new Set();
+      const hasNegAmbig = negSigs.size > 1;
+      if (tied.length === 1 && !hasRoleSwap && !hasNegAmbig) {
         const agr = applyVerbAgreementRotorJS(tied[0][1].toks, tied[0][1].tmpl);
         return {
           status: "REORGANIZED_UNIQUE",
@@ -1378,8 +1479,9 @@ claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
           repairs: agr.repairs
         };
       }
-      const ambigList = hasRoleSwap ? ranked : tied;
-      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: ambigList.slice(0, 4).map(x => x[0]).join("  |  "), swaps: minSw, flag: "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM", unknown: [] };
+      const ambigList = (hasRoleSwap || hasNegAmbig) ? ranked : tied;
+      const flag = hasNegAmbig ? "FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM" : "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM";
+      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: ambigList.slice(0, 4).map(x => x[0]).join("  |  "), swaps: minSw, flag, unknown: [] };
     }
     function loadReorgPreset(txt, btn) {
       document.querySelectorAll("#reorganizer .preset-btn").forEach(b => b.classList.remove("active"));

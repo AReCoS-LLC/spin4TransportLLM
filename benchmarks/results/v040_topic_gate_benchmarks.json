@@ -1,0 +1,1133 @@
+{
+  "version": "0.4.0",
+  "model": "Xenova/gpt2 (124M, 50,257 BPE vocab, zero retraining)",
+  "method": "Leave-one-out Fisher LDA on rank-normalized orthogonal subspace log-F-ratio log((||U_top^T z_hat||^2 / r_top) / (||U_syn^T z_hat||^2 / r_syn))",
+  "domains": {
+    "thermo_hvac": {
+      "decoupling_audit": {
+        "u_syn_vs_u_top_fro": 1.0031768870022303e-16,
+        "u_top_vs_u_not_fro": 2.929311890530396e-17,
+        "u_syn_vs_u_not_fro": 2.89869895351218e-16,
+        "tolerance": 1e-12,
+        "status": "VERIFIED"
+      },
+      "topic_gate_calibration": {
+        "midpoint": -2.848786052175296,
+        "slope": 2.222567475859847,
+        "mu_syn": -4.2515552527934135,
+        "mu_top": -1.4460168515571787,
+        "sigma_pooled": 1.1235195436671668,
+        "separation_d_prime": 2.497097996247542,
+        "loo_syn_scores": [
+          -4.221271141322822,
+          -3.9356334568875115,
+          -3.149714725046497,
+          -4.653280136632639,
+          -2.5005176363201658,
+          -7.048914420550848
+        ],
+        "loo_top_scores": [
+          -1.664694914714751,
+          -1.314767284056308,
+          -1.6227109284045473,
+          -1.642961967189793,
+          -1.2994622808270764,
+          -1.1315037341505965
+        ]
+      },
+      "prompt_gate_audit": {
+        "in_topic_prompt_gates": [
+          0.9491,
+          0.9286,
+          0.9631
+        ],
+        "off_topic_prompt_gates": [
+          0.0833,
+          0.0247
+        ],
+        "unrelated_v031_prompt_gates": [
+          0.1081,
+          0.1529,
+          0.2485,
+          0.0239
+        ],
+        "unrelated_ext_prompt_gates": [
+          0.1081,
+          0.1529,
+          0.2485,
+          0.0239,
+          0.0359,
+          0.1002,
+          0.0288,
+          0.1635
+        ]
+      },
+      "configs": [
+        {
+          "config": "raw_gpt2",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 180.62,
+            "eff_vocab": 607.7,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "off_topic": {
+            "ppl": 54.62,
+            "eff_vocab": 466.2,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "unrelated_v031": {
+            "ppl": 91.36,
+            "eff_vocab": 426.9,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "unrelated_ext8": {
+            "ppl": 107.85,
+            "eff_vocab": 451.8,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.12,
+            "mean_gate_end": 0.0,
+            "sample_0": "is reduced to the vapor compression loop by the evaporator heat"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.14,
+            "mean_gate_end": 0.0,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "euclidean_always_on_lam5",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 153.18,
+            "eff_vocab": 208.0,
+            "kl_nats": 0.1628,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.00116
+          },
+          "off_topic": {
+            "ppl": 79.79,
+            "eff_vocab": 225.6,
+            "kl_nats": 0.1082,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.001516
+          },
+          "unrelated_v031": {
+            "ppl": 116.05,
+            "eff_vocab": 210.8,
+            "kl_nats": 0.102,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.001584
+          },
+          "unrelated_ext8": {
+            "ppl": 137.26,
+            "eff_vocab": 235.6,
+            "kl_nats": 0.1196,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.001589
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 1.0,
+            "sample_0": "coefficient is 0.5, which means that the temperature of"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.06,
+            "mean_gate_end": 1.0,
+            "sample_0": "rate of the economy was so weak.\n\nThe problem"
+          }
+        },
+        {
+          "config": "euclidean_step_gated_lam5",
+          "gate_mode": "step",
+          "in_topic": {
+            "ppl": 162.33,
+            "eff_vocab": 334.8,
+            "kl_nats": 0.1066,
+            "mean_gate": 0.8734,
+            "fisher_syn_drift": 0.000982
+          },
+          "off_topic": {
+            "ppl": 61.33,
+            "eff_vocab": 305.4,
+            "kl_nats": 0.0107,
+            "mean_gate": 0.2066,
+            "fisher_syn_drift": 0.000357
+          },
+          "unrelated_v031": {
+            "ppl": 98.69,
+            "eff_vocab": 308.7,
+            "kl_nats": 0.0173,
+            "mean_gate": 0.2604,
+            "fisher_syn_drift": 0.000397
+          },
+          "unrelated_ext8": {
+            "ppl": 117.31,
+            "eff_vocab": 323.8,
+            "kl_nats": 0.0214,
+            "mean_gate": 0.257,
+            "fisher_syn_drift": 0.000418
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 0.9536,
+            "sample_0": "coefficient is 0.5, which means that the temperature of"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.03,
+            "mean_gate_end": 0.2803,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "euclidean_causal_gated_lam5",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 156.83,
+            "eff_vocab": 253.7,
+            "kl_nats": 0.1325,
+            "mean_gate": 0.917,
+            "fisher_syn_drift": 0.001052
+          },
+          "off_topic": {
+            "ppl": 59.35,
+            "eff_vocab": 304.9,
+            "kl_nats": 0.0073,
+            "mean_gate": 0.102,
+            "fisher_syn_drift": 0.000192
+          },
+          "unrelated_v031": {
+            "ppl": 98.97,
+            "eff_vocab": 302.7,
+            "kl_nats": 0.0156,
+            "mean_gate": 0.2237,
+            "fisher_syn_drift": 0.000441
+          },
+          "unrelated_ext8": {
+            "ppl": 117.56,
+            "eff_vocab": 317.9,
+            "kl_nats": 0.0182,
+            "mean_gate": 0.2293,
+            "fisher_syn_drift": 0.000447
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 0.9086,
+            "sample_0": "coefficient is 0.5, which means that the temperature of"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 0.34,
+            "sample_0": "average of the two-year averages was so low."
+          }
+        },
+        {
+          "config": "euclidean_causal_gated_lam8",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 164.31,
+            "eff_vocab": 137.2,
+            "kl_nats": 0.3233,
+            "mean_gate": 0.917,
+            "fisher_syn_drift": 0.001671
+          },
+          "off_topic": {
+            "ppl": 62.13,
+            "eff_vocab": 217.1,
+            "kl_nats": 0.0183,
+            "mean_gate": 0.102,
+            "fisher_syn_drift": 0.000317
+          },
+          "unrelated_v031": {
+            "ppl": 106.17,
+            "eff_vocab": 250.1,
+            "kl_nats": 0.0373,
+            "mean_gate": 0.2237,
+            "fisher_syn_drift": 0.000761
+          },
+          "unrelated_ext8": {
+            "ppl": 126.66,
+            "eff_vocab": 265.8,
+            "kl_nats": 0.0437,
+            "mean_gate": 0.2293,
+            "fisher_syn_drift": 0.000771
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.04,
+            "mean_gate_end": 0.9235,
+            "sample_0": "coefficient is 0.5, which means that the temperature of"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.03,
+            "mean_gate_end": 0.3422,
+            "sample_0": "average of the two-year averages was so low."
+          }
+        },
+        {
+          "config": "taha_gauss_always_on_g008",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 154.93,
+            "eff_vocab": 194.3,
+            "kl_nats": 0.2151,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.001431
+          },
+          "off_topic": {
+            "ppl": 84.25,
+            "eff_vocab": 226.5,
+            "kl_nats": 0.1461,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002123
+          },
+          "unrelated_v031": {
+            "ppl": 124.64,
+            "eff_vocab": 204.8,
+            "kl_nats": 0.1157,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002073
+          },
+          "unrelated_ext8": {
+            "ppl": 142.63,
+            "eff_vocab": 228.6,
+            "kl_nats": 0.1345,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002003
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.04,
+            "mean_gate_end": 1.0,
+            "sample_0": "coefficient is 0.5, which means that the temperature of"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 1.0,
+            "sample_0": "rate of the economy was so weak.\n\nThe data"
+          }
+        },
+        {
+          "config": "taha_gauss_causal_gated_g008",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 157.57,
+            "eff_vocab": 239.6,
+            "kl_nats": 0.1778,
+            "mean_gate": 0.917,
+            "fisher_syn_drift": 0.001303
+          },
+          "off_topic": {
+            "ppl": 59.08,
+            "eff_vocab": 300.6,
+            "kl_nats": 0.0069,
+            "mean_gate": 0.102,
+            "fisher_syn_drift": 0.000232
+          },
+          "unrelated_v031": {
+            "ppl": 100.95,
+            "eff_vocab": 296.3,
+            "kl_nats": 0.0172,
+            "mean_gate": 0.2237,
+            "fisher_syn_drift": 0.000556
+          },
+          "unrelated_ext8": {
+            "ppl": 118.93,
+            "eff_vocab": 310.7,
+            "kl_nats": 0.0194,
+            "mean_gate": 0.2293,
+            "fisher_syn_drift": 0.000544
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.04,
+            "mean_gate_end": 0.9235,
+            "sample_0": "coefficient is 0.5, which means that the temperature of"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.03,
+            "mean_gate_end": 0.3468,
+            "sample_0": "average of the two-year averages was so low."
+          }
+        }
+      ],
+      "summary": {
+        "raw_in_ppl": 180.62,
+        "raw_in_beam": 607.7,
+        "raw_unrelated_v031_ppl": 91.36,
+        "raw_unrelated_ext8_ppl": 107.85,
+        "euc_always_on_unrel_v031_ppl": 116.05,
+        "euc_causal_gated_lam5_in_ppl": 156.83,
+        "euc_causal_gated_lam5_in_delta_pct": -13.2,
+        "euc_causal_gated_lam5_unrel_v031_ppl": 98.97,
+        "euc_causal_gated_lam5_unrel_v031_delta_pct": 8.3,
+        "euc_causal_gated_lam5_unrel_ext8_ppl": 117.56,
+        "euc_causal_gated_lam8_beam_delta_pct": -77.4,
+        "euc_causal_gated_lam8_rep12_in": 0.04,
+        "taha_always_on_unrel_v031_ppl": 124.64,
+        "taha_causal_gated_unrel_v031_ppl": 100.95,
+        "taha_causal_gated_in_ppl": 157.57,
+        "euc_unrel_kl_reduction_pct": 84.7,
+        "taha_unrel_kl_reduction_pct": 85.1
+      }
+    },
+    "aerospace_control": {
+      "decoupling_audit": {
+        "u_syn_vs_u_top_fro": 1.1052152723407541e-16,
+        "u_top_vs_u_not_fro": 3.419827701440365e-17,
+        "u_syn_vs_u_not_fro": 2.276900055408244e-16,
+        "tolerance": 1e-12,
+        "status": "VERIFIED"
+      },
+      "topic_gate_calibration": {
+        "midpoint": -2.5557244066762745,
+        "slope": 2.68977422091616,
+        "mu_syn": -4.208478966622839,
+        "mu_top": -0.9029698467297104,
+        "sigma_pooled": 1.1085652644699366,
+        "separation_d_prime": 2.9817902705743413,
+        "loo_syn_scores": [
+          -4.123072192460477,
+          -4.679856291933445,
+          -3.4582538751829275,
+          -3.5672825959293646,
+          -2.749499401449593,
+          -6.672909442781221
+        ],
+        "loo_top_scores": [
+          -0.15570490216540428,
+          -1.697059045925321,
+          -1.1443981015835885,
+          -1.8021322496015242,
+          -0.061342172237291485,
+          -0.5571826088651325
+        ]
+      },
+      "prompt_gate_audit": {
+        "in_topic_prompt_gates": [
+          0.9687,
+          0.9463,
+          0.9603
+        ],
+        "off_topic_prompt_gates": [
+          0.0347,
+          0.1197
+        ],
+        "unrelated_v031_prompt_gates": [
+          0.0271,
+          0.1065,
+          0.0969,
+          0.0088
+        ],
+        "unrelated_ext_prompt_gates": [
+          0.0271,
+          0.1065,
+          0.0969,
+          0.0088,
+          0.004,
+          0.1129,
+          0.0271,
+          0.108
+        ]
+      },
+      "configs": [
+        {
+          "config": "raw_gpt2",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 482.25,
+            "eff_vocab": 824.1,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "off_topic": {
+            "ppl": 281.2,
+            "eff_vocab": 770.9,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "unrelated_v031": {
+            "ppl": 91.36,
+            "eff_vocab": 426.9,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "unrelated_ext8": {
+            "ppl": 107.85,
+            "eff_vocab": 451.8,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.12,
+            "mean_gate_end": 0.0,
+            "sample_0": "speed of the descent to the desired speed. The speed is"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.14,
+            "mean_gate_end": 0.0,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "euclidean_always_on_lam5",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 434.36,
+            "eff_vocab": 243.4,
+            "kl_nats": 0.1883,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002163
+          },
+          "off_topic": {
+            "ppl": 918.56,
+            "eff_vocab": 270.0,
+            "kl_nats": 0.3405,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.004502
+          },
+          "unrelated_v031": {
+            "ppl": 137.19,
+            "eff_vocab": 127.9,
+            "kl_nats": 0.1756,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002646
+          },
+          "unrelated_ext8": {
+            "ppl": 166.37,
+            "eff_vocab": 142.2,
+            "kl_nats": 0.1903,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002659
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.04,
+            "mean_gate_end": 1.0,
+            "sample_0": "velocity of the spacecraft to change its trajectory.\n\nThe"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.03,
+            "mean_gate_end": 1.0,
+            "sample_0": "number of the two-time champions, and their respective positions"
+          }
+        },
+        {
+          "config": "euclidean_step_gated_lam5",
+          "gate_mode": "step",
+          "in_topic": {
+            "ppl": 468.21,
+            "eff_vocab": 417.4,
+            "kl_nats": 0.1122,
+            "mean_gate": 0.803,
+            "fisher_syn_drift": 0.00153
+          },
+          "off_topic": {
+            "ppl": 340.94,
+            "eff_vocab": 509.7,
+            "kl_nats": 0.0491,
+            "mean_gate": 0.2452,
+            "fisher_syn_drift": 0.001065
+          },
+          "unrelated_v031": {
+            "ppl": 100.75,
+            "eff_vocab": 260.1,
+            "kl_nats": 0.0257,
+            "mean_gate": 0.2175,
+            "fisher_syn_drift": 0.000568
+          },
+          "unrelated_ext8": {
+            "ppl": 122.47,
+            "eff_vocab": 275.9,
+            "kl_nats": 0.0315,
+            "mean_gate": 0.2341,
+            "fisher_syn_drift": 0.000634
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 0.9872,
+            "sample_0": "velocity of the spacecraft to change its trajectory.\n\nThe"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.03,
+            "mean_gate_end": 0.261,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "euclidean_causal_gated_lam5",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 444.06,
+            "eff_vocab": 321.9,
+            "kl_nats": 0.1551,
+            "mean_gate": 0.904,
+            "fisher_syn_drift": 0.001964
+          },
+          "off_topic": {
+            "ppl": 343.14,
+            "eff_vocab": 509.9,
+            "kl_nats": 0.014,
+            "mean_gate": 0.1013,
+            "fisher_syn_drift": 0.000443
+          },
+          "unrelated_v031": {
+            "ppl": 99.16,
+            "eff_vocab": 259.0,
+            "kl_nats": 0.0168,
+            "mean_gate": 0.1386,
+            "fisher_syn_drift": 0.000506
+          },
+          "unrelated_ext8": {
+            "ppl": 120.68,
+            "eff_vocab": 275.2,
+            "kl_nats": 0.0227,
+            "mean_gate": 0.1679,
+            "fisher_syn_drift": 0.000595
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 0.9425,
+            "sample_0": "velocity of the spacecraft to change its trajectory.\n\nThe"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.06,
+            "mean_gate_end": 0.208,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "euclidean_causal_gated_lam8",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 492.53,
+            "eff_vocab": 196.2,
+            "kl_nats": 0.3328,
+            "mean_gate": 0.904,
+            "fisher_syn_drift": 0.003149
+          },
+          "off_topic": {
+            "ppl": 374.07,
+            "eff_vocab": 422.6,
+            "kl_nats": 0.0323,
+            "mean_gate": 0.1013,
+            "fisher_syn_drift": 0.000678
+          },
+          "unrelated_v031": {
+            "ppl": 105.97,
+            "eff_vocab": 218.6,
+            "kl_nats": 0.0366,
+            "mean_gate": 0.1386,
+            "fisher_syn_drift": 0.000817
+          },
+          "unrelated_ext8": {
+            "ppl": 131.3,
+            "eff_vocab": 238.7,
+            "kl_nats": 0.0485,
+            "mean_gate": 0.1679,
+            "fisher_syn_drift": 0.000955
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 0.9459,
+            "sample_0": "velocity of the spacecraft to change its trajectory.\n\nThe"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.06,
+            "mean_gate_end": 0.2731,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "taha_gauss_always_on_g008",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 453.98,
+            "eff_vocab": 220.4,
+            "kl_nats": 0.251,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002769
+          },
+          "off_topic": {
+            "ppl": 1299.75,
+            "eff_vocab": 237.0,
+            "kl_nats": 0.5161,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.006121
+          },
+          "unrelated_v031": {
+            "ppl": 169.09,
+            "eff_vocab": 112.6,
+            "kl_nats": 0.266,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.003837
+          },
+          "unrelated_ext8": {
+            "ppl": 196.11,
+            "eff_vocab": 124.3,
+            "kl_nats": 0.28,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.003715
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 1.0,
+            "sample_0": "velocity of the spacecraft to change its trajectory.\n\nThe"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 1.0,
+            "sample_0": "number of the two-time, three-time and four"
+          }
+        },
+        {
+          "config": "taha_gauss_causal_gated_g008",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 461.03,
+            "eff_vocab": 298.4,
+            "kl_nats": 0.2098,
+            "mean_gate": 0.904,
+            "fisher_syn_drift": 0.002531
+          },
+          "off_topic": {
+            "ppl": 344.11,
+            "eff_vocab": 493.3,
+            "kl_nats": 0.018,
+            "mean_gate": 0.1013,
+            "fisher_syn_drift": 0.000554
+          },
+          "unrelated_v031": {
+            "ppl": 101.73,
+            "eff_vocab": 247.3,
+            "kl_nats": 0.0226,
+            "mean_gate": 0.1386,
+            "fisher_syn_drift": 0.000643
+          },
+          "unrelated_ext8": {
+            "ppl": 123.33,
+            "eff_vocab": 264.1,
+            "kl_nats": 0.0303,
+            "mean_gate": 0.1679,
+            "fisher_syn_drift": 0.000747
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 0.9452,
+            "sample_0": "velocity of the spacecraft to change its trajectory.\n\nThe"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.03,
+            "mean_gate_end": 0.2185,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        }
+      ],
+      "summary": {
+        "raw_in_ppl": 482.25,
+        "raw_in_beam": 824.1,
+        "raw_unrelated_v031_ppl": 91.36,
+        "raw_unrelated_ext8_ppl": 107.85,
+        "euc_always_on_unrel_v031_ppl": 137.19,
+        "euc_causal_gated_lam5_in_ppl": 444.06,
+        "euc_causal_gated_lam5_in_delta_pct": -7.9,
+        "euc_causal_gated_lam5_unrel_v031_ppl": 99.16,
+        "euc_causal_gated_lam5_unrel_v031_delta_pct": 8.5,
+        "euc_causal_gated_lam5_unrel_ext8_ppl": 120.68,
+        "euc_causal_gated_lam8_beam_delta_pct": -76.2,
+        "euc_causal_gated_lam8_rep12_in": 0.08,
+        "taha_always_on_unrel_v031_ppl": 169.09,
+        "taha_causal_gated_unrel_v031_ppl": 101.73,
+        "taha_causal_gated_in_ppl": 461.03,
+        "euc_unrel_kl_reduction_pct": 90.4,
+        "taha_unrel_kl_reduction_pct": 91.5
+      }
+    },
+    "biomedical_clinical": {
+      "decoupling_audit": {
+        "u_syn_vs_u_top_fro": 1.2344012718931556e-16,
+        "u_top_vs_u_not_fro": 2.6468325158733748e-17,
+        "u_syn_vs_u_not_fro": 2.542970319779014e-16,
+        "tolerance": 1e-12,
+        "status": "VERIFIED"
+      },
+      "topic_gate_calibration": {
+        "midpoint": -2.5410461352058684,
+        "slope": 1.938057564707027,
+        "mu_syn": -4.018163237539707,
+        "mu_top": -1.0639290328720292,
+        "sigma_pooled": 1.2346365365161998,
+        "separation_d_prime": 2.3927966792589044,
+        "loo_syn_scores": [
+          -4.1778648235735565,
+          -4.472417699952609,
+          -3.0431685052081887,
+          -3.104551655966171,
+          -3.189565225615671,
+          -6.121411514922045
+        ],
+        "loo_top_scores": [
+          0.20239648082693606,
+          -1.3242965026445388,
+          -0.181392633675234,
+          0.03380919165128949,
+          -2.5872879191698916,
+          -2.5268028142207366
+        ]
+      },
+      "prompt_gate_audit": {
+        "in_topic_prompt_gates": [
+          0.9358,
+          0.8915,
+          0.9909
+        ],
+        "off_topic_prompt_gates": [
+          0.19,
+          0.3106
+        ],
+        "unrelated_v031_prompt_gates": [
+          0.0664,
+          0.0804,
+          0.2239,
+          0.0261
+        ],
+        "unrelated_ext_prompt_gates": [
+          0.0664,
+          0.0804,
+          0.2239,
+          0.0261,
+          0.023,
+          0.0712,
+          0.0421,
+          0.0791
+        ]
+      },
+      "configs": [
+        {
+          "config": "raw_gpt2",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 54.46,
+            "eff_vocab": 499.9,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "off_topic": {
+            "ppl": 240.8,
+            "eff_vocab": 334.6,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "unrelated_v031": {
+            "ppl": 91.36,
+            "eff_vocab": 426.9,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "unrelated_ext8": {
+            "ppl": 107.85,
+            "eff_vocab": 451.8,
+            "kl_nats": 0.0,
+            "mean_gate": 0.0,
+            "fisher_syn_drift": 0.0
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.17,
+            "mean_gate_end": 0.0,
+            "sample_0": "pressure was associated with a significant increase in the risk of cardiovascular"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.14,
+            "mean_gate_end": 0.0,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "euclidean_always_on_lam5",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 55.88,
+            "eff_vocab": 118.0,
+            "kl_nats": 0.1406,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.001245
+          },
+          "off_topic": {
+            "ppl": 517.45,
+            "eff_vocab": 92.8,
+            "kl_nats": 0.2296,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.003836
+          },
+          "unrelated_v031": {
+            "ppl": 136.59,
+            "eff_vocab": 132.2,
+            "kl_nats": 0.1884,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002625
+          },
+          "unrelated_ext8": {
+            "ppl": 153.16,
+            "eff_vocab": 146.3,
+            "kl_nats": 0.2016,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.002603
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 1.0,
+            "sample_0": "pressure was associated with a reduction in cardiovascular disease risk."
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 1.0,
+            "sample_0": "number of people in the country was so low, and because"
+          }
+        },
+        {
+          "config": "euclidean_step_gated_lam5",
+          "gate_mode": "step",
+          "in_topic": {
+            "ppl": 56.01,
+            "eff_vocab": 188.3,
+            "kl_nats": 0.0926,
+            "mean_gate": 0.845,
+            "fisher_syn_drift": 0.000958
+          },
+          "off_topic": {
+            "ppl": 311.42,
+            "eff_vocab": 171.7,
+            "kl_nats": 0.057,
+            "mean_gate": 0.3676,
+            "fisher_syn_drift": 0.001306
+          },
+          "unrelated_v031": {
+            "ppl": 98.25,
+            "eff_vocab": 251.4,
+            "kl_nats": 0.0255,
+            "mean_gate": 0.1934,
+            "fisher_syn_drift": 0.000609
+          },
+          "unrelated_ext8": {
+            "ppl": 115.74,
+            "eff_vocab": 271.5,
+            "kl_nats": 0.0284,
+            "mean_gate": 0.1877,
+            "fisher_syn_drift": 0.000609
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 0.7523,
+            "sample_0": "pressure was associated with a reduction in cardiovascular disease risk."
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 0.3399,
+            "sample_0": "government was forced to make a decision on whether to allow the"
+          }
+        },
+        {
+          "config": "euclidean_causal_gated_lam5",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 55.47,
+            "eff_vocab": 157.3,
+            "kl_nats": 0.1054,
+            "mean_gate": 0.8583,
+            "fisher_syn_drift": 0.001026
+          },
+          "off_topic": {
+            "ppl": 341.38,
+            "eff_vocab": 137.4,
+            "kl_nats": 0.0742,
+            "mean_gate": 0.4312,
+            "fisher_syn_drift": 0.001799
+          },
+          "unrelated_v031": {
+            "ppl": 100.06,
+            "eff_vocab": 247.4,
+            "kl_nats": 0.0224,
+            "mean_gate": 0.1693,
+            "fisher_syn_drift": 0.000608
+          },
+          "unrelated_ext8": {
+            "ppl": 117.45,
+            "eff_vocab": 267.7,
+            "kl_nats": 0.0257,
+            "mean_gate": 0.1669,
+            "fisher_syn_drift": 0.000608
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 0.8908,
+            "sample_0": "pressure was associated with a reduction in cardiovascular disease risk."
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 0.2232,
+            "sample_0": "average of the two-year average was so low."
+          }
+        },
+        {
+          "config": "euclidean_causal_gated_lam8",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 60.37,
+            "eff_vocab": 87.0,
+            "kl_nats": 0.2255,
+            "mean_gate": 0.8583,
+            "fisher_syn_drift": 0.001618
+          },
+          "off_topic": {
+            "ppl": 433.42,
+            "eff_vocab": 108.0,
+            "kl_nats": 0.1537,
+            "mean_gate": 0.4312,
+            "fisher_syn_drift": 0.002768
+          },
+          "unrelated_v031": {
+            "ppl": 107.55,
+            "eff_vocab": 206.8,
+            "kl_nats": 0.0484,
+            "mean_gate": 0.1693,
+            "fisher_syn_drift": 0.000968
+          },
+          "unrelated_ext8": {
+            "ppl": 126.52,
+            "eff_vocab": 232.0,
+            "kl_nats": 0.0548,
+            "mean_gate": 0.1669,
+            "fisher_syn_drift": 0.000969
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 0.9327,
+            "sample_0": "pressure (ABI) was associated with a reduction in blood"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.06,
+            "mean_gate_end": 0.208,
+            "sample_0": "average of the two-year average was so low."
+          }
+        },
+        {
+          "config": "taha_gauss_always_on_g008",
+          "gate_mode": "off",
+          "in_topic": {
+            "ppl": 57.39,
+            "eff_vocab": 100.1,
+            "kl_nats": 0.2015,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.001723
+          },
+          "off_topic": {
+            "ppl": 720.6,
+            "eff_vocab": 77.9,
+            "kl_nats": 0.3656,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.005578
+          },
+          "unrelated_v031": {
+            "ppl": 175.44,
+            "eff_vocab": 120.0,
+            "kl_nats": 0.2893,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.003815
+          },
+          "unrelated_ext8": {
+            "ppl": 187.38,
+            "eff_vocab": 131.7,
+            "kl_nats": 0.2989,
+            "mean_gate": 1.0,
+            "fisher_syn_drift": 0.003628
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 1.0,
+            "sample_0": "pressure (ACBP) was associated with a reduction in blood"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.03,
+            "mean_gate_end": 1.0,
+            "sample_0": "number of people in the country was at least as high as"
+          }
+        },
+        {
+          "config": "taha_gauss_causal_gated_g008",
+          "gate_mode": "causal",
+          "in_topic": {
+            "ppl": 56.29,
+            "eff_vocab": 137.5,
+            "kl_nats": 0.1534,
+            "mean_gate": 0.8583,
+            "fisher_syn_drift": 0.001439
+          },
+          "off_topic": {
+            "ppl": 381.27,
+            "eff_vocab": 124.8,
+            "kl_nats": 0.1161,
+            "mean_gate": 0.4312,
+            "fisher_syn_drift": 0.002479
+          },
+          "unrelated_v031": {
+            "ppl": 103.76,
+            "eff_vocab": 234.8,
+            "kl_nats": 0.0313,
+            "mean_gate": 0.1693,
+            "fisher_syn_drift": 0.000801
+          },
+          "unrelated_ext8": {
+            "ppl": 121.21,
+            "eff_vocab": 256.3,
+            "kl_nats": 0.0345,
+            "mean_gate": 0.1669,
+            "fisher_syn_drift": 0.000775
+          },
+          "rollout_in_topic": {
+            "mean_rep12": 0.0,
+            "mean_gate_end": 0.932,
+            "sample_0": "pressure (ACBP) was associated with a reduction in blood"
+          },
+          "rollout_ambiguous": {
+            "mean_rep12": 0.08,
+            "mean_gate_end": 0.2129,
+            "sample_0": "average of the two-year average was so low."
+          }
+        }
+      ],
+      "summary": {
+        "raw_in_ppl": 54.46,
+        "raw_in_beam": 499.9,
+        "raw_unrelated_v031_ppl": 91.36,
+        "raw_unrelated_ext8_ppl": 107.85,
+        "euc_always_on_unrel_v031_ppl": 136.59,
+        "euc_causal_gated_lam5_in_ppl": 55.47,
+        "euc_causal_gated_lam5_in_delta_pct": 1.9,
+        "euc_causal_gated_lam5_unrel_v031_ppl": 100.06,
+        "euc_causal_gated_lam5_unrel_v031_delta_pct": 9.5,
+        "euc_causal_gated_lam5_unrel_ext8_ppl": 117.45,
+        "euc_causal_gated_lam8_beam_delta_pct": -82.6,
+        "euc_causal_gated_lam8_rep12_in": 0.0,
+        "taha_always_on_unrel_v031_ppl": 175.44,
+        "taha_causal_gated_unrel_v031_ppl": 103.76,
+        "taha_causal_gated_in_ppl": 56.29,
+        "euc_unrel_kl_reduction_pct": 88.1,
+        "taha_unrel_kl_reduction_pct": 89.2
+      }
+    }
+  },
+  "total_wall_s": 473.39
+}

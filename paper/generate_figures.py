@@ -69,8 +69,8 @@ def make_fig1(s4: dict, th: dict) -> None:
         errs = [b1[k]["id_mix_unseen_std"], b1[k]["ood_depth2_std"], b1[k]["ood_fronted_std"]]
         bars = ax1.bar(x + (idx - 1.5) * w, vals, w, yerr=errs, capsize=2.5, color=col, label=lbl, edgecolor="white", linewidth=0.5, error_kw={"lw": 0.8})
         if k == "spin4_tx":
-            for b, v in zip(bars, vals):
-                ax1.text(b.get_x() + b.get_width() / 2, v + 3.5, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=TEAL)
+            for b, v, e in zip(bars, vals, errs):
+                ax1.text(b.get_x() + b.get_width() / 2, v + e + 2.2, f"{v:.1f}%", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=TEAL)
     ax1.set_xticks(x)
     ax1.set_xticklabels(groups)
     ax1.set_ylim(0, 118)
@@ -200,6 +200,7 @@ def make_fig3(wr: dict) -> None:
         m["bigram_markov_reranker"]["mean_latency_us"],
         m["naive_perm_filter"]["mean_latency_us"],
     ]
+    speedup = m["naive_perm_filter"]["mean_latency_us"] / max(m["clifford_cln0_reorganizer"]["mean_latency_us"], 1e-6)
     cols = [TEAL, SLATE, AMBER, CRIMSON]
     bars = ax2.bar(np.arange(len(mlbls)), lats, 0.55, color=cols)
     ax2.set_yscale("log")
@@ -209,7 +210,7 @@ def make_fig3(wr: dict) -> None:
     ax2.set_xticks(np.arange(len(mlbls)))
     ax2.set_xticklabels(mlbls)
     ax2.set_ylabel("Mean Latency per Sentence (us, log scale)")
-    ax2.set_title("(b) Per-Sentence Latency (211x Faster than O(n!))")
+    ax2.set_title(f"(b) Per-Sentence Latency ({speedup:.0f}x Faster than O(n!))")
     ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
     ax2.set_axisbelow(True)
 
@@ -241,8 +242,8 @@ def make_fig4(s4: dict, wr: dict, th: dict) -> None:
     ]
     cols = [SLATE, AMBER, "#475569", NAVY, TEAL]
     bars = ax1.bar(np.arange(len(names)), ppls, 0.56, yerr=stds, capsize=3, color=cols, error_kw={"lw": 0.9})
-    for b, v in zip(bars, ppls):
-        ax1.text(b.get_x() + b.get_width() / 2, v + 1.0, f"{v:.2f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+    for b, v, s in zip(bars, ppls, stds):
+        ax1.text(b.get_x() + b.get_width() / 2, v + s + 0.8, f"{v:.2f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
     ax1.set_xticks(np.arange(len(names)))
     ax1.set_xticklabels(names)
     ax1.set_ylim(35, 60)
@@ -279,13 +280,119 @@ def make_fig4(s4: dict, wr: dict, th: dict) -> None:
     plt.close(fig)
 
 
+def make_fig5_topic_gate(tg: dict) -> None:
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.2, 3.85))
+    doms = tg["domains"]
+    dkeys = ["thermo_hvac", "aerospace_control", "biomedical_clinical"]
+    dnames = ["Thermo /\nHVAC-R", "Aerospace /\nControl", "Biomedical /\nClinical"]
+    x = np.arange(len(dkeys))
+    w = 0.24
+
+    # Panel (a): Held-out full-prefix prompt gate separation (in-topic vs off-topic vs unrelated-8)
+    in_g = [float(np.mean(doms[d]["prompt_gate_audit"]["in_topic_prompt_gates"])) for d in dkeys]
+    off_g = [float(np.mean(doms[d]["prompt_gate_audit"]["off_topic_prompt_gates"])) for d in dkeys]
+    unr_g = [float(np.mean(doms[d]["prompt_gate_audit"]["unrelated_ext_prompt_gates"])) for d in dkeys]
+    in_s = [float(np.std(doms[d]["prompt_gate_audit"]["in_topic_prompt_gates"])) for d in dkeys]
+    unr_s = [float(np.std(doms[d]["prompt_gate_audit"]["unrelated_ext_prompt_gates"])) for d in dkeys]
+
+    b_in = ax1.bar(x - w, in_g, w, yerr=in_s, capsize=2.5, color=TEAL, label="In-Topic (Held-Out)", error_kw={"lw": 0.8})
+    ax1.bar(x, off_g, w, color=CRIMSON, label="Off-Topic Distractor")
+    b_unr = ax1.bar(x + w, unr_g, w, yerr=unr_s, capsize=2.5, color=SLATE, label="Unrelated Prose (8 sents)", error_kw={"lw": 0.8})
+    for b, v, s in zip(b_in, in_g, in_s):
+        ax1.text(b.get_x() + b.get_width() / 2, v + s + 0.025, f"{v:.2f}", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=TEAL)
+    for b, v, s in zip(b_unr, unr_g, unr_s):
+        ax1.text(b.get_x() + b.get_width() / 2, v + s + 0.025, f"{v:.2f}", ha="center", va="bottom", fontsize=7.5, color="#334155")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(dnames)
+    ax1.set_ylim(0, 1.15)
+    ax1.set_ylabel("Zero-Oracle Prompt Gate g_topic in [0, 1]")
+    ax1.set_title("(a) LOO Fisher LDA Orthogonal Energy-Ratio Gate")
+    ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax1.set_axisbelow(True)
+    ax1.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, edgecolor=LIGHT_GRID, fontsize=7.6)
+
+    # Panel (b): Unrelated Neutral-Prose PPL Recovery (v0.3 Always-On -> v0.4 Causal Auto-Gated)
+    def _ppl(d: str, cfg: str) -> float:
+        return next(r["unrelated_v031"]["ppl"] for r in doms[d]["configs"] if r["config"] == cfg)
+
+    raw_ppl = _ppl("thermo_hvac", "raw_gpt2")
+    euc_on = [_ppl(d, "euclidean_always_on_lam5") for d in dkeys]
+    euc_cg = [_ppl(d, "euclidean_causal_gated_lam5") for d in dkeys]
+    taha_on = [_ppl(d, "taha_gauss_always_on_g008") for d in dkeys]
+    taha_cg = [_ppl(d, "taha_gauss_causal_gated_g008") for d in dkeys]
+
+    w2 = 0.19
+    ax2.bar(x - 1.5 * w2, euc_on, w2, color=AMBER, label="Euc. Always-On (v0.3)")
+    bc1 = ax2.bar(x - 0.5 * w2, euc_cg, w2, color=TEAL, label="Euc. Auto-Gated (v0.4)")
+    ax2.bar(x + 0.5 * w2, taha_on, w2, color=CRIMSON, label="Taha Always-On (v0.3)")
+    bc2 = ax2.bar(x + 1.5 * w2, taha_cg, w2, color=NAVY, label="Taha Auto-Gated (v0.4)")
+    ax2.axhline(raw_ppl, color="#0F172A", linestyle="--", linewidth=1.1, label=f"Raw GPT-2 ({raw_ppl:.2f})")
+    for b, v in zip(bc1, euc_cg):
+        ax2.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.0f}", ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=TEAL)
+    for b, v in zip(bc2, taha_cg):
+        ax2.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.0f}", ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=NAVY)
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(dnames)
+    ax2.set_ylim(75, 200)
+    ax2.set_ylabel("Unrelated Neutral-Prose PPL (lower = better)")
+    ax2.set_title("(b) Neutral-Prose PPL Recovery (-85% to -92% KL)")
+    ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax2.set_axisbelow(True)
+    ax2.legend(loc="upper left", ncol=2, frameon=True, facecolor="white", framealpha=0.92, edgecolor=LIGHT_GRID, fontsize=7.0)
+
+    fig.tight_layout()
+    fig.savefig(OUT / "fig5_v040_topic_gate.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
+def make_fig6_linguistic_suite(ls: dict) -> None:
+    fig, ax = plt.subplots(figsize=(10.2, 4.0))
+    tasks = [
+        ("L1: Agreement\n(OOD 3-Attr.)", ("l1_distractor_agreement", "ood_3attr_mismatch")),
+        ("L2: Neg. Scope\n(OOD Deep)", ("l2_negation_scope_npi", "ood_deep_scope")),
+        ("L2: Neg. Scope\n(OOD Fronted)", ("l2_negation_scope_npi", "ood_fronted_scope")),
+        ("L3: Island\n(OOD Depth-2)", ("l3_l4_nesting_and_reordering", "l3_ood_depth2_island")),
+        ("L4: Reorder\n(OOD Fronted)", ("l3_l4_nesting_and_reordering", "l4_ood_fronted_sub")),
+        ("L4: Reorder\n(Fronted PP+Rel)", ("l3_l4_nesting_and_reordering", "l4_ood_fronted_pp_rel")),
+    ]
+    models = [
+        ("rope_tx", "RoPE", AMBER),
+        ("alibi_tx", "ALiBi", "#6366F1"),
+        ("abelian_so2_tx", "Abelian SO(2)", SLATE),
+        ("spin4_tx", "Spin(4)", TEAL),
+        ("spin4_taha_curv", "Spin(4)+Taha", NAVY),
+    ]
+    x = np.arange(len(tasks))
+    w = 0.165
+    for idx, (mk, mlbl, col) in enumerate(models):
+        vals = [ls[sec][mk][metric] for _, (sec, metric) in tasks]
+        errs = [ls[sec][mk][f"{metric}_std"] for _, (sec, metric) in tasks]
+        ax.bar(x + (idx - 2.0) * w, vals, w, yerr=errs, capsize=1.8, color=col, label=mlbl, edgecolor="white", linewidth=0.4, error_kw={"lw": 0.65})
+    ax.set_xticks(x)
+    ax.set_xticklabels([t[0] for t in tasks])
+    ax.set_ylim(0, 118)
+    ax.set_ylabel("OOD Accuracy (%, 3 Seeds, Param-Matched)")
+    ax.set_title("BLiMP / SyntaxGym-Style Linguistic Generalization Suite: Honest Architectural Tradeoffs Across 5 Positional Models")
+    ax.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax.set_axisbelow(True)
+    ax.legend(loc="upper right", ncol=5, frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=8.0)
+
+    fig.tight_layout()
+    fig.savefig(OUT / "fig6_linguistic_suite_alibi.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> int:
     s4, wr, th = load_jsons()
+    tg = json.loads((RES / "v040_topic_gate_benchmarks.json").read_text(encoding="utf-8"))
+    ls = json.loads((RES / "linguistic_suite_benchmarks.json").read_text(encoding="utf-8"))
     make_fig1(s4, th)
     make_fig2(wr)
     make_fig3(wr)
     make_fig4(s4, wr, th)
-    print(f"Generated 4 vector PDF figures in {OUT}")
+    make_fig5_topic_gate(tg)
+    make_fig6_linguistic_suite(ls)
+    print(f"Generated 6 vector PDF figures in {OUT}")
     return 0
 
 

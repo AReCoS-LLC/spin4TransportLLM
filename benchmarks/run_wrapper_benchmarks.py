@@ -209,6 +209,7 @@ def _run_coarse_pos_baseline(reorg: CliffordSentenceReorganizer, tokens: Sequenc
         "LiquidVerb": "V", "FoodVerb": "V", "ReadVerb": "V", "PlantVerb": "V",
         "TravelVerb": "V", "ActionVerb": "V", "TransferVerb": "V", "ThermalVerb": "V", "IntransVerb": "V",
         "Det": "D", "Adj": "J", "Adv": "R", "Prep": "P", "Particle": "T",
+        "Neg": "R", "NegAdv": "R", "NegDet": "D", "Aux": "V",
     }
     coarse_templates = sorted({tuple(coarse_map[r] for r in tmpl) for tmpl in reorg.templates})
     toks = tuple(t.strip(".,!?;:\"'()[]{}") for t in tokens if t.strip(".,!?;:\"'()[]{}"))
