@@ -429,7 +429,8 @@ class SubdomainLeafController(nn.Module):
         }
         if isinstance(self.dynamics_ctrl, LieAlgebraPIDController):
             A, B_mat, _, _ = self.dynamics_ctrl.build_matrices(torch.float64, torch.device("cpu"))
-            A_d, _ = zoh_discretize_batch(A, B_mat, dt=self.dynamics_ctrl.dt)
+            dt_h = self.dynamics_ctrl.dt / self.dynamics_ctrl.delay_scales.to(dtype=torch.float64, device="cpu")
+            A_d, _ = zoh_discretize_batch(A, B_mat, dt=dt_h)
             max_re = float(torch.linalg.eigvals(A).real.max().item())
             max_rad = float(torch.linalg.eigvals(A_d).abs().max().item())
             cert.update({
@@ -440,7 +441,8 @@ class SubdomainLeafController(nn.Module):
             })
         elif isinstance(self.dynamics_ctrl, LieAlgebraLQROBLTRController):
             A_cl, B_cl = self.dynamics_ctrl.build_matrices(torch.float64, torch.device("cpu"))
-            A_d, _ = zoh_discretize_batch(A_cl, B_cl, dt=self.dynamics_ctrl.dt)
+            dt_h = self.dynamics_ctrl.dt / self.dynamics_ctrl.delay_scales.to(dtype=torch.float64, device="cpu")
+            A_d, _ = zoh_discretize_batch(A_cl, B_cl, dt=dt_h)
             max_re = float(torch.linalg.eigvals(A_cl).real.max().item())
             max_rad = float(torch.linalg.eigvals(A_d).abs().max().item())
             lqr_pms, ob_pms, care_rels, fare_rels = [], [], [], []

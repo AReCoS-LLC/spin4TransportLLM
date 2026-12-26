@@ -1,0 +1,200 @@
+{
+  "benchmark": "v0.7.0 Phase 2 Companion: Selective Diagonal Linear-Recurrence SSM (Mamba Analog) on Bench D1, F1a (A_5), and F1b (Deep Dyck-3)",
+  "environment": {
+    "timestamp_utc": "2026-12-26T16:07:49Z",
+    "git_commit": "334fb476ab501910f0dffe886892c8e49158e26b",
+    "git_dirty": true,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.2",
+    "cpu_processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "cpu_count_logical": 8,
+    "torch_num_threads": 1,
+    "torch_version": "2.16.0+cpu",
+    "numpy_version": "2.5.1",
+    "triton_version": null,
+    "onnxruntime_version": "1.30.0",
+    "cuda_available": false,
+    "cuda_version": null,
+    "gpu_name": null,
+    "gpu_total_vram_mib": null,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "bench_d1_diag_ssm": {
+    "params": 86160,
+    "per_seed": [
+      {
+        "seed": 11,
+        "wall_s": 389.06,
+        "acc_by_delay": {
+          "4": 12.5,
+          "8": 14.37,
+          "16": 11.87,
+          "32": 13.12,
+          "64": 13.12
+        }
+      },
+      {
+        "seed": 22,
+        "wall_s": 348.45,
+        "acc_by_delay": {
+          "4": 10.0,
+          "8": 6.88,
+          "16": 19.37,
+          "32": 8.75,
+          "64": 5.62
+        }
+      },
+      {
+        "seed": 33,
+        "wall_s": 345.24,
+        "acc_by_delay": {
+          "4": 12.5,
+          "8": 17.5,
+          "16": 12.5,
+          "32": 13.75,
+          "64": 13.75
+        }
+      }
+    ],
+    "d4_mean": 11.67,
+    "d4_std": 1.18,
+    "d8_mean": 12.92,
+    "d8_std": 4.46,
+    "d16_mean": 14.58,
+    "d16_std": 3.4,
+    "d32_mean": 11.87,
+    "d32_std": 2.22,
+    "d64_mean": 10.83,
+    "d64_std": 3.69,
+    "ood_16_32_64_mean": 12.43,
+    "ood_16_32_64_std": 0.87
+  },
+  "bench_f1a_a5_diag_ssm": {
+    "params": 85008,
+    "per_seed": [
+      {
+        "seed": 11,
+        "wall_s": 303.48,
+        "by_length": {
+          "12": {
+            "final_acc": 15.56,
+            "all_step_acc": 57.45
+          },
+          "24": {
+            "final_acc": 22.22,
+            "all_step_acc": 37.78
+          },
+          "48": {
+            "final_acc": 18.89,
+            "all_step_acc": 29.72
+          },
+          "96": {
+            "final_acc": 20.56,
+            "all_step_acc": 25.3
+          }
+        }
+      },
+      {
+        "seed": 22,
+        "wall_s": 320.83,
+        "by_length": {
+          "12": {
+            "final_acc": 17.22,
+            "all_step_acc": 57.22
+          },
+          "24": {
+            "final_acc": 20.0,
+            "all_step_acc": 39.86
+          },
+          "48": {
+            "final_acc": 20.56,
+            "all_step_acc": 30.36
+          },
+          "96": {
+            "final_acc": 27.22,
+            "all_step_acc": 24.99
+          }
+        }
+      },
+      {
+        "seed": 33,
+        "wall_s": 385.48,
+        "by_length": {
+          "12": {
+            "final_acc": 21.67,
+            "all_step_acc": 56.9
+          },
+          "24": {
+            "final_acc": 17.78,
+            "all_step_acc": 39.17
+          },
+          "48": {
+            "final_acc": 13.89,
+            "all_step_acc": 29.37
+          },
+          "96": {
+            "final_acc": 16.11,
+            "all_step_acc": 24.94
+          }
+        }
+      }
+    ],
+    "L12_final_mean": 18.15,
+    "L12_final_std": 2.58,
+    "L12_all_mean": 57.19,
+    "L24_final_mean": 20.0,
+    "L24_final_std": 1.81,
+    "L24_all_mean": 38.94,
+    "L48_final_mean": 17.78,
+    "L48_final_std": 2.83,
+    "L48_all_mean": 29.82,
+    "L96_final_mean": 21.3,
+    "L96_final_std": 4.57,
+    "L96_all_mean": 25.08
+  },
+  "bench_f1b_dyck_diag_ssm": {
+    "params": 85904,
+    "per_seed": [
+      {
+        "seed": 11,
+        "wall_s": 294.72,
+        "acc_by_depth": {
+          "2": 11.67,
+          "4": 10.56,
+          "6": 10.0
+        }
+      },
+      {
+        "seed": 22,
+        "wall_s": 351.96,
+        "acc_by_depth": {
+          "2": 12.78,
+          "4": 11.67,
+          "6": 12.78
+        }
+      },
+      {
+        "seed": 33,
+        "wall_s": 340.71,
+        "acc_by_depth": {
+          "2": 12.22,
+          "4": 13.33,
+          "6": 11.11
+        }
+      }
+    ],
+    "D2_mean": 12.22,
+    "D2_std": 0.45,
+    "D4_mean": 11.85,
+    "D4_std": 1.14,
+    "D6_mean": 11.3,
+    "D6_std": 1.14,
+    "ood_D4_D6_mean": 11.58,
+    "ood_D4_D6_std": 0.92
+  },
+  "total_wall_s": 3107.71
+}

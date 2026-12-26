@@ -73,6 +73,54 @@ def cayley_unit_quaternion(u: torch.Tensor) -> torch.Tensor:
     return raw * inv_norm
 
 
+def exp_unit_quaternion(w: torch.Tensor) -> torch.Tensor:
+    """Exact surjective SU(2) Lie-group exponential map ``R^3 -> S^3 ~= SU(2)``.
+
+    For ``w = (w1, w2, w3)`` with ``theta = ||w||_2``:
+        ``exp(w) = (cos(theta), sinc(theta) * w) in S^3,   sinc(theta) = sin(theta) / theta``.
+
+    Unlike single-hemisphere Cayley (which forces ``q_{L,0} > 0`` and ``q_{R,0} > 0``,
+    topologically excluding half of ``SO(4)`` and all 180-deg involutions ``q_0 = 0``),
+    ``exp_unit_quaternion`` surjectively covers 100% of ``Spin(4) = S^3 x S^3 -> SO(4)``
+    — including exact non-solvable ``A_5`` 4-simplex elements (e.g. ``CYC5`` with
+    ``q_{L,0} > 0, q_{R,0} < 0`` and order-2 double transpositions with ``q_0 = 0``) —
+    with exact unit norm ``||exp(w)||_2 == 1``, exact step-0 identity ``exp(0) = (1,0,0,0)``,
+    and zero gradient singularities at ``theta = 0``, ``pi/2``, or ``pi``.
+    """
+    if w.shape[-1] != 3:
+        raise ValueError(f"Expected last dim 3 for su(2) exponential generator w, got {w.shape[-1]}")
+    theta2 = torch.sum(w * w, dim=-1, keepdim=True)
+    small = theta2 < 1e-8
+    safe_t2 = torch.where(small, torch.ones_like(theta2), theta2)
+    theta = torch.sqrt(safe_t2)
+    sinc = torch.where(small, 1.0 - theta2 / 6.0 + (theta2 * theta2) / 120.0, torch.sin(theta) / theta)
+    cos_t = torch.where(small, 1.0 - 0.5 * theta2 + (theta2 * theta2) / 24.0, torch.cos(theta))
+    return torch.cat([cos_t, sinc * w], dim=-1)
+
+
+def exp_unit_quaternion_vjp(w: torch.Tensor, dq: torch.Tensor) -> torch.Tensor:
+    """Exact analytical VJP ``dL/dw`` for ``q = exp_unit_quaternion(w)`` given ``dq = dL/dq``.
+
+        ``dL/dw = sinc(theta) * dq_v + (gamma(theta) * <dq_v, w> - sinc(theta) * dq_0) * w``
+        ``gamma(theta) = (cos(theta) - sinc(theta)) / theta^2 = -1/3 + theta^2/30 - theta^4/840 + ...``
+    """
+    theta2 = torch.sum(w * w, dim=-1, keepdim=True)
+    small = theta2 < 1e-8
+    safe_t2 = torch.where(small, torch.ones_like(theta2), theta2)
+    theta = torch.sqrt(safe_t2)
+    sinc = torch.where(small, 1.0 - theta2 / 6.0 + (theta2 * theta2) / 120.0, torch.sin(theta) / theta)
+    cos_t = torch.where(small, 1.0 - 0.5 * theta2 + (theta2 * theta2) / 24.0, torch.cos(theta))
+    gamma = torch.where(
+        small,
+        -1.0 / 3.0 + theta2 / 30.0 - (theta2 * theta2) / 840.0,
+        (cos_t - sinc) / safe_t2,
+    )
+    dq0 = dq[..., :1]
+    dqv = dq[..., 1:]
+    dot_wv = torch.sum(dqv * w, dim=-1, keepdim=True)
+    return sinc * dqv + (gamma * dot_wv - sinc * dq0) * w
+
+
 def spin4_apply(q_l: torch.Tensor, q_r: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
     """Apply Spin(4) rotor ``(q_l, q_r)`` to 4D vector ``v``: ``q_l * v * conj(q_r)``."""
     return quat_mul(quat_mul(q_l, v), quat_conj(q_r))
@@ -119,23 +167,28 @@ def exact_rope_spin4_bias(
     head_dim: int,
     *,
     base: float = 10000.0,
+    map_type: str = "cayley",
     dtype: torch.dtype = torch.float32,
     device: torch.device | None = None,
 ) -> torch.Tensor:
-    """Compute exact Spin(4) Cayley generator bias ``(head_dim // 4, 6)`` reproducing RoPE.
+    """Compute exact Spin(4) generator bias ``(head_dim // 4, 6)`` reproducing RoPE.
 
     Standard RoPE rotates 2D planes ``(0,1), (2,3), ...`` by frequencies
     ``omega_k = base^{-2k / head_dim}``. Grouping consecutive planes ``(2m, 2m+1)``
     into 4D Spin(4) blocks, setting:
-        ``u_L1 = tan((omega_{2m+1} + omega_{2m}) / 2)``
-        ``u_R1 = tan((omega_{2m+1} - omega_{2m}) / 2)``
-    and all cross-plane generators ``u_L2, u_L3, u_R2, u_R3 = 0`` reproduces
-    standard RoPE identically at step 0 (note: position ``0`` has zero rotation
-    when prepending the identity step at ``t=0``, or offset by a constant global
-    rotation which cancels identically in relative inner products ``U_i^T U_j``).
+      - for ``map_type == "cayley"``:
+            ``u_L1 = tan((omega_{2m+1} + omega_{2m}) / 2)``
+            ``u_R1 = tan((omega_{2m+1} - omega_{2m}) / 2)``
+      - for ``map_type == "exp"``:
+            ``w_L1 = (omega_{2m+1} + omega_{2m}) / 2``
+            ``w_R1 = (omega_{2m+1} - omega_{2m}) / 2``
+    and all cross-plane generators ``L2, L3, R2, R3 = 0`` reproduces standard RoPE
+    identically at step 0.
     """
     if head_dim % 4 != 0:
         raise ValueError(f"head_dim must be divisible by 4 for Spin(4) blocks, got {head_dim}")
+    if map_type not in ("cayley", "exp"):
+        raise ValueError(f"Unsupported map_type '{map_type}'; use 'cayley' or 'exp'")
     half = head_dim // 2
     n_blocks = head_dim // 4
     freqs = 1.0 / (base ** (torch.arange(0, half, dtype=torch.float64, device=device) / half))
@@ -144,8 +197,12 @@ def exact_rope_spin4_bias(
     alpha = 0.5 * (w2 + w1)
     beta = 0.5 * (w2 - w1)
     bias = torch.zeros((n_blocks, 6), dtype=torch.float64, device=device)
-    bias[:, 0] = torch.tan(alpha)  # u_L1
-    bias[:, 3] = torch.tan(beta)   # u_R1
+    if map_type == "exp":
+        bias[:, 0] = alpha  # w_L1
+        bias[:, 3] = beta   # w_R1
+    else:
+        bias[:, 0] = torch.tan(alpha)  # u_L1
+        bias[:, 3] = torch.tan(beta)   # u_R1
     return bias.to(dtype=dtype)
 
 
