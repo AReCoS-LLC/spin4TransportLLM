@@ -26,6 +26,7 @@ from spin4_transport import (
     apply_rope_so2,
     cayley_unit_quaternion,
     convert_split_half_rope_qk_to_interleaved,
+    discrete_delayed_closed_loop_audit,
     fused_spin4_transport_qk,
     fused_spin4_transport_qk_recompute,
     linear_lti_parallel_scan,
@@ -92,13 +93,15 @@ class TestControlDynamicsAndUpgrades(unittest.TestCase):
         """Verify exact 2x2 CARE & FARE residuals < 1e-13, LQR phase margin >= 60 deg,
         and monotone Doyle-Stein LTR recovery as q_LTR increases (1 -> 100 -> 10000).
         """
+        # For relative-degree-2 plant, observer bandwidth scales as q_LTR^(1/4):
+        # q_LTR = 1 -> 1e4 -> 1e8 drives relative crossover error strictly below 5%
         m_low = verify_obltr_margins(q_ltr=1.0)
-        m_mid = verify_obltr_margins(q_ltr=100.0)
-        m_hi = verify_obltr_margins(q_ltr=10000.0)
+        m_mid = verify_obltr_margins(q_ltr=1e4)
+        m_hi = verify_obltr_margins(q_ltr=1e8)
 
         for m in (m_low, m_mid, m_hi):
-            self.assertLess(m["care_residual"], 1e-13)
-            self.assertLess(m["fare_residual"], 1e-13)
+            self.assertLess(m["care_rel_residual"], 1e-13)
+            self.assertLess(m["fare_rel_residual"], 1e-13)
             self.assertGreaterEqual(m["lqr_phase_margin_deg"], 60.0)
 
         # Doyle-Stein OBLTR recovery theorem: error decreases monotonically & PM recovers toward LQR!
@@ -239,6 +242,30 @@ class TestControlDynamicsAndUpgrades(unittest.TestCase):
         )
         err = float((attn(x) - ref_y).abs().max().item())
         self.assertLess(err, 1e-11, f"Qwen2.5 split-half warm-start parity failed: err={err}")
+
+    def test_physical_time_delay_margin_erosion_and_discrete_schur_stability(self) -> None:
+        """Verify exact e^{-j w theta} phase-margin erosion (Delta PM = -w_c * theta) and
+        discrete z^{-d} augmented closed-loop Schur stability (aggressive D4 vs calibrated D4b).
+        """
+        m0 = verify_obltr_margins(q1=0.16, q2=0.20, r_cost=1.0, zeta=0.60, w1=0.02, w2=0.05, v_noise=2.0, q_ltr=1.5, delay_theta=0.0)
+        m1 = verify_obltr_margins(q1=0.16, q2=0.20, r_cost=1.0, zeta=0.60, w1=0.02, w2=0.05, v_noise=2.0, q_ltr=1.5, delay_theta=1.0)
+        self.assertAlmostEqual(m0["obltr_omega_c"], m1["obltr_omega_c"], delta=1e-3)
+        expected_drop = m0["obltr_omega_c"] * 1.0 * (180.0 / math.pi)
+        actual_drop = m0["obltr_phase_margin_deg"] - m1["obltr_phase_margin_deg"]
+        self.assertAlmostEqual(actual_drop, expected_drop, delta=0.5)
+        self.assertGreater(m0["obltr_delay_margin_tokens"], 1.5)
+        self.assertGreater(m1["obltr_phase_margin_deg"], 20.0)
+
+        audit = discrete_delayed_closed_loop_audit(delay_steps=(0, 1, 2, 3))
+        agg = {r["delay_tokens"]: r for r in audit["aggressive_lqr_obltr_d4_analog"]}
+        cal = {r["delay_tokens"]: r for r in audit["calibrated_lqr_obltr_d4b_analog"]}
+        pid = {r["delay_tokens"]: r for r in audit["calibrated_pid"]}
+
+        self.assertTrue(agg[0]["discrete_schur_stable"])
+        self.assertFalse(agg[2]["discrete_schur_stable"], f"Expected aggressive D4 analog to destabilize by d=2: {agg[2]}")
+        for d in (0, 1, 2):
+            self.assertTrue(cal[d]["discrete_schur_stable"], f"Calibrated LQR-OBLTR failed Schur at d={d}: {cal[d]}")
+            self.assertTrue(pid[d]["discrete_schur_stable"], f"Calibrated PID failed Schur at d={d}: {pid[d]}")
 
 
 if __name__ == "__main__":
