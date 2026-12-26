@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models</title>
-  <meta name="description" content="Preprint by Ahmed Hussein, AReCoS LLC. DOI 10.5281/zenodo.25616980." />
-  <meta name="citation_title" content="Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models" />
+  <title>Control-Theoretic Non-Commutative Geometric Attention (Spin4ControlLLM v0.7.0) &amp; Orthogonal Subspace Wrappers | AReCoS LLC</title>
+  <meta name="description" content="v0.7.0 arXiv preprint and v0.6.0 companion preprint by Ahmed Hussein, AReCoS LLC. Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)." />
+  <meta name="citation_title" content="Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR-OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks" />
   <meta name="citation_author" content="Hussein, Ahmed" />
   <meta name="citation_author_institution" content="AReCoS LLC" />
   <meta name="citation_author_orcid" content="https://orcid.org/0000-0001-9182-7027" />
-  <meta name="citation_publication_date" content="2026/12/25" />
-  <meta name="citation_publisher" content="Zenodo" />
+  <meta name="citation_publication_date" content="2026/12/26" />
+  <meta name="citation_publisher" content="AReCoS LLC" />
   <meta name="citation_doi" content="10.5281/zenodo.25616980" />
   <meta name="citation_language" content="en" />
   <meta name="citation_abstract_html_url" content="https://arecos-llc.github.io/spin4TransportLLM/paper/" />
-  <meta name="citation_pdf_url" content="https://arecos-llc.github.io/spin4TransportLLM/paper/Spin4TransportLLM_Preprint_2026.pdf" />
+  <meta name="citation_pdf_url" content="https://arecos-llc.github.io/spin4TransportLLM/paper/Spin4ControlLLM_ArXiv_2026.pdf" />
   <link rel="canonical" href="https://arecos-llc.github.io/spin4TransportLLM/paper/" />
   <style>
     body { margin: 0; background: #FFFFFF; color: #14212A; font: 16px/1.6 "Segoe UI", "IBM Plex Sans", Arial, sans-serif; }
@@ -24,32 +24,30 @@
     h2 { font-size: 18px; color: #1F4E9E; margin: 32px 0 8px; }
     a { color: #1F4E9E; }
     .meta { color: #4E5E69; margin: 4px 0; }
-    .pdf { display: inline-block; margin-top: 16px; padding: 9px 18px; background: #1F4E9E; color: #FFFFFF; text-decoration: none; border-radius: 3px; }
+    .pdf { display: inline-block; margin-top: 14px; margin-right: 10px; padding: 9px 18px; background: #1F4E9E; color: #FFFFFF; text-decoration: none; border-radius: 3px; font-weight: 600; }
+    .pdf.secondary { background: #4E5E69; }
     pre { background: #F4F5F7; border-left: 3px solid #1F4E9E; padding: 12px 14px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
 <main>
   <header><a href="../">Project home</a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">Source code on GitHub</a></header>
-  <h1>Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models</h1>
+  <h1>Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR&ndash;OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks</h1>
   <p class="meta"><strong>Ahmed Hussein</strong> (<a href="https://orcid.org/0000-0001-9182-7027">ORCID 0000-0001-9182-7027</a>), AReCoS LLC</p>
-  <p class="meta">Preprint (v0.6.0), December 25, 2026 &middot; DOI: <a href="https://doi.org/10.5281/zenodo.25616980">10.5281/zenodo.25616980</a></p>
-  <a class="pdf" href="Spin4TransportLLM_Preprint_2026.pdf">Download the PDF</a>
-  <h2>Abstract</h2>
-  <p>Standard decoder-only Large Language Models (LLMs) waste compute on malformed structured records, rely on Abelian SO(2) Rotary Positional Embeddings (RoPE) that cannot represent non-commutative nested clause transport, and search unconstrained 50,000–250,000 token vocabularies during domain-specific inference. We present a unified geometric and variational framework organized into two independent deployment paths.</p>
-  <p><strong>Path A (Zero-Retraining Orthogonal LLM Wrappers)</strong> operates directly around existing pretrained LLMs: (i) a deterministic closed-vocabulary Clifford Cl(N,0) schema reorganizer with explicit negation-scope preservation (<code>not</code>, <code>never</code>, <code>no</code>) and do-support agreement rotors solving minimum-inversion role recovery in 183.6 µs/sentence (187× faster than O(n!)), achieving 100.0% scrambled recovery, 100.0% Agent↔Patient role-swap safety, and 0.0% false garbage rejections on unseen English; and (ii) a closed-loop orthogonal Band-Pass/Notch filter (deployable as a 1-line HuggingFace or vLLM <code>LogitsProcessor</code>)—paired with a Fisher–Rao Appellian controller derived from Gauss's Principle of Least Constraint and Taha's PMPG, a zero-oracle leave-one-out Fisher LDA topic gate g<sub>topic</sub> ∈ [0, 1], and zero-leakage second-order convex Newton gain calibration λ*<sub>Newton</sub>—enforcing exact Gram–Schmidt decoupling (≤ 2.90 × 10<sup>−16</sup>). On pretrained GPT-2 (124M, zero retraining) across three technical domains, it cuts held-out in-topic perplexity by up to −15.2%, narrows the search beam exp(H) by −83.9% to −87.9%, suppresses high-Q ringing (0.64–0.75 → 0.03–0.06), and cuts unrelated-prose KL by −84.7% to −91.5%; on public <code>allenai/sciq</code>, <code>qiaojin/PubMedQA</code>, and <code>Salesforce/wikitext</code> across GPT-2 and DistilGPT-2, convex Newton calibration eliminates PPL overshoot while cutting WikiText-2 neutral KL by −95.9% to −100.0% and lifting DistilGPT-2 SciQ 4-way MCQA from 35.0% to 38.3%.</p>
-  <p><strong>Path B (Model-Training Architecture)</strong> generalizes RoPE to non-commutative Spin(4) ≅ SU(2)<sub>L</sub> × SU(2)<sub>R</sub> → SO(4) paired unit-quaternion frame-transport attention (distinct from SE(3) dual quaternions), with 3.33 × 10<sup>−16</sup> FP64 step-0 RoPE warm-start fidelity, an exact SU(2) Lie-algebra reverse-cumsum adjoint backward theorem (1.24 × 10<sup>−14</sup> FP64 parity), arbitrary-length 2-pass chunked Triton kernels (T &gt; 2048 → 128K+), preallocated/paged KV-cache decoding with constant-size O(H<sub>kv</sub>d<sub>h</sub>) transport state (note: full KV cache remains O(T) and full SDPA remains O(T<sup>2</sup>)), direct-sum hybrid Spin(4) ⊕ SO(2) head partitioning, and biharmonic Taha–Hertz geodesic curvature regularization. On live NVIDIA Tesla T4 124M WikiText-2 runs (B=8, T=256, 400 steps, FP16 AMP + FP32 Lie frames), fused Triton matches eager FP32 to 1.76 × 10<sup>−6</sup> fwd / 1.72 × 10<sup>−5</sup> bwd (7.16× slower in single-layer isolation), while complete 124M models achieve: RoPE 557.90 PPL at 2,672.1 tok/s and 3,912.5 MiB peak allocated GPU memory; unregularized Spin(4) 574.75 PPL at 1,768.0 tok/s (1.51× slower / −33.8% throughput) and 4,460.9 MiB (+14.0% memory); and Spin(4)+Taha curvature 560.91 PPL at 1,699.5 tok/s (1.57× slower / −36.4% throughput) and 4,859.7 MiB (+24.2% memory under separate curvature pass). Across a 4-task BLiMP/SyntaxGym suite and a RULER-style extrapolation + nested lexical-scope + continual warm-start suite, we document honest tradeoffs and prove zero-spike RoPE → Spin(4)+Taha continual warm-start (|ΔCE<sub>0</sub>| = 5.96 × 10<sup>−8</sup>) retains 99.0% base accuracy while jumping +17.5 pts on OOD Depth-2 outer (72.7% vs. 55.2% continued RoPE, 48.7% warm-start Abelian) and +28.0 pts on Depth-2 middle (77.8% vs. 49.8%).</p>
+  <p class="meta">Flagship Paper (v0.7.0), December 26, 2026 &middot; <strong>Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)</strong> &middot; Companion DOI: <a href="https://doi.org/10.5281/zenodo.25616980">10.5281/zenodo.25616980</a></p>
+  <a class="pdf" href="Spin4ControlLLM_ArXiv_2026.pdf">Download v0.7.0 Paper PDF (11 pp.)</a>
+  <a class="pdf secondary" href="Spin4TransportLLM_Preprint_2026.pdf">Companion v0.6.0 Preprint PDF</a>
+  <h2>Abstract (v0.7.0 Flagship Paper)</h2>
+  <p>We resolve five coupled mathematical, control-stability, and GPU-hardware bottlenecks of non-commutative geometric attention built on paired unit quaternions <code>(q<sub>L</sub>, q<sub>R</sub>) &isin; Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> (distinct from SE(3) dual quaternions): (1) proving the Double-Cover Hemisphere Obstruction Theorem and introducing the surjective SU(2) exponential map + Taylor-guarded VJP—achieving <strong>100.0% ID / 99.7% 2&times; / 89.7% 4&times; / 54.0% 8&times; OOD</strong> (81.1&plusmn;4.8% OOD) on 3-seed online non-solvable <em>A<sub>5</sub></em> composition with 10,352 params (fewest of 7 models) vs. ~20% chance for RoPE, ALiBi, NoPE, Diag-SSM/Mamba, and Abelian SO(2); (2) Dirac interaction-picture factorization <code>U<sub>t</sub> = V<sub>t</sub> R<sub>RoPE</sub>(t)</code> cutting T=4096 4D holonomy drift 141&times;; (3) unconditionally Routh&ndash;Hurwitz PID and exact 2&times;2 CARE/FARE LQR&ndash;OBLTR servos extended via a scale-invariant multi-timescale head bank (Schur-stable across d=0..128 tokens) and discrete Smith predictor; (4) strictly isolated sub-subdomain plant banks (<code>Spin4SubdomainTree</code>) with exact 0.00% catastrophic forgetting; and (5) zero-frame-storage fused GPU SRAM GQA recompute kernels delivering <strong>9.19&times; faster MHA (&minus;55.6% VRAM)</strong> and <strong>8.35&times; faster GQA G=7 (&minus;47.8% VRAM)</strong> on live NVIDIA L4 GPUs, <code>98.89&plusmn;0.79%</code> Depth-3 and <code>60.0%</code> PubMedQA / <code>0.0</code> forgetting / stock <code>20.09</code> WT2 on frozen <code>Qwen2.5-0.5B-Instruct</code>, and <code>86.67% &rarr; 88.00%</code> SciQ-150 on zero-retraining <code>Qwen2.5-1.5B-Instruct</code> with no accuracy regression on either question set.</p>
   <h2>Cite this paper</h2>
-  <pre>@misc{hussein2026spin4,
+  <pre>@misc{hussein2026spin4control,
   author    = {Hussein, Ahmed},
-  title     = {{Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models}},
+  title     = {{Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR--OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks}},
   year      = {2026},
   month     = dec,
-  publisher = {Zenodo},
-  doi       = {10.5281/zenodo.25616980},
-  url       = {https://doi.org/10.5281/zenodo.25616980}
+  note      = {Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
 }</pre>
-  <p class="meta">The paper is licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The source code has its own license; see the <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">repository</a>.</p>
+  <p class="meta">Companion v0.6.0 paper DOI: <a href="https://doi.org/10.5281/zenodo.25616980">10.5281/zenodo.25616980</a>. Source code is dual-licensed (AGPL-3.0-only OR Commercial); see the <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">repository</a>.</p>
 </main>
 </body>
 </html>
