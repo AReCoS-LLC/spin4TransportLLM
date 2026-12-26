@@ -11,3 +11,4 @@ build/
 *.ckpt
 .DS_Store
 Thumbs.db
+docs_local/

@@ -1,0 +1,106 @@
+{
+  "benchmark": "Natural-Text Zero-Tag Hierarchical Sub-Subdomain Routing on Real Pretrained GPT-2 (124M)",
+  "model": "Xenova/gpt2",
+  "environment": {
+    "timestamp_utc": "2026-12-26T04:15:17Z",
+    "git_commit": "0d4b9afebff4df0981270befc9c9edc35a0251f4",
+    "git_dirty": true,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.2",
+    "cpu_processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "cpu_count_logical": 8,
+    "torch_num_threads": 4,
+    "torch_version": "2.16.0+cpu",
+    "numpy_version": "2.5.1",
+    "triton_version": null,
+    "onnxruntime_version": "1.30.0",
+    "cuda_available": false,
+    "cuda_version": null,
+    "gpu_name": null,
+    "gpu_total_vram_mib": null,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "calibrated_root_threshold": 0.38746,
+  "summary": {
+    "n_in_domain_test": 24,
+    "n_neutral_test": 12,
+    "domain_top1_acc_pct": 100.0,
+    "exact_sub_subdomain_leaf_acc_pct": 91.67,
+    "neutral_identity_fallback_pct": 91.67,
+    "neutral_false_activation_pct": 8.33,
+    "peak_rss_mib": 699.54
+  },
+  "per_leaf": {
+    "aerospace/fixed_wing/fighter_agility": {
+      "n_test": 6,
+      "domain_acc_pct": 100.0,
+      "exact_leaf_acc_pct": 100.0,
+      "predictions": [
+        "aerospace/fixed_wing/fighter_agility",
+        "aerospace/fixed_wing/fighter_agility",
+        "aerospace/fixed_wing/fighter_agility",
+        "aerospace/fixed_wing/fighter_agility",
+        "aerospace/fixed_wing/fighter_agility",
+        "aerospace/fixed_wing/fighter_agility"
+      ]
+    },
+    "aerospace/fixed_wing/commercial_airliner": {
+      "n_test": 6,
+      "domain_acc_pct": 100.0,
+      "exact_leaf_acc_pct": 83.33,
+      "predictions": [
+        "aerospace/fixed_wing/commercial_airliner",
+        "aerospace/fixed_wing/commercial_airliner",
+        "aerospace/fixed_wing/commercial_airliner",
+        "aerospace/fixed_wing/commercial_airliner",
+        "aerospace/fixed_wing/fighter_agility",
+        "aerospace/fixed_wing/commercial_airliner"
+      ]
+    },
+    "hvac/vapor_compression/heat_pump_3ton": {
+      "n_test": 6,
+      "domain_acc_pct": 100.0,
+      "exact_leaf_acc_pct": 83.33,
+      "predictions": [
+        "hvac/vapor_compression/heat_pump_3ton",
+        "hvac/vapor_compression/heat_pump_3ton",
+        "hvac/vapor_compression/heat_pump_3ton",
+        "hvac/vapor_compression/co2_booster_rack",
+        "hvac/vapor_compression/heat_pump_3ton",
+        "hvac/vapor_compression/heat_pump_3ton"
+      ]
+    },
+    "hvac/vapor_compression/co2_booster_rack": {
+      "n_test": 6,
+      "domain_acc_pct": 100.0,
+      "exact_leaf_acc_pct": 100.0,
+      "predictions": [
+        "hvac/vapor_compression/co2_booster_rack",
+        "hvac/vapor_compression/co2_booster_rack",
+        "hvac/vapor_compression/co2_booster_rack",
+        "hvac/vapor_compression/co2_booster_rack",
+        "hvac/vapor_compression/co2_booster_rack",
+        "hvac/vapor_compression/co2_booster_rack"
+      ]
+    }
+  },
+  "neutral_predictions": [
+    "__identity_rope__",
+    "__identity_rope__",
+    "__identity_rope__",
+    "__identity_rope__",
+    "__identity_rope__",
+    "__identity_rope__",
+    "__identity_rope__",
+    "__identity_rope__",
+    "aerospace/fixed_wing/commercial_airliner",
+    "__identity_rope__",
+    "__identity_rope__",
+    "__identity_rope__"
+  ],
+  "total_wall_s": 201.87
+}

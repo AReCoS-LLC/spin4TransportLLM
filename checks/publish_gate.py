@@ -228,7 +228,15 @@ def p4_claims_and_plugin_manifest() -> None:
             raise RuntimeError(f"P4 FAILED: MCP server '{srv}' must start with plugin name '{pj['name']}'")
     if not (ROOT / "docs" / "spin4-transport-plugin.zip").exists():
         raise RuntimeError("P4 FAILED: Missing downloadable docs/spin4-transport-plugin.zip")
-    print("[P4 PASS] Claim discipline, plugin manifest, and downloadable zip verified.")
+    # Firewall check: ensure local internal trade-secret onboarding PDFs (docs_local/) are NEVER tracked in git!
+    tracked_local = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "docs_local"],
+        capture_output=True,
+        text=True,
+    )
+    if tracked_local.returncode == 0 and tracked_local.stdout.strip():
+        raise RuntimeError(f"P4 FAILED: Local-only docs_local/ files tracked in public git: {tracked_local.stdout.strip()}")
+    print("[P4 PASS] Claim discipline, plugin manifest, downloadable zip, and docs_local/ firewall verified.")
 
 
 def main() -> int:

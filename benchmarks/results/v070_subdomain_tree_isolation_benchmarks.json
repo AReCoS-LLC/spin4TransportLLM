@@ -1,0 +1,550 @@
+{
+  "benchmark": "Isolated Hierarchical Sub-Subdomain Plant Bank (Domain -> Subdomain -> Leaf) vs Monolithic Global (A,B) & Naive Convex Blending",
+  "environment": {
+    "timestamp_utc": "2026-12-26T07:18:33Z",
+    "git_commit": "0d4b9afebff4df0981270befc9c9edc35a0251f4",
+    "git_dirty": true,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.2",
+    "cpu_processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "cpu_count_logical": 8,
+    "torch_num_threads": 1,
+    "torch_version": "2.16.0+cpu",
+    "numpy_version": "2.5.1",
+    "triton_version": null,
+    "onnxruntime_version": "1.30.0",
+    "cuda_available": false,
+    "cuda_version": null,
+    "gpu_name": null,
+    "gpu_total_vram_mib": null,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "summary": {
+    "params": {
+      "monolithic_1x": 1968,
+      "monolithic_4x": 7728,
+      "isolated_tree_all_4_leaves": 7872,
+      "isolated_tree_per_leaf": 1968
+    },
+    "base_rope_mean": {
+      "mean": 28.18,
+      "std": 1.14
+    },
+    "base_rope_neutral": {
+      "mean": 100.0,
+      "std": 0.0
+    },
+    "monolithic_1x_mean": {
+      "mean": 93.96,
+      "std": 1.21
+    },
+    "monolithic_1x_neutral": {
+      "mean": 71.25,
+      "std": 14.15
+    },
+    "monolithic_4x_mean": {
+      "mean": 92.5,
+      "std": 1.79
+    },
+    "monolithic_4x_neutral": {
+      "mean": 65.21,
+      "std": 23.24
+    },
+    "naive_convex_blend_mean": {
+      "mean": 66.88,
+      "std": 6.38
+    },
+    "isolated_tree_oracle_mean": {
+      "mean": 97.19,
+      "std": 1.01
+    },
+    "isolated_tree_zero_oracle_mean": {
+      "mean": 97.19,
+      "std": 1.01
+    },
+    "isolated_tree_router_top1_mean": {
+      "mean": 100.0,
+      "std": 0.0
+    },
+    "isolated_tree_neutral_acc": {
+      "mean": 100.0,
+      "std": 0.0
+    },
+    "isolated_tree_neutral_false_act_pct": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "max_catastrophic_forgetting_logit_drift": 0.0,
+    "per_leaf_zero_oracle": {
+      "aerospace/fixed_wing/fighter_f16": {
+        "mean": 100.0,
+        "std": 0.0
+      },
+      "aerospace/fixed_wing/airliner_b737": {
+        "mean": 94.16,
+        "std": 1.48
+      },
+      "hvac/vapor_compression/heat_pump_3ton": {
+        "mean": 94.58,
+        "std": 5.5
+      },
+      "hvac/vapor_compression/co2_booster_rack": {
+        "mean": 100.0,
+        "std": 0.0
+      }
+    },
+    "per_leaf_monolithic_4x": {
+      "aerospace/fixed_wing/fighter_f16": {
+        "mean": 98.96,
+        "std": 1.06
+      },
+      "aerospace/fixed_wing/airliner_b737": {
+        "mean": 81.67,
+        "std": 4.82
+      },
+      "hvac/vapor_compression/heat_pump_3ton": {
+        "mean": 91.46,
+        "std": 3.76
+      },
+      "hvac/vapor_compression/co2_booster_rack": {
+        "mean": 97.92,
+        "std": 0.59
+      }
+    },
+    "per_leaf_convex_blend": {
+      "aerospace/fixed_wing/fighter_f16": {
+        "mean": 77.29,
+        "std": 26.89
+      },
+      "aerospace/fixed_wing/airliner_b737": {
+        "mean": 70.0,
+        "std": 5.4
+      },
+      "hvac/vapor_compression/heat_pump_3ton": {
+        "mean": 60.21,
+        "std": 1.64
+      },
+      "hvac/vapor_compression/co2_booster_rack": {
+        "mean": 60.0,
+        "std": 7.92
+      }
+    },
+    "all_leaves_hurwitz_and_pm60": true,
+    "peak_rss_mib": 658.57
+  },
+  "per_seed": [
+    {
+      "seed": 11,
+      "params": {
+        "monolithic_1x": 1968,
+        "monolithic_4x": 7728,
+        "isolated_tree_all_4_leaves": 7872,
+        "isolated_tree_per_leaf": 1968
+      },
+      "base_rope": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 8.75,
+          "aerospace/fixed_wing/airliner_b737": 19.37,
+          "hvac/vapor_compression/heat_pump_3ton": 58.75,
+          "hvac/vapor_compression/co2_booster_rack": 28.75
+        },
+        "mean_leaves": 28.91,
+        "neutral": 100.0
+      },
+      "monolithic_1x_global_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 98.75,
+          "aerospace/fixed_wing/airliner_b737": 89.38,
+          "hvac/vapor_compression/heat_pump_3ton": 94.38,
+          "hvac/vapor_compression/co2_booster_rack": 99.37
+        },
+        "mean_leaves": 95.47,
+        "neutral": 81.88
+      },
+      "monolithic_4x_global_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 99.37,
+          "aerospace/fixed_wing/airliner_b737": 86.25,
+          "hvac/vapor_compression/heat_pump_3ton": 93.12,
+          "hvac/vapor_compression/co2_booster_rack": 97.5
+        },
+        "mean_leaves": 94.06,
+        "neutral": 84.38
+      },
+      "naive_convex_blend_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 39.38,
+          "aerospace/fixed_wing/airliner_b737": 67.5,
+          "hvac/vapor_compression/heat_pump_3ton": 58.75,
+          "hvac/vapor_compression/co2_booster_rack": 70.0
+        },
+        "mean_leaves": 58.91
+      },
+      "isolated_tree_oracle": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 93.12,
+          "hvac/vapor_compression/heat_pump_3ton": 97.5,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_leaves": 97.66
+      },
+      "isolated_tree_zero_oracle": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 93.12,
+          "hvac/vapor_compression/heat_pump_3ton": 97.5,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_leaves": 97.66,
+        "router_top1_leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 100.0,
+          "hvac/vapor_compression/heat_pump_3ton": 100.0,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_router_top1": 100.0,
+        "neutral_acc": 100.0,
+        "neutral_identity_fallback_pct": 100.0,
+        "neutral_false_activation_pct": 0.0
+      },
+      "catastrophic_forgetting_max_logit_drift": 0.0,
+      "neutral_identity_max_logit_drift": 0.0,
+      "layer0_stability_audit": {
+        "aerospace/fixed_wing/fighter_f16": {
+          "leaf_path": "aerospace/fixed_wing/fighter_f16",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.597791,
+          "max_discrete_pole_radius": 0.550026,
+          "max_care_rel_residual": 3.885780586188048e-16,
+          "max_fare_rel_residual": 1.2841284194773527e-16,
+          "min_lqr_phase_margin_deg": 82.82,
+          "min_obltr_phase_margin_deg": 63.493
+        },
+        "aerospace/fixed_wing/airliner_b737": {
+          "leaf_path": "aerospace/fixed_wing/airliner_b737",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.596993,
+          "max_discrete_pole_radius": 0.550464,
+          "max_care_rel_residual": 1.6653345369377348e-16,
+          "max_fare_rel_residual": 6.389884151320254e-17,
+          "min_lqr_phase_margin_deg": 82.235,
+          "min_obltr_phase_margin_deg": 62.642
+        },
+        "hvac/vapor_compression/heat_pump_3ton": {
+          "leaf_path": "hvac/vapor_compression/heat_pump_3ton",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.597914,
+          "max_discrete_pole_radius": 0.549958,
+          "max_care_rel_residual": 3.608224830031759e-16,
+          "max_fare_rel_residual": 1.717791571643194e-16,
+          "min_lqr_phase_margin_deg": 78.475,
+          "min_obltr_phase_margin_deg": 57.898
+        },
+        "hvac/vapor_compression/co2_booster_rack": {
+          "leaf_path": "hvac/vapor_compression/co2_booster_rack",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.58705,
+          "max_discrete_pole_radius": 0.555965,
+          "max_care_rel_residual": 2.7755575615628914e-16,
+          "max_fare_rel_residual": 1.3352742536513696e-16,
+          "min_lqr_phase_margin_deg": 83.032,
+          "min_obltr_phase_margin_deg": 64.438
+        }
+      }
+    },
+    {
+      "seed": 22,
+      "params": {
+        "monolithic_1x": 1968,
+        "monolithic_4x": 7728,
+        "isolated_tree_all_4_leaves": 7872,
+        "isolated_tree_per_leaf": 1968
+      },
+      "base_rope": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 5.62,
+          "aerospace/fixed_wing/airliner_b737": 20.62,
+          "hvac/vapor_compression/heat_pump_3ton": 55.62,
+          "hvac/vapor_compression/co2_booster_rack": 24.38
+        },
+        "mean_leaves": 26.56,
+        "neutral": 100.0
+      },
+      "monolithic_1x_global_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 84.38,
+          "hvac/vapor_compression/heat_pump_3ton": 86.25,
+          "hvac/vapor_compression/co2_booster_rack": 99.37
+        },
+        "mean_leaves": 92.5,
+        "neutral": 80.62
+      },
+      "monolithic_4x_global_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 75.0,
+          "hvac/vapor_compression/heat_pump_3ton": 86.25,
+          "hvac/vapor_compression/co2_booster_rack": 98.75
+        },
+        "mean_leaves": 90.0,
+        "neutral": 78.75
+      },
+      "naive_convex_blend_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 93.75,
+          "aerospace/fixed_wing/airliner_b737": 65.0,
+          "hvac/vapor_compression/heat_pump_3ton": 59.38,
+          "hvac/vapor_compression/co2_booster_rack": 50.63
+        },
+        "mean_leaves": 67.19
+      },
+      "isolated_tree_oracle": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 96.25,
+          "hvac/vapor_compression/heat_pump_3ton": 86.87,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_leaves": 95.78
+      },
+      "isolated_tree_zero_oracle": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 96.25,
+          "hvac/vapor_compression/heat_pump_3ton": 86.87,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_leaves": 95.78,
+        "router_top1_leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 100.0,
+          "hvac/vapor_compression/heat_pump_3ton": 100.0,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_router_top1": 100.0,
+        "neutral_acc": 100.0,
+        "neutral_identity_fallback_pct": 100.0,
+        "neutral_false_activation_pct": 0.0
+      },
+      "catastrophic_forgetting_max_logit_drift": 0.0,
+      "neutral_identity_max_logit_drift": 0.0,
+      "layer0_stability_audit": {
+        "aerospace/fixed_wing/fighter_f16": {
+          "leaf_path": "aerospace/fixed_wing/fighter_f16",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.592416,
+          "max_discrete_pole_radius": 0.55299,
+          "max_care_rel_residual": 2.7755575615628914e-16,
+          "max_fare_rel_residual": 1.6708970876169765e-16,
+          "min_lqr_phase_margin_deg": 82.33,
+          "min_obltr_phase_margin_deg": 63.437
+        },
+        "aerospace/fixed_wing/airliner_b737": {
+          "leaf_path": "aerospace/fixed_wing/airliner_b737",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.596206,
+          "max_discrete_pole_radius": 0.550898,
+          "max_care_rel_residual": 2.498001805406602e-16,
+          "max_fare_rel_residual": 1.545539130474785e-16,
+          "min_lqr_phase_margin_deg": 81.066,
+          "min_obltr_phase_margin_deg": 61.411
+        },
+        "hvac/vapor_compression/heat_pump_3ton": {
+          "leaf_path": "hvac/vapor_compression/heat_pump_3ton",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.600988,
+          "max_discrete_pole_radius": 0.548269,
+          "max_care_rel_residual": 3.885780586188048e-16,
+          "max_fare_rel_residual": 3.012255520639426e-16,
+          "min_lqr_phase_margin_deg": 77.446,
+          "min_obltr_phase_margin_deg": 56.366
+        },
+        "hvac/vapor_compression/co2_booster_rack": {
+          "leaf_path": "hvac/vapor_compression/co2_booster_rack",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.575136,
+          "max_discrete_pole_radius": 0.562628,
+          "max_care_rel_residual": 1.6653345369377348e-16,
+          "max_fare_rel_residual": 1.9552483839982258e-16,
+          "min_lqr_phase_margin_deg": 83.458,
+          "min_obltr_phase_margin_deg": 65.27
+        }
+      }
+    },
+    {
+      "seed": 33,
+      "params": {
+        "monolithic_1x": 1968,
+        "monolithic_4x": 7728,
+        "isolated_tree_all_4_leaves": 7872,
+        "isolated_tree_per_leaf": 1968
+      },
+      "base_rope": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 7.5,
+          "aerospace/fixed_wing/airliner_b737": 16.88,
+          "hvac/vapor_compression/heat_pump_3ton": 52.5,
+          "hvac/vapor_compression/co2_booster_rack": 39.38
+        },
+        "mean_leaves": 29.06,
+        "neutral": 100.0
+      },
+      "monolithic_1x_global_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 98.75,
+          "aerospace/fixed_wing/airliner_b737": 86.25,
+          "hvac/vapor_compression/heat_pump_3ton": 93.75,
+          "hvac/vapor_compression/co2_booster_rack": 96.88
+        },
+        "mean_leaves": 93.91,
+        "neutral": 51.25
+      },
+      "monolithic_4x_global_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 97.5,
+          "aerospace/fixed_wing/airliner_b737": 83.75,
+          "hvac/vapor_compression/heat_pump_3ton": 95.0,
+          "hvac/vapor_compression/co2_booster_rack": 97.5
+        },
+        "mean_leaves": 93.44,
+        "neutral": 32.5
+      },
+      "naive_convex_blend_ab": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 98.75,
+          "aerospace/fixed_wing/airliner_b737": 77.5,
+          "hvac/vapor_compression/heat_pump_3ton": 62.5,
+          "hvac/vapor_compression/co2_booster_rack": 59.38
+        },
+        "mean_leaves": 74.53
+      },
+      "isolated_tree_oracle": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 93.12,
+          "hvac/vapor_compression/heat_pump_3ton": 99.37,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_leaves": 98.12
+      },
+      "isolated_tree_zero_oracle": {
+        "leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 93.12,
+          "hvac/vapor_compression/heat_pump_3ton": 99.37,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_leaves": 98.12,
+        "router_top1_leaves": {
+          "aerospace/fixed_wing/fighter_f16": 100.0,
+          "aerospace/fixed_wing/airliner_b737": 100.0,
+          "hvac/vapor_compression/heat_pump_3ton": 100.0,
+          "hvac/vapor_compression/co2_booster_rack": 100.0
+        },
+        "mean_router_top1": 100.0,
+        "neutral_acc": 100.0,
+        "neutral_identity_fallback_pct": 100.0,
+        "neutral_false_activation_pct": 0.0
+      },
+      "catastrophic_forgetting_max_logit_drift": 0.0,
+      "neutral_identity_max_logit_drift": 0.0,
+      "layer0_stability_audit": {
+        "aerospace/fixed_wing/fighter_f16": {
+          "leaf_path": "aerospace/fixed_wing/fighter_f16",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.590856,
+          "max_discrete_pole_radius": 0.553853,
+          "max_care_rel_residual": 1.942890293094024e-16,
+          "max_fare_rel_residual": 1.0463368154567636e-16,
+          "min_lqr_phase_margin_deg": 83.19,
+          "min_obltr_phase_margin_deg": 64.57
+        },
+        "aerospace/fixed_wing/airliner_b737": {
+          "leaf_path": "aerospace/fixed_wing/airliner_b737",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.592499,
+          "max_discrete_pole_radius": 0.552944,
+          "max_care_rel_residual": 4.440892098500626e-16,
+          "max_fare_rel_residual": 1.8441778537609972e-16,
+          "min_lqr_phase_margin_deg": 82.319,
+          "min_obltr_phase_margin_deg": 63.199
+        },
+        "hvac/vapor_compression/heat_pump_3ton": {
+          "leaf_path": "hvac/vapor_compression/heat_pump_3ton",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.579608,
+          "max_discrete_pole_radius": 0.560118,
+          "max_care_rel_residual": 2.220446049250313e-16,
+          "max_fare_rel_residual": 1.2327561675609497e-16,
+          "min_lqr_phase_margin_deg": 79.123,
+          "min_obltr_phase_margin_deg": 59.055
+        },
+        "hvac/vapor_compression/co2_booster_rack": {
+          "leaf_path": "hvac/vapor_compression/co2_booster_rack",
+          "dynamics_mode": "lqr_obltr",
+          "n_spin4_heads": 3,
+          "num_params": 984,
+          "hurwitz_stable": true,
+          "schur_stable": true,
+          "max_continuous_pole_real": -0.595831,
+          "max_discrete_pole_radius": 0.551105,
+          "max_care_rel_residual": 2.498001805406602e-16,
+          "max_fare_rel_residual": 1.5460342583553274e-16,
+          "min_lqr_phase_margin_deg": 81.466,
+          "min_obltr_phase_margin_deg": 62.335
+        }
+      }
+    }
+  ],
+  "total_wall_s": 4417.77
+}
