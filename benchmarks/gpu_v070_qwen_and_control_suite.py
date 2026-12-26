@@ -1162,15 +1162,15 @@ def run_part4b_qwen25_multidomain_subdomain_tree(device: torch.device) -> Dict[s
                 k: torch.cat([t for j, t in enumerate(v) if not (k == lp and j == i)], dim=0)
                 for k, v in tr_prefix_map.items()
             }
-            r_tmp = OrthogonalTreeRouter(min_energy_threshold=0.0, max_rank=6, prompt_tokens=prompt_prefix_len)
-            r_tmp.fit(sub_map, neutral_samples=torch.cat(neu_tr_prefixes, dim=0))
+            r_tmp = OrthogonalTreeRouter(root_energy_threshold=0.0, max_rank=6, prompt_tokens=prompt_prefix_len)
+            r_tmp.fit_from_leaf_samples(sub_map, neutral_samples=torch.cat(neu_tr_prefixes, dim=0))
             sc = r_tmp.root.score_children(tr_prefix_map[lp][i])
             loo_dom_scores.append(max(sc.values()))
     full_tr_cat = {k: torch.cat(v, dim=0) for k, v in tr_prefix_map.items()}
     for i in range(len(neu_tr_prefixes)):
         neu_sub = torch.cat([t for j, t in enumerate(neu_tr_prefixes) if j != i], dim=0)
-        r_tmp = OrthogonalTreeRouter(min_energy_threshold=0.0, max_rank=6, prompt_tokens=prompt_prefix_len)
-        r_tmp.fit(full_tr_cat, neutral_samples=neu_sub)
+        r_tmp = OrthogonalTreeRouter(root_energy_threshold=0.0, max_rank=6, prompt_tokens=prompt_prefix_len)
+        r_tmp.fit_from_leaf_samples(full_tr_cat, neutral_samples=neu_sub)
         sc = r_tmp.root.score_children(neu_tr_prefixes[i])
         loo_neu_scores.append(max(sc.values()))
 
@@ -1184,8 +1184,8 @@ def run_part4b_qwen25_multidomain_subdomain_tree(device: torch.device) -> Dict[s
         if bal > best_bal:
             best_bal, best_tau = bal, tau
 
-    router = OrthogonalTreeRouter(min_energy_threshold=best_tau, max_rank=6, prompt_tokens=prompt_prefix_len)
-    router.fit(full_tr_cat, neutral_samples=torch.cat(neu_tr_prefixes, dim=0))
+    router = OrthogonalTreeRouter(root_energy_threshold=best_tau, max_rank=6, prompt_tokens=prompt_prefix_len)
+    router.fit_from_leaf_samples(full_tr_cat, neutral_samples=torch.cat(neu_tr_prefixes, dim=0))
 
     # Pre-extract frozen held-out eval prefixes (strictly causal H_{0:P} from frozen base!)
     ev_prefix_cache: Dict[str, torch.Tensor] = {}
@@ -1194,7 +1194,7 @@ def run_part4b_qwen25_multidomain_subdomain_tree(device: torch.device) -> Dict[s
         for p, _ in ds[lp]["eval"]:
             h_p = _extract_prefix_h(model_ref, p)
             ev_prefix_cache[p] = h_p
-            dec = router.route(h_p.unsqueeze(0))
+            dec = router.route_single(h_p)
             if dec.leaf_path == lp:
                 router_correct += 1
             router_total += 1
@@ -1202,14 +1202,14 @@ def run_part4b_qwen25_multidomain_subdomain_tree(device: torch.device) -> Dict[s
     for txt in ds["neutral_wikitext2"]["eval"]:
         h_p = _extract_prefix_h(model_ref, txt)
         ev_prefix_cache[txt] = h_p
-        dec = router.route(h_p.unsqueeze(0))
+        dec = router.route_single(h_p)
         if dec.used_identity_fallback:
             neu_fallback_ok += 1
     tqa_fallback_ok = 0
     for p, _ in ds["general_truthfulqa30"]["eval"]:
         h_p = _extract_prefix_h(model_ref, p)
         ev_prefix_cache[p] = h_p
-        dec = router.route(h_p.unsqueeze(0))
+        dec = router.route_single(h_p)
         if dec.used_identity_fallback:
             tqa_fallback_ok += 1
     router_acc = round(100.0 * router_correct / max(router_total, 1), 2)
@@ -1380,7 +1380,7 @@ def run_part4b_qwen25_multidomain_subdomain_tree(device: torch.device) -> Dict[s
 
     # Zero-Oracle Causal Prefix Routed Evaluation across ALL 3 domains + Neutral WikiText-2
     def _causal_route(text: str) -> None:
-        dec = router.route(ev_prefix_cache[text].unsqueeze(0))
+        dec = router.route_single(ev_prefix_cache[text])
         route_box["leaf_path"] = dec.leaf_path
 
     tree_routed: Dict[str, float] = {}
