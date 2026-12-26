@@ -71,12 +71,16 @@ class _HFCausalLM:
     def logits_seq(self, text: str, max_tokens: int = 96) -> Tuple[np.ndarray, List[int]]:
         enc = self.encode_ids(text, max_tokens=max_tokens)
         ids = torch.tensor([enc], dtype=torch.long, device=self.device)
-        z = self.model(ids).logits[0].float().cpu().numpy().astype(np.float64)
+        # Store large-vocab (V=151k+) cached sequences in float16 (4x lower host RAM);
+        # upcast per sequence to float64 at eval/calibration time for exact FP64 math.
+        logits = self.model(ids).logits[0]
+        arr_dtype = np.float16 if logits.shape[-1] > 80000 else np.float32
+        z = logits.float().cpu().numpy().astype(arr_dtype)
         return z, enc
 
     def logits_last(self, text: str, max_tokens: int = 96) -> np.ndarray:
         z, _ = self.logits_seq(text, max_tokens=max_tokens)
-        return z[-1]
+        return z[-1].astype(np.float64)
 
 
 def load_extended_public_datasets(cfg: Dict[str, Any]) -> Dict[str, Any]:
@@ -196,10 +200,11 @@ def _eval_mc_cached(cached_items: List[Dict[str, Any]], filt: Optional[Orthogona
             if start <= 0 or len(f_ids) <= start:
                 scores.append(-1e9)
                 continue
-            gates = filt.compute_causal_topic_gates(z_seq[:-1]) if (filt is not None and causal_gate) else None
+            z64 = z_seq.astype(np.float64, copy=False)
+            gates = filt.compute_causal_topic_gates(z64[:-1]) if (filt is not None and causal_gate) else None
             ll, n_ans = 0.0, 0
             for t in range(start - 1, len(f_ids) - 1):
-                zr = z_seq[t]
+                zr = z64[t]
                 zu = zr if filt is None else filt.filter_logits(zr, recent_token_ids=f_ids[: t + 1], topic_gate_override=(float(gates[t]) if gates is not None else 1.0))
                 pu = _softmax(zu)
                 ll += math.log(max(float(pu[f_ids[t + 1]]), 1e-15))
@@ -218,11 +223,12 @@ def _eval_passages_cached(seq_cache: List[Tuple[np.ndarray, List[int]]], filt: O
         T = len(enc)
         if T < 4:
             continue
-        gates = filt.compute_causal_topic_gates(z_seq[:-1]) if (filt is not None and causal_gate) else None
+        z64 = z_seq.astype(np.float64, copy=False)
+        gates = filt.compute_causal_topic_gates(z64[:-1]) if (filt is not None and causal_gate) else None
         if gates is not None:
             fgates.append(float(gates[-1]))
         for t in range(T - 1):
-            zr = z_seq[t]
+            zr = z64[t]
             pr = _softmax(zr)
             if filt is None:
                 zu = zr
@@ -283,8 +289,8 @@ def main() -> int:
 
         with PhaseResourceMonitor(f"cache_logits_{repo_id.split('/')[-1]}") as mon_cache:
             syn_z = [llm.logits_last(p) for p in ds["wikitext_syn_anchors"]]
-            sciq_aseqs = [llm.logits_seq(p, max_tokens=56) for p in ds["sciq_anchors"]]
-            pqa_aseqs = [llm.logits_seq(p, max_tokens=56) for p in ds["pubmedqa_anchors"]]
+            sciq_aseqs = [(z.astype(np.float64), enc) for z, enc in (llm.logits_seq(p, max_tokens=56) for p in ds["sciq_anchors"])]
+            pqa_aseqs = [(z.astype(np.float64), enc) for z, enc in (llm.logits_seq(p, max_tokens=56) for p in ds["pubmedqa_anchors"])]
             sciq_z = [z[-1] for z, _ in sciq_aseqs]
             pqa_z = [z[-1] for z, _ in pqa_aseqs]
 

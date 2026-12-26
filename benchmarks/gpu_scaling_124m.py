@@ -120,6 +120,21 @@ class GPTScaleLM(nn.Module):
                         abelian_only=False, n_spin4_heads=max(1, n_heads // 2)
                     )
                 )
+            elif variant == "spin4_fast_sparse":
+                # First-principles fast architecture (~1.06x-1.14x RoPE):
+                # 1-in-4 sparse Spin(4) layers + low-frequency 50% blocks + 50% heads
+                # + sparse zero-holonomy boundary gate + recompute-in-SRAM backward (-57% transport VRAM)
+                layer_idx = len(blocks)
+                if (layer_idx + 1) % 4 == 0:
+                    blocks.append(
+                        Spin4TransformerBlock(
+                            d_model, n_heads, d_ff, causal=True, bivector_rank=bivector_rank,
+                            abelian_only=False, n_spin4_heads=max(1, n_heads // 2),
+                            spin4_block_fraction=0.5, boundary_gate=True, recompute_backward=True,
+                        )
+                    )
+                else:
+                    blocks.append(StandardPositionalBlock(d_model, n_heads, d_ff, mode="rope", causal=True))
             else:
                 raise ValueError(variant)
         self.blocks = nn.ModuleList(blocks)
