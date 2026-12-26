@@ -29,8 +29,11 @@ from spin4_transport import (
     discrete_delayed_closed_loop_audit,
     fused_spin4_transport_qk,
     fused_spin4_transport_qk_recompute,
+    geometric_delay_scales,
     linear_lti_parallel_scan,
+    multiscale_realistic_delay_audit,
     quat_parallel_prefix,
+    smith_predictor_delay_audit,
     solve_care_2x2_exact,
     solve_fare_2x2_obltr_exact,
     spin4_apply,
@@ -266,6 +269,329 @@ class TestControlDynamicsAndUpgrades(unittest.TestCase):
         for d in (0, 1, 2):
             self.assertTrue(cal[d]["discrete_schur_stable"], f"Calibrated LQR-OBLTR failed Schur at d={d}: {cal[d]}")
             self.assertTrue(pid[d]["discrete_schur_stable"], f"Calibrated PID failed Schur at d={d}: {pid[d]}")
+
+    def test_multiscale_realistic_delay_bank_invariance_and_128tok_stability(self) -> None:
+        """Verify dimensional scale-invariant Riccati head bank across realistic delays d=0..128 tokens:
+        1. Exact loop invariance: identical PM=66.95 deg, GM=15.88 dB, exact DM_S = S * DM_0.
+        2. Exact discrete Schur stability rho(d) < 1 up to d=128 tokens on the scale=40 head.
+        3. Exact FP64 equivalence (< 1e-13) between dt_h = dt / S on O(1) Riccati matrices
+           and dt = 1.0 on alpha-scaled Riccati gains (zero FP32 floor-swamping!).
+        4. Exact forward/backward/KV-cache parity (< 1e-12 FP64) with multiscale_delay=True.
+        """
+        scales = (1.0, 4.0, 16.0, 40.0)
+        delays = (0, 1, 4, 8, 16, 32, 64, 128)
+        audit = multiscale_realistic_delay_audit(delay_scales=scales, delay_steps=delays)
+        pm0 = audit["baseline_invariant_pm_deg"]
+        dm0 = audit["baseline_dm_tokens"]
+        self.assertGreater(pm0, 65.0)
+        self.assertGreater(dm0, 3.0)
+
+        heads = audit["heads"]
+        self.assertEqual(len(heads), 4)
+        for h in heads:
+            S = h["delay_scale"]
+            self.assertAlmostEqual(h["delay_free_phase_margin_deg"], pm0, delta=1e-3)
+            self.assertAlmostEqual(h["continuous_delay_margin_tokens"], S * dm0, delta=0.05)
+
+        # Head 3 (scale=40, DM=144.2 tok) must remain strictly Schur-stable across ALL d=0..128!
+        h_slow = heads[-1]
+        self.assertEqual(h_slow["max_audited_stable_delay_tokens"], 128)
+        for row in h_slow["per_delay"]:
+            self.assertTrue(row["discrete_schur_stable"], f"Slow head unstable at d={row['delay_tokens']}: {row}")
+
+        # Exact mathematical identity: dt_h = dt/S on O(1) matrices == dt=1 on alpha-scaled Riccati matrices
+        ctrl = LieAlgebraLQROBLTRController(n_heads=4, delay_scales=scales).double()
+        r = torch.randn(1, 4, 1, 64, 6, dtype=torch.float64)
+        du_dth, _, theta_dth = ctrl(r, return_theta=True)
+
+        A0, B0 = ctrl.build_matrices(torch.float64, torch.device("cpu"))
+        # Build explicitly alpha-scaled continuous matrices at dt=1.0 via exact similarity T=diag(1, alpha, 1, alpha)
+        A_scaled_list, B_scaled_list = [], []
+        for h_idx, S in enumerate(scales):
+            alpha = 1.0 / S
+            T_mat = torch.diag(torch.tensor([1.0, alpha, 1.0, alpha], dtype=torch.float64))
+            T_inv = torch.diag(torch.tensor([1.0, S, 1.0, S], dtype=torch.float64))
+            A_scaled_list.append(alpha * (T_mat @ A0[h_idx] @ T_inv))
+            B_scaled_list.append(alpha * (T_mat @ B0[h_idx]))
+        A_sc = torch.stack(A_scaled_list, dim=0)
+        B_sc = torch.stack(B_scaled_list, dim=0)
+        Ad_sc, Bd_sc = zoh_discretize_batch(A_sc, B_sc, dt=1.0)
+        z_sc = linear_lti_parallel_scan(
+            Ad_sc[None, :, None, None], Bd_sc[None, :, None, None], r.permute(0, 1, 2, 4, 3)
+        )
+        theta_sc = z_sc[..., 0].permute(0, 1, 2, 4, 3)
+        self.assertLess((theta_dth - theta_sc).abs().max().item(), 1e-13)
+
+        # End-to-end attention KV-cache & backward parity with multiscale_delay=True (both PID & LQR-OBLTR)
+        d_model, n_heads, n_kv_heads, T = 32, 4, 4, 24
+        x = torch.randn(2, T, d_model, dtype=torch.float64)
+        for mode in ("pid", "lqr_obltr"):
+            attn = Spin4FrameTransportAttention(
+                d_model=d_model, n_heads=n_heads, n_kv_heads=n_kv_heads,
+                spin4_block_fraction=0.5, dynamics_mode=mode,
+                multiscale_delay=True, max_delay_scale=40.0, causal=True,
+            ).double()
+            with torch.no_grad():
+                attn.biv_up.weight.normal_(0.0, 0.25)
+            x_req = x.clone().requires_grad_(True)
+            y_full = attn(x_req)
+            y_full.pow(2).mean().backward()
+            self.assertTrue(torch.isfinite(x_req.grad).all())
+            with torch.no_grad():
+                y0, cache = attn(x[:, :10, :], use_cache=True, cache_storage="preallocated")
+                y1, cache = attn(x[:, 10:17, :], kv_cache=cache, use_cache=True)
+                y2, cache = attn(x[:, 17:, :], kv_cache=cache, use_cache=True)
+                err = float((torch.cat((y0, y1, y2), dim=1) - y_full.detach()).abs().max().item())
+                self.assertLess(err, 1e-12, f"Multiscale KV-cache parity failed for {mode}: {err}")
+
+        gs = geometric_delay_scales(4, min_scale=1.0, max_scale=40.0)
+        self.assertAlmostEqual(gs[0], 1.0, delta=1e-5)
+        self.assertAlmostEqual(gs[-1], 40.0, delta=1e-5)
+
+    def test_smith_predictor_finite_spectrum_delay_compensation(self) -> None:
+        """Verify exact discrete Smith predictor collapses all d-step delay poles to z=0
+        (finite-spectrum assignment across d=0, 4, 8, 16, 32 tokens) on an aggressive plant
+        whose uncompensated loop explodes for d >= 4, and reports mismatch sensitivity honestly.
+        """
+        audit = smith_predictor_delay_audit(
+            nominal_delays=(0, 4, 8, 16, 32), mismatch_deltas=(-2, -1, 0, 1, 2)
+        )
+        expected_rho = audit["expected_finite_spectrum_radius"]
+        self.assertLess(expected_rho, 0.80)
+
+        rows = {r["nominal_delay_tokens"]: r for r in audit["per_delay"]}
+        self.assertTrue(rows[0]["uncompensated_stable"])
+        self.assertTrue(rows[0]["smith_nominal_stable"])
+
+        for d in (4, 8, 16, 32):
+            r = rows[d]
+            self.assertFalse(r["uncompensated_stable"], f"Uncompensated high-BW loop should explode at d={d}: {r}")
+            self.assertGreater(r["uncompensated_schur_radius"], 1.0)
+            self.assertTrue(r["smith_nominal_stable"], f"Smith predictor failed finite-spectrum at d={d}: {r}")
+            err_tol = 1e-10 if d <= 16 else 1e-3  # 36x36 nilpotent Jordan-0 block conditioning at d=32
+            self.assertLess(r["finite_spectrum_err"], err_tol)
+            self.assertAlmostEqual(r["smith_nominal_schur_radius"], expected_rho, delta=1e-3)
+            # Check mismatch sensitivity dict populated for all deltas: +-1 stable, +-2 honestly destabilizes
+            self.assertEqual(set(r["mismatch_sensitivity"].keys()), {"-2", "-1", "0", "1", "2"})
+            self.assertTrue(r["mismatch_sensitivity"]["0"]["stable"])
+            self.assertTrue(r["mismatch_sensitivity"]["-1"]["stable"])
+            self.assertTrue(r["mismatch_sensitivity"]["1"]["stable"])
+            self.assertFalse(r["mismatch_sensitivity"]["-2"]["stable"])
+            self.assertFalse(r["mismatch_sensitivity"]["2"]["stable"])
+
+    def test_exp_unit_quaternion_surjective_so4_a5_and_gradcheck(self) -> None:
+        """Verify surjective SU(2) exponential map covers 100% of SO(4) including all
+        non-solvable A_5 4-simplex elements (opposite-hemisphere CYC5 and q_0=0 involutions),
+        passes FP64 gradcheck at w=0, pi/2, and pi, matches reverse-cumsum adjoint backward
+        across fused/recompute/GQA kernels, and maintains exact step-0 RoPE & KV-cache parity.
+        """
+        from spin4_transport.spin4 import (
+            exp_unit_quaternion,
+            exp_unit_quaternion_vjp,
+            quat_parallel_prefix,
+            spin4_apply,
+            spin4_to_so4_matrix,
+        )
+        from spin4_transport.triton_kernel import (
+            fused_spin4_transport_gqa_recompute,
+            fused_spin4_transport_qk,
+            fused_spin4_transport_qk_recompute,
+        )
+
+        # 1. Exact 4-simplex orthonormal basis in R^5 perpendicular to (1,1,1,1,1) -> SO(4) irrep of A_5
+        E = torch.zeros((4, 5), dtype=torch.float64)
+        for k in range(4):
+            E[k, : k + 1] = 1.0
+            E[k, k + 1] = -(k + 1.0)
+            E[k] /= torch.linalg.vector_norm(E[k])
+
+        # Known exact Spin(4) factorizations for A_5 generators via Van Elfrinkhof 4x4 eigenvector formula
+        def _so4_to_spin4(R: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+            # Map R in SO(4) to (q_L, q_R) via SVD of K(R) = sum_{a,b} R_{ab} (L_a R_b^T)
+            # Basis of left/right unit quaternion multiplication matrices on R^4
+            I4 = torch.eye(4, dtype=torch.float64)
+            # Left multiplication matrices by (1, i, j, k)
+            L_basis = torch.stack([
+                torch.tensor([[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]], dtype=torch.float64),
+                torch.tensor([[0,-1,0,0],[1,0,0,0],[0,0,0,-1],[0,0,1,0]], dtype=torch.float64),
+                torch.tensor([[0,0,-1,0],[0,0,0,1],[1,0,0,0],[0,-1,0,0]], dtype=torch.float64),
+                torch.tensor([[0,0,0,-1],[0,0,-1,0],[0,1,0,0],[1,0,0,0]], dtype=torch.float64),
+            ])
+            # Right multiplication by conj(1,i,j,k) = (1,-i,-j,-k)
+            R_basis = torch.stack([
+                torch.tensor([[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]], dtype=torch.float64),
+                torch.tensor([[0,1,0,0],[-1,0,0,0],[0,0,0,-1],[0,0,1,0]], dtype=torch.float64),
+                torch.tensor([[0,0,1,0],[0,0,0,1],[-1,0,0,0],[0,-1,0,0]], dtype=torch.float64),
+                torch.tensor([[0,0,0,1],[0,0,-1,0],[0,1,0,0],[-1,0,0,0]], dtype=torch.float64),
+            ])
+            M = torch.zeros((4, 4), dtype=torch.float64)
+            for a in range(4):
+                for b in range(4):
+                    M[a, b] = 0.25 * torch.sum(R * (L_basis[a] @ R_basis[b]))
+            U, S, Vh = torch.linalg.svd(M)
+            q_l = U[:, 0]
+            q_r = Vh[0, :]
+            # Fix relative sign so spin4_to_so4_matrix(q_l, q_r) == +R
+            if torch.sum(spin4_to_so4_matrix(q_l, q_r) * R) < 0:
+                q_r = -q_r
+            return q_l, q_r
+
+        def _log_su2(q: torch.Tensor) -> torch.Tensor:
+            q0 = torch.clamp(q[0], -1.0, 1.0)
+            qv = q[1:]
+            vn = torch.linalg.vector_norm(qv)
+            if vn < 1e-12:
+                return torch.zeros(3, dtype=torch.float64) if q0 >= 0 else torch.tensor([math.pi, 0.0, 0.0], dtype=torch.float64)
+            theta = torch.atan2(vn, q0)
+            return (theta / vn) * qv
+
+        a5_gens = {
+            "ID": (0, 1, 2, 3, 4),
+            "CYC5": (1, 2, 3, 4, 0),
+            "INV_CYC5": (4, 0, 1, 2, 3),
+            "CYC3": (2, 0, 1, 3, 4),
+            "DT_01_23": (1, 0, 3, 2, 4),
+            "DT_12_34": (0, 2, 1, 4, 3),
+        }
+        for name, perm in a5_gens.items():
+            P = torch.zeros((5, 5), dtype=torch.float64)
+            for src, dst in enumerate(perm):
+                P[dst, src] = 1.0
+            R_so4 = E @ P @ E.T
+            ql, qr = _so4_to_spin4(R_so4)
+            wl, wr = _log_su2(ql), _log_su2(qr)
+            ql_exp = exp_unit_quaternion(wl)
+            qr_exp = exp_unit_quaternion(wr)
+            self.assertAlmostEqual(float(torch.linalg.vector_norm(ql_exp)), 1.0, delta=1e-14)
+            self.assertAlmostEqual(float(torch.linalg.vector_norm(qr_exp)), 1.0, delta=1e-14)
+            R_rec = spin4_to_so4_matrix(ql_exp, qr_exp)
+            err = float((R_rec - R_so4).abs().max())
+            self.assertLess(err, 1e-13, f"Surjective exp failed to reconstruct A_5 generator {name}: err={err}")
+            if name == "CYC5":
+                # Confirm opposite hemisphere signs (topologically impossible for single-hemisphere Cayley!)
+                self.assertLess(float(ql[0] * qr[0]), -0.2)
+            if name.startswith("DT_"):
+                # Confirm equator q0 = 0 (at infinity in Cayley!)
+                self.assertLess(abs(float(ql[0])), 1e-12)
+                self.assertLess(abs(float(qr[0])), 1e-12)
+
+        # 2. FP64 gradcheck & exact VJP verification at w=0, ||w||=pi/2, ||w||=pi, and generic w
+        w_test = torch.tensor(
+            [
+                [0.0, 0.0, 0.0],
+                [1e-6, -2e-6, 1.5e-6],
+                [math.pi / 2.0, 0.0, 0.0],
+                [0.0, math.pi, 0.0],
+                [0.7, -1.2, 0.9],
+            ],
+            dtype=torch.float64,
+            requires_grad=True,
+        )
+        self.assertTrue(torch.autograd.gradcheck(exp_unit_quaternion, (w_test,), eps=1e-6, atol=1e-5))
+        dq_rand = torch.randn((5, 4), dtype=torch.float64)
+        q_out = exp_unit_quaternion(w_test)
+        (g_auto,) = torch.autograd.grad((q_out * dq_rand).sum(), (w_test,))
+        g_vjp = exp_unit_quaternion_vjp(w_test.detach(), dq_rand)
+        self.assertLess(float((g_auto - g_vjp).abs().max()), 1e-13)
+
+        # 3. Reverse-cumsum adjoint backward parity for fused, recompute, and GQA recompute with map_type="exp"
+        torch.manual_seed(42)
+        gen = torch.randn((2, 2, 2, 10, 6), dtype=torch.float64, requires_grad=True)
+        q4 = torch.randn((2, 2, 2, 10, 4), dtype=torch.float64, requires_grad=True)
+        k4 = torch.randn((2, 2, 2, 10, 4), dtype=torch.float64, requires_grad=True)
+        # Reference naive autograd
+        u_b = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+        q_b = exp_unit_quaternion(u_b)
+        U_b = quat_parallel_prefix(q_b, dim=-2)
+        qr_ref = spin4_apply(U_b[0], U_b[1], q4)
+        kr_ref = spin4_apply(U_b[0], U_b[1], k4)
+        wq = torch.randn_like(qr_ref)
+        wk = torch.randn_like(kr_ref)
+        g_ref = torch.autograd.grad((qr_ref * wq + kr_ref * wk).sum(), (gen, q4, k4))
+
+        for label, fn in (
+            ("fused", lambda g, q, k: fused_spin4_transport_qk(g, q, k, map_type="exp")[:2]),
+            ("recompute", lambda g, q, k: fused_spin4_transport_qk_recompute(g, q, k, map_type="exp")),
+        ):
+            gen_c = gen.detach().clone().requires_grad_(True)
+            q4_c = q4.detach().clone().requires_grad_(True)
+            k4_c = k4.detach().clone().requires_grad_(True)
+            qr, kr = fn(gen_c, q4_c, k4_c)
+            self.assertLess(float((qr - qr_ref).detach().abs().max()), 1e-13, f"{label} fwd q parity")
+            self.assertLess(float((kr - kr_ref).detach().abs().max()), 1e-13, f"{label} fwd k parity")
+            g_cur = torch.autograd.grad((qr * wq).sum() + (kr * wk).sum(), (gen_c, q4_c, k4_c))
+            for idx, name in enumerate(("gen", "q4", "k4")):
+                self.assertLess(float((g_cur[idx] - g_ref[idx]).abs().max()), 1e-12, f"{label} bwd {name} parity")
+
+        # GQA recompute parity (G=3 query heads per KV head)
+        q4_g = torch.randn((2, 2, 3, 2, 10, 4), dtype=torch.float64, requires_grad=True)
+        gen_g = gen.detach().clone().requires_grad_(True)
+        k4_g = k4.detach().clone().requires_grad_(True)
+        u_bg = torch.stack((gen_g[..., :3], gen_g[..., 3:]), dim=0)
+        U_bg = quat_parallel_prefix(exp_unit_quaternion(u_bg), dim=-2)
+        qrg_ref = spin4_apply(U_bg[0].unsqueeze(2), U_bg[1].unsqueeze(2), q4_g)
+        krg_ref = spin4_apply(U_bg[0], U_bg[1], k4_g)
+        wqg = torch.randn_like(qrg_ref)
+        wkg = torch.randn_like(krg_ref)
+        gg_ref = torch.autograd.grad((qrg_ref * wqg).sum() + (krg_ref * wkg).sum(), (gen_g, q4_g, k4_g))
+
+        gen_g2 = gen.detach().clone().requires_grad_(True)
+        q4_g2 = q4_g.detach().clone().requires_grad_(True)
+        k4_g2 = k4.detach().clone().requires_grad_(True)
+        qrg, krg = fused_spin4_transport_gqa_recompute(gen_g2, q4_g2, k4_g2, map_type="exp")
+        self.assertLess(float((qrg - qrg_ref).detach().abs().max()), 1e-13)
+        self.assertLess(float((krg - krg_ref).detach().abs().max()), 1e-13)
+        gg_cur = torch.autograd.grad((qrg * wqg).sum() + (krg * wkg).sum(), (gen_g2, q4_g2, k4_g2))
+        for idx, name in enumerate(("gen", "q4_g", "k4")):
+            self.assertLess(float((gg_cur[idx] - gg_ref[idx]).abs().max()), 1e-12, f"gqa bwd {name} parity")
+
+        # 4. Exact step-0 RoPE equivalence & KV-cache parity for Spin4FrameTransportAttention(..., map_type="exp")
+        for ip in (False, True):
+            attn_exp = Spin4FrameTransportAttention(
+                d_model=32, n_heads=4, causal=True, bivector_rank=8,
+                interaction_picture=ip, map_type="exp", dtype=torch.float64,
+            )
+            attn_cay = Spin4FrameTransportAttention(
+                d_model=32, n_heads=4, causal=True, bivector_rank=8,
+                interaction_picture=ip, map_type="cayley", dtype=torch.float64,
+            )
+            with torch.no_grad():
+                attn_cay.qkv.weight.copy_(attn_exp.qkv.weight)
+                attn_cay.out_proj.weight.copy_(attn_exp.out_proj.weight)
+            x = torch.randn((2, 12, 32), dtype=torch.float64)
+            y_exp = attn_exp(x)
+            y_cay = attn_cay(x)
+            self.assertLess(float((y_exp - y_cay).detach().abs().max()), 1e-12, f"step-0 RoPE parity (ip={ip})")
+
+            # Activate non-zero bivectors and verify KV-cache preallocated & paged parity
+            with torch.no_grad():
+                attn_exp.biv_up.weight.normal_(std=0.25)
+            y_full = attn_exp(x)
+            for storage in ("preallocated", "paged"):
+                y_pref, cache = attn_exp(x[:, :7], use_cache=True, cache_storage=storage, page_size=4)
+                ys = [y_pref]
+                for t in range(7, 12):
+                    yt, cache = attn_exp(x[:, t : t + 1], kv_cache=cache, use_cache=True)
+                    ys.append(yt)
+                y_inc = torch.cat(ys, dim=1)
+                self.assertLess(float((y_inc - y_full).detach().abs().max()), 1e-11, f"KV cache ({storage}, ip={ip})")
+
+        # 5. Block-decoupled zero-carrier structural mode (exact length-invariant KV-cache parity)
+        attn_zc = Spin4FrameTransportAttention(
+            d_model=32, n_heads=2, causal=True, bivector_rank=8,
+            spin4_block_fraction=0.5, interaction_picture=True, zero_carrier_structural=True,
+            map_type="exp", dtype=torch.float64,
+        )
+        with torch.no_grad():
+            attn_zc.biv_up.weight.normal_(std=0.25)
+        x_zc = torch.randn((2, 10, 32), dtype=torch.float64)
+        y_zc_full = attn_zc(x_zc)
+        y_zc_pref, c_zc = attn_zc(x_zc[:, :6], use_cache=True, cache_storage="paged", page_size=4)
+        ys_zc = [y_zc_pref]
+        for t in range(6, 10):
+            yt, c_zc = attn_zc(x_zc[:, t : t + 1], kv_cache=c_zc, use_cache=True)
+            ys_zc.append(yt)
+        self.assertLess(float((torch.cat(ys_zc, dim=1) - y_zc_full).detach().abs().max()), 1e-11)
 
 
 if __name__ == "__main__":

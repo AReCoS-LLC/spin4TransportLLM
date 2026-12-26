@@ -27,7 +27,15 @@ from typing import Dict, Tuple
 
 import torch
 
-from .spin4 import cayley_unit_quaternion, quat_conj, quat_mul, quat_parallel_prefix, spin4_apply
+from .spin4 import (
+    cayley_unit_quaternion,
+    exp_unit_quaternion,
+    exp_unit_quaternion_vjp,
+    quat_conj,
+    quat_mul,
+    quat_parallel_prefix,
+    spin4_apply,
+)
 
 try:
     import triton
@@ -792,6 +800,7 @@ def _adjoint_backward_torch(
     grad_k_rot: torch.Tensor,
     grad_U_l: torch.Tensor | None = None,
     grad_U_r: torch.Tensor | None = None,
+    map_type: str = "cayley",
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Exact SU(2) Lie-algebra reverse-cumsum backward pass in pure PyTorch."""
     work_dtype = U_l.dtype
@@ -836,11 +845,14 @@ def _adjoint_backward_torch(
     dq_both = quat_mul(quat_conj(U_prev), G_both)
 
     u_both = torch.stack((gen_w[..., :3], gen_w[..., 3:]), dim=0)
-    q_both = cayley_unit_quaternion(u_both)
-    q0 = q_both[..., :1]
-    qv = q_both[..., 1:]
-    dot = torch.sum(dq_both * q_both, dim=-1, keepdim=True)
-    du_both = q0 * (dq_both[..., 1:] - dot * qv)
+    if map_type == "exp":
+        du_both = exp_unit_quaternion_vjp(u_both, dq_both)
+    else:
+        q_both = cayley_unit_quaternion(u_both)
+        q0 = q_both[..., :1]
+        qv = q_both[..., 1:]
+        dot = torch.sum(dq_both * q_both, dim=-1, keepdim=True)
+        du_both = q0 * (dq_both[..., 1:] - dot * qv)
 
     grad_gen = torch.cat((du_both[0], du_both[1]), dim=-1)
     return grad_gen.to(dtype=gen.dtype), grad_q4.to(dtype=q4.dtype), grad_k4.to(dtype=k4.dtype)
@@ -926,10 +938,13 @@ class Spin4TransportFunction(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(ctx, gen: torch.Tensor, q4: torch.Tensor, k4: torch.Tensor):
+    def forward(ctx, gen: torch.Tensor, q4: torch.Tensor, k4: torch.Tensor, map_type: str = "cayley"):
+        ctx.map_type = map_type
         backend = resolve_spin4_backend(gen, backward=False)
-        _LAST_DISPATCH_BACKEND["forward"] = backend
-        use_triton = backend.startswith("triton_")
+        use_triton = backend.startswith("triton_") and (map_type == "cayley")
+        _LAST_DISPATCH_BACKEND["forward"] = (
+            backend if map_type == "cayley" else (f"pytorch_cuda_{map_type}" if gen.is_cuda else f"pytorch_cpu_{map_type}")
+        )
         if use_triton:
             orig_shape = q4.shape
             T = orig_shape[-2]
@@ -973,8 +988,10 @@ class Spin4TransportFunction(torch.autograd.Function):
             U_l = ul_out.reshape(orig_shape)
             U_r = ur_out.reshape(orig_shape)
         else:
-            u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
-            q_both = cayley_unit_quaternion(u_both)
+            work_dtype = torch.float64 if gen.dtype == torch.float64 else torch.float32
+            gen_w = gen.to(dtype=work_dtype)
+            u_both = torch.stack((gen_w[..., :3], gen_w[..., 3:]), dim=0)
+            q_both = exp_unit_quaternion(u_both) if map_type == "exp" else cayley_unit_quaternion(u_both)
             U_both = quat_parallel_prefix(q_both, dim=-2)
             U_l, U_r = U_both[0], U_both[1]
             q_rot = spin4_apply(U_l, U_r, q4.to(dtype=U_l.dtype)).to(dtype=q4.dtype)
@@ -986,6 +1003,7 @@ class Spin4TransportFunction(torch.autograd.Function):
     @staticmethod
     def backward(ctx, grad_q_rot, grad_k_rot, grad_U_l, grad_U_r):
         gen, q4, k4, U_l, U_r = ctx.saved_tensors
+        map_type = ctx.map_type
         if grad_q_rot is None:
             grad_q_rot = torch.zeros_like(q4)
         else:
@@ -1000,8 +1018,10 @@ class Spin4TransportFunction(torch.autograd.Function):
             backward=True,
             grad_U_is_none=(grad_U_l is None and grad_U_r is None),
         )
-        _LAST_DISPATCH_BACKEND["backward"] = backend
-        use_triton_bwd = backend.startswith("triton_")
+        use_triton_bwd = backend.startswith("triton_") and (map_type == "cayley")
+        _LAST_DISPATCH_BACKEND["backward"] = (
+            backend if map_type == "cayley" else (f"pytorch_cuda_{map_type}" if gen.is_cuda else f"pytorch_cpu_{map_type}")
+        )
         if use_triton_bwd:
             orig_shape = q4.shape
             T = orig_shape[-2]
@@ -1043,11 +1063,13 @@ class Spin4TransportFunction(torch.autograd.Function):
                 du_out.reshape(gen.shape),
                 dq_out.reshape(orig_shape),
                 dk_out.reshape(orig_shape),
+                None,
             )
 
-        return _adjoint_backward_torch(
-            gen, q4, k4, U_l, U_r, grad_q_rot, grad_k_rot, grad_U_l, grad_U_r
+        dg, dq, dk = _adjoint_backward_torch(
+            gen, q4, k4, U_l, U_r, grad_q_rot, grad_k_rot, grad_U_l, grad_U_r, map_type=map_type
         )
+        return dg, dq, dk, None
 
 
 class Spin4RecomputeTransportFunction(torch.autograd.Function):
@@ -1058,9 +1080,12 @@ class Spin4RecomputeTransportFunction(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(ctx, gen: torch.Tensor, q4: torch.Tensor, k4: torch.Tensor):
+    def forward(ctx, gen: torch.Tensor, q4: torch.Tensor, k4: torch.Tensor, map_type: str = "cayley"):
+        ctx.map_type = map_type
         T = int(gen.shape[-2])
-        use_triton_recomp = bool(gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4.dtype != torch.float64)
+        use_triton_recomp = bool(
+            gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4.dtype != torch.float64 and map_type == "cayley"
+        )
         if use_triton_recomp:
             _LAST_DISPATCH_BACKEND["forward"] = "triton_single_block_sram_recompute"
             orig_shape = q4.shape
@@ -1077,9 +1102,11 @@ class Spin4RecomputeTransportFunction(torch.autograd.Function):
             q_rot = q_out.reshape(orig_shape)
             k_rot = k_out.reshape(orig_shape)
         else:
-            _LAST_DISPATCH_BACKEND["forward"] = "pytorch_cuda_recompute" if gen.is_cuda else "pytorch_cpu_recompute"
-            u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
-            q_both = cayley_unit_quaternion(u_both)
+            _LAST_DISPATCH_BACKEND["forward"] = f"pytorch_{'cuda' if gen.is_cuda else 'cpu'}_recompute_{map_type}"
+            work_dtype = torch.float64 if gen.dtype == torch.float64 else torch.float32
+            gen_w = gen.to(dtype=work_dtype)
+            u_both = torch.stack((gen_w[..., :3], gen_w[..., 3:]), dim=0)
+            q_both = exp_unit_quaternion(u_both) if map_type == "exp" else cayley_unit_quaternion(u_both)
             U_both = quat_parallel_prefix(q_both, dim=-2)
             q_rot = spin4_apply(U_both[0], U_both[1], q4.to(dtype=U_both.dtype)).to(dtype=q4.dtype)
             k_rot = spin4_apply(U_both[0], U_both[1], k4.to(dtype=U_both.dtype)).to(dtype=k4.dtype)
@@ -1090,10 +1117,13 @@ class Spin4RecomputeTransportFunction(torch.autograd.Function):
     @staticmethod
     def backward(ctx, grad_q_rot, grad_k_rot):
         gen, q4, k4 = ctx.saved_tensors
+        map_type = ctx.map_type
         grad_q_rot = torch.zeros_like(q4) if grad_q_rot is None else grad_q_rot.to(dtype=q4.dtype)
         grad_k_rot = torch.zeros_like(k4) if grad_k_rot is None else grad_k_rot.to(dtype=k4.dtype)
         T = int(gen.shape[-2])
-        use_triton_recomp = bool(gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4.dtype != torch.float64)
+        use_triton_recomp = bool(
+            gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4.dtype != torch.float64 and map_type == "cayley"
+        )
         if use_triton_recomp:
             _LAST_DISPATCH_BACKEND["backward"] = "triton_single_block_sram_recompute"
             orig_shape = q4.shape
@@ -1110,13 +1140,18 @@ class Spin4RecomputeTransportFunction(torch.autograd.Function):
             _spin4_fused_bwd_recompute_kernel[(n_rows,)](
                 gen_c, q_c, k_c, dq_r_c, dk_r_c, du_out, dq_out, dk_out, T_len=T, BLOCK_T=block_t
             )
-            return du_out.reshape(gen.shape), dq_out.reshape(orig_shape), dk_out.reshape(orig_shape)
+            return du_out.reshape(gen.shape), dq_out.reshape(orig_shape), dk_out.reshape(orig_shape), None
 
-        _LAST_DISPATCH_BACKEND["backward"] = "pytorch_cuda_recompute" if gen.is_cuda else "pytorch_cpu_recompute"
-        u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
-        q_both = cayley_unit_quaternion(u_both)
+        _LAST_DISPATCH_BACKEND["backward"] = f"pytorch_{'cuda' if gen.is_cuda else 'cpu'}_recompute_{map_type}"
+        work_dtype = torch.float64 if gen.dtype == torch.float64 else torch.float32
+        gen_w = gen.to(dtype=work_dtype)
+        u_both = torch.stack((gen_w[..., :3], gen_w[..., 3:]), dim=0)
+        q_both = exp_unit_quaternion(u_both) if map_type == "exp" else cayley_unit_quaternion(u_both)
         U_both = quat_parallel_prefix(q_both, dim=-2)
-        return _adjoint_backward_torch(gen, q4, k4, U_both[0], U_both[1], grad_q_rot, grad_k_rot, None, None)
+        dg, dq, dk = _adjoint_backward_torch(
+            gen, q4, k4, U_both[0], U_both[1], grad_q_rot, grad_k_rot, None, None, map_type=map_type
+        )
+        return dg, dq, dk, None
 
 
 class Spin4GQARecomputeTransportFunction(torch.autograd.Function):
@@ -1125,13 +1160,16 @@ class Spin4GQARecomputeTransportFunction(torch.autograd.Function):
     """
 
     @staticmethod
-    def forward(ctx, gen: torch.Tensor, q4_g: torch.Tensor, k4: torch.Tensor):
+    def forward(ctx, gen: torch.Tensor, q4_g: torch.Tensor, k4: torch.Tensor, map_type: str = "cayley"):
+        ctx.map_type = map_type
         # gen:  (B, hs, n_blk, T, 6)
         # q4_g: (B, hs, G, n_blk, T, 4)
         # k4:   (B, hs, n_blk, T, 4)
         T = int(gen.shape[-2])
         G = int(q4_g.shape[2])
-        use_triton_gqa = bool(gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4_g.dtype != torch.float64)
+        use_triton_gqa = bool(
+            gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4_g.dtype != torch.float64 and map_type == "cayley"
+        )
         if use_triton_gqa:
             _LAST_DISPATCH_BACKEND["forward"] = "triton_gqa_sram_recompute"
             n_rows = k4.numel() // (T * 4)
@@ -1151,13 +1189,11 @@ class Spin4GQARecomputeTransportFunction(torch.autograd.Function):
             ctx.save_for_backward(gen, q4_g, k4)
             return q_rot_g, k_rot
 
-        _LAST_DISPATCH_BACKEND["forward"] = (
-            "pytorch_cuda_gqa_recompute" if gen.is_cuda else "pytorch_cpu_gqa_recompute"
-        )
+        _LAST_DISPATCH_BACKEND["forward"] = f"pytorch_{'cuda' if gen.is_cuda else 'cpu'}_gqa_recompute_{map_type}"
         work_dtype = torch.float64 if gen.dtype == torch.float64 else torch.float32
         gen_w = gen.to(dtype=work_dtype)
         u_both = torch.stack((gen_w[..., :3], gen_w[..., 3:]), dim=0)
-        q_both = cayley_unit_quaternion(u_both)
+        q_both = exp_unit_quaternion(u_both) if map_type == "exp" else cayley_unit_quaternion(u_both)
         U_both = quat_parallel_prefix(q_both, dim=-2)
         U_l, U_r = U_both[0], U_both[1]
 
@@ -1171,9 +1207,12 @@ class Spin4GQARecomputeTransportFunction(torch.autograd.Function):
     @staticmethod
     def backward(ctx, grad_q_rot_g, grad_k_rot):
         gen, q4_g, k4 = ctx.saved_tensors
+        map_type = ctx.map_type
         T = int(gen.shape[-2])
         G = int(q4_g.shape[2])
-        use_triton_gqa = bool(gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4_g.dtype != torch.float64)
+        use_triton_gqa = bool(
+            gen.is_cuda and HAS_TRITON and T <= 2048 and gen.dtype != torch.float64 and q4_g.dtype != torch.float64 and map_type == "cayley"
+        )
         if use_triton_gqa:
             _LAST_DISPATCH_BACKEND["backward"] = "triton_gqa_sram_recompute"
             gq = torch.zeros_like(q4_g) if grad_q_rot_g is None else grad_q_rot_g.to(dtype=q4_g.dtype)
@@ -1198,15 +1237,14 @@ class Spin4GQARecomputeTransportFunction(torch.autograd.Function):
                 du_out.reshape(gen.shape),
                 dq_out.reshape(q_perm.shape).permute(0, 1, 3, 2, 4, 5),
                 dk_out.reshape(k4.shape),
+                None,
             )
 
-        _LAST_DISPATCH_BACKEND["backward"] = (
-            "pytorch_cuda_gqa_recompute" if gen.is_cuda else "pytorch_cpu_gqa_recompute"
-        )
+        _LAST_DISPATCH_BACKEND["backward"] = f"pytorch_{'cuda' if gen.is_cuda else 'cpu'}_gqa_recompute_{map_type}"
         work_dtype = torch.float64 if gen.dtype == torch.float64 else torch.float32
         gen_w = gen.to(dtype=work_dtype)
         u_both = torch.stack((gen_w[..., :3], gen_w[..., 3:]), dim=0)
-        q_both = cayley_unit_quaternion(u_both)
+        q_both = exp_unit_quaternion(u_both) if map_type == "exp" else cayley_unit_quaternion(u_both)
         U_both = quat_parallel_prefix(q_both, dim=-2)
         U_l, U_r = U_both[0], U_both[1]
         U_l_c, U_r_c = quat_conj(U_l), quat_conj(U_r)
@@ -1249,15 +1287,19 @@ class Spin4GQARecomputeTransportFunction(torch.autograd.Function):
         U_prev = torch.cat((id_q, U_both[..., :-1, :]), dim=-2) if U_both.shape[-2] > 1 else id_q
         dq_both = quat_mul(quat_conj(U_prev), G_both)
 
-        q0 = q_both[..., :1]
-        qv = q_both[..., 1:]
-        dot = torch.sum(dq_both * q_both, dim=-1, keepdim=True)
-        du_both = q0 * (dq_both[..., 1:] - dot * qv)
+        if map_type == "exp":
+            du_both = exp_unit_quaternion_vjp(u_both, dq_both)
+        else:
+            q0 = q_both[..., :1]
+            qv = q_both[..., 1:]
+            dot = torch.sum(dq_both * q_both, dim=-1, keepdim=True)
+            du_both = q0 * (dq_both[..., 1:] - dot * qv)
         grad_gen = torch.cat((du_both[0], du_both[1]), dim=-1)
         return (
             grad_gen.to(dtype=gen.dtype),
             grad_q4_g.to(dtype=q4_g.dtype),
             grad_k4.to(dtype=k4.dtype),
+            None,
         )
 
 
@@ -1265,29 +1307,32 @@ def fused_spin4_transport_gqa_recompute(
     gen: torch.Tensor,
     q4_g: torch.Tensor,
     k4: torch.Tensor,
+    *,
+    map_type: str = "cayley",
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Memory-lean GQA Spin(4) transport saving ZERO (U_L, U_R) frames and scanning k4 once."""
-    return Spin4GQARecomputeTransportFunction.apply(gen, q4_g, k4)
+    return Spin4GQARecomputeTransportFunction.apply(gen, q4_g, k4, map_type)
 
 
 def fused_spin4_transport_qk_recompute(
     gen: torch.Tensor,
     q4: torch.Tensor,
     k4: torch.Tensor,
+    *,
+    map_type: str = "cayley",
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Memory-lean Spin(4) transport saving ZERO (U_L, U_R) frames (-57% transport VRAM)."""
-    return Spin4RecomputeTransportFunction.apply(gen, q4, k4)
+    return Spin4RecomputeTransportFunction.apply(gen, q4, k4, map_type)
 
 
 def fused_spin4_transport_qk(
     gen: torch.Tensor,
     q4: torch.Tensor,
     k4: torch.Tensor,
+    *,
+    map_type: str = "cayley",
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Apply Spin(4) Cayley + parallel prefix scan + Q/K rotation with exact Lie-algebra adjoint backward.
-
-    Uses fused SRAM Triton forward + backward kernels on CUDA when Triton is installed
-    (and sequence length <= 2048); otherwise executes the exact batched PyTorch forward
-    scan paired with the zero-tree-buffer SU(2) Lie-algebra reverse-cumsum backward pass.
+    """Apply Spin(4) Cayley or surjective SU(2) exponential + parallel prefix scan + Q/K rotation
+    with exact Lie-algebra adjoint reverse-cumsum backward.
     """
-    return Spin4TransportFunction.apply(gen, q4, k4)
+    return Spin4TransportFunction.apply(gen, q4, k4, map_type)

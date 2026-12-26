@@ -15,6 +15,7 @@ import torch.nn.functional as F
 from .spin4 import (
     cayley_unit_quaternion,
     exact_rope_spin4_bias,
+    exp_unit_quaternion,
     quat_mul,
     quat_parallel_prefix,
     spin4_apply,
@@ -86,12 +87,14 @@ def _apply_rope_block_slice(
     return _rot(q), _rot(k)
 
 
-def apply_rope_so2(q: torch.Tensor, k: torch.Tensor, *, base: float = 10000.0) -> Tuple[torch.Tensor, torch.Tensor]:
+def apply_rope_so2(
+    q: torch.Tensor, k: torch.Tensor, *, base: float = 10000.0, past_len: int = 0
+) -> Tuple[torch.Tensor, torch.Tensor]:
     """Standard Abelian SO(2) Rotary Positional Embedding on ``(B, H, T, Dh)``."""
     _, _, T, Dh = q.shape
     half = Dh // 2
     freqs = 1.0 / (base ** (torch.arange(0, half, device=q.device, dtype=q.dtype) / half))
-    pos = torch.arange(T, device=q.device, dtype=q.dtype)
+    pos = torch.arange(past_len, past_len + T, device=q.device, dtype=q.dtype)
     angles = torch.outer(pos, freqs)
     cos = angles.cos()[None, None, :, :]
     sin = angles.sin()[None, None, :, :]
@@ -475,7 +478,11 @@ class Spin4FrameTransportAttention(nn.Module):
         boundary_gate_bias: float = 2.0,
         dynamics_mode: str = "static",
         interaction_picture: Optional[bool] = None,
+        zero_carrier_structural: bool = False,
         structural_map: str = "group_scan",
+        map_type: str = "cayley",
+        multiscale_delay: bool = False,
+        max_delay_scale: float = 40.0,
         recompute_backward: bool = False,
         qkv_bias: bool = False,
         n_structural_cues: int = 0,
@@ -517,14 +524,22 @@ class Spin4FrameTransportAttention(nn.Module):
         if structural_map not in ("group_scan", "direct_rotor"):
             raise ValueError(f"Unsupported structural_map '{structural_map}'; use 'group_scan' or 'direct_rotor'")
         self.structural_map = str(structural_map)
+        if map_type not in ("cayley", "exp"):
+            raise ValueError(f"Unsupported map_type '{map_type}'; use 'cayley' or 'exp'")
+        self.map_type = str(map_type)
         # Dirac interaction-picture gauge factorization U_t = V_t * R_RoPE(t):
         # enabled by default for all closed-loop control modes (and whenever direct_rotor is chosen)
         # to analytically eliminate the RoPE carrier commutator [omega e_1, delta_u] at all T.
         if interaction_picture is None:
-            self.interaction_picture = bool(self.dynamics_mode != "static" or self.structural_map == "direct_rotor")
+            self.interaction_picture = bool(
+                self.dynamics_mode != "static" or self.structural_map == "direct_rotor" or zero_carrier_structural
+            )
         else:
             self.interaction_picture = bool(interaction_picture)
+        self.zero_carrier_structural = bool(zero_carrier_structural)
         self.recompute_backward = bool(recompute_backward)
+        self.multiscale_delay = bool(multiscale_delay)
+        self.max_delay_scale = float(max_delay_scale)
         self.causal = bool(causal)
         self.bivector_rank = int(bivector_rank)
         self.rope_base = float(rope_base)
@@ -557,14 +572,26 @@ class Spin4FrameTransportAttention(nn.Module):
             self.gate_proj = None
 
         if self.dynamics_mode == "pid":
-            self.dynamics_ctrl: Optional[nn.Module] = LieAlgebraPIDController(self.n_spin4_heads, **factory)
+            self.dynamics_ctrl: Optional[nn.Module] = LieAlgebraPIDController(
+                self.n_spin4_heads,
+                multiscale_delay=self.multiscale_delay,
+                max_delay_scale=self.max_delay_scale,
+                **factory,
+            )
         elif self.dynamics_mode == "lqr_obltr":
-            self.dynamics_ctrl = LieAlgebraLQROBLTRController(self.n_spin4_heads, **factory)
+            self.dynamics_ctrl = LieAlgebraLQROBLTRController(
+                self.n_spin4_heads,
+                multiscale_delay=self.multiscale_delay,
+                max_delay_scale=self.max_delay_scale,
+                **factory,
+            )
         else:
             self.dynamics_ctrl = None
 
         bias_dtype = dtype if dtype is not None else torch.float32
-        rope_bias_all = exact_rope_spin4_bias(self.head_dim, base=self.rope_base, dtype=bias_dtype, device=device)
+        rope_bias_all = exact_rope_spin4_bias(
+            self.head_dim, base=self.rope_base, map_type=self.map_type, dtype=bias_dtype, device=device
+        )
         rope_bias_s4 = rope_bias_all[self.n_rope_blocks :]  # low-frequency global blocks
         full_bias = rope_bias_s4.unsqueeze(0).expand(self.n_spin4_heads, self.n_spin4_blocks, 6).reshape(-1).clone()
         if self.interaction_picture:
@@ -604,15 +631,19 @@ class Spin4FrameTransportAttention(nn.Module):
         boundary_gate_bias: float = 2.0,
         dynamics_mode: str = "static",
         interaction_picture: Optional[bool] = None,
+        zero_carrier_structural: bool = False,
         structural_map: str = "group_scan",
+        map_type: str = "cayley",
+        multiscale_delay: bool = False,
+        max_delay_scale: float = 40.0,
         recompute_backward: bool = False,
     ) -> "Spin4FrameTransportAttention":
         """Warm-start a Spin(4) attention layer from pretrained RoPE QKV & output weights.
 
         Supports MHA/GQA/MQA, optional QKV bias (e.g., Qwen2.5), sparse zero-holonomy
         boundary gating, continuous-time PID / LQR-OBLTR Lie-algebra dynamics, Dirac
-        interaction-picture factorization U_t = V_t * R_RoPE(t), and frequency-selective
-        low-frequency block allocation.
+        interaction-picture factorization U_t = V_t * R_RoPE(t), surjective SU(2) exponential
+        mapping (``map_type="exp"``), and frequency-selective low-frequency block allocation.
         """
         d_model = out_weight.shape[0]
         mod = cls(
@@ -630,7 +661,11 @@ class Spin4FrameTransportAttention(nn.Module):
             boundary_gate_bias=boundary_gate_bias,
             dynamics_mode=dynamics_mode,
             interaction_picture=interaction_picture,
+            zero_carrier_structural=zero_carrier_structural,
             structural_map=structural_map,
+            map_type=map_type,
+            multiscale_delay=multiscale_delay,
+            max_delay_scale=max_delay_scale,
             recompute_backward=recompute_backward,
             qkv_bias=(qkv_bias is not None),
             dtype=qkv_weight.dtype,
@@ -713,6 +748,10 @@ class Spin4FrameTransportAttention(nn.Module):
             return gen, next_ctrl_state
         return gen
 
+    def _lift_unit_quaternion(self, u: torch.Tensor) -> torch.Tensor:
+        """Map su(2) generator ``(..., 3)`` to unit quaternion ``S^3`` via Cayley or surjective exp."""
+        return exp_unit_quaternion(u) if self.map_type == "exp" else cayley_unit_quaternion(u)
+
     def compute_transport_frames(
         self,
         x: torch.Tensor,
@@ -721,7 +760,7 @@ class Spin4FrameTransportAttention(nn.Module):
         """Compute per-step and cumulative Spin(4) frames ``(q_l, q_r, U_l, U_r)``."""
         gen = self._compute_generators(x, cue_ids=cue_ids)
         u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
-        q_both = cayley_unit_quaternion(u_both)
+        q_both = self._lift_unit_quaternion(u_both)
         if self.interaction_picture and self.structural_map == "direct_rotor":
             return q_both[0], q_both[1], q_both[0], q_both[1]
         U_both = quat_parallel_prefix(q_both, dim=-2)
@@ -804,10 +843,12 @@ class Spin4FrameTransportAttention(nn.Module):
             k_s_hi, k_s_lo = None, k_s
 
         past_len_ip = 0 if kv_cache is None else kv_cache.seq_len
-        if self.interaction_picture:
+        if self.interaction_picture and not self.zero_carrier_structural:
             # Stage 1 (Dirac Interaction Picture): apply exact analytical RoPE carrier R(t) FIRST!
             # Guarantees <V(i)R(i)q_i, V(j)R(j)k_j> = <R(i)q_i, V(i)^{-1}V(j)R(j)k_j> with ZERO
             # carrier commutator [omega e_1, delta_u] at all sequence lengths T!
+            # When zero_carrier_structural=True, positional blocks (q_s_hi) retain analytical RoPE
+            # while structural blocks (q_s_lo) receive PURE length-invariant V(t) with zero RoPE OOD decay.
             q_s_lo, k_s_lo = _apply_rope_block_slice(
                 q_s_lo, k_s_lo,
                 pair_start=2 * self.n_rope_blocks,
@@ -822,9 +863,9 @@ class Spin4FrameTransportAttention(nn.Module):
         if kv_cache is None:
             U_l = U_r = None
             if self.interaction_picture and self.structural_map == "direct_rotor":
-                # Direct smooth state rotor V(t) = Cayley(theta(t)): zero O(sqrt(T)) Levy area!
+                # Direct smooth state rotor V(t) = Lift(theta(t)): zero O(sqrt(T)) Levy area!
                 u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
-                V_both = cayley_unit_quaternion(u_both)
+                V_both = self._lift_unit_quaternion(u_both)
                 U_l, U_r = V_both[0], V_both[1]
                 k_rot4 = spin4_apply(U_l, U_r, k4.to(dtype=U_l.dtype)).to(dtype=k4.dtype)
                 k_rot_s_lo = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, hs, T, s4_dim)
@@ -843,9 +884,9 @@ class Spin4FrameTransportAttention(nn.Module):
             elif G == 1:
                 q4 = q_s_lo.reshape(B, hs, T, self.n_spin4_blocks, 4).permute(0, 1, 3, 2, 4)
                 if self.recompute_backward and not use_cache:
-                    q_rot4, k_rot4 = fused_spin4_transport_qk_recompute(gen, q4, k4)
+                    q_rot4, k_rot4 = fused_spin4_transport_qk_recompute(gen, q4, k4, map_type=self.map_type)
                 else:
-                    q_rot4, k_rot4, U_l, U_r = fused_spin4_transport_qk(gen, q4, k4)
+                    q_rot4, k_rot4, U_l, U_r = fused_spin4_transport_qk(gen, q4, k4, map_type=self.map_type)
                 q_rot_s_lo = q_rot4.permute(0, 1, 3, 2, 4).reshape(B, hs, T, s4_dim)
                 k_rot_s_lo = k_rot4.permute(0, 1, 3, 2, 4).reshape(B, hs, T, s4_dim)
                 U_l_last_cache = U_l[..., -1, :] if U_l is not None else None
@@ -853,10 +894,10 @@ class Spin4FrameTransportAttention(nn.Module):
             else:
                 q4_g = q_s_lo.reshape(B, hs, G, T, self.n_spin4_blocks, 4).permute(0, 1, 2, 4, 3, 5)
                 if self.recompute_backward and not use_cache:
-                    q_rot4_g, k_rot4 = fused_spin4_transport_gqa_recompute(gen, q4_g, k4)
+                    q_rot4_g, k_rot4 = fused_spin4_transport_gqa_recompute(gen, q4_g, k4, map_type=self.map_type)
                     U_l_last_cache = U_r_last_cache = None
                 else:
-                    _, k_rot4, U_l, U_r = fused_spin4_transport_qk(gen, k4, k4)
+                    _, k_rot4, U_l, U_r = fused_spin4_transport_qk(gen, k4, k4, map_type=self.map_type)
                     q_rot4_g = spin4_apply(
                         U_l.unsqueeze(2), U_r.unsqueeze(2), q4_g.to(dtype=U_l.dtype)
                     ).to(dtype=q_s_lo.dtype)
@@ -901,7 +942,7 @@ class Spin4FrameTransportAttention(nn.Module):
             # Incremental decoding: constant-size O(B*hs*n_s4_blk*8) transport state update
             past_len = kv_cache.seq_len
             u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
-            q_both = cayley_unit_quaternion(u_both)
+            q_both = self._lift_unit_quaternion(u_both)
             if self.interaction_picture and self.structural_map == "direct_rotor":
                 U_l, U_r = q_both[0], q_both[1]
                 id_last = torch.zeros_like(kv_cache.last_U_l)
@@ -999,8 +1040,8 @@ class Spin4FrameTransportAttention(nn.Module):
                 .max()
             )
             if T >= 2:
-                q_l = cayley_unit_quaternion(gen[..., :3])
-                q_r = cayley_unit_quaternion(gen[..., 3:])
+                q_l = self._lift_unit_quaternion(gen[..., :3])
+                q_r = self._lift_unit_quaternion(gen[..., 3:])
                 c_l = quat_mul(q_l[..., :-1, :], q_l[..., 1:, :]) - quat_mul(q_l[..., 1:, :], q_l[..., :-1, :])
                 c_r = quat_mul(q_r[..., :-1, :], q_r[..., 1:, :]) - quat_mul(q_r[..., 1:, :], q_r[..., :-1, :])
                 noncomm = (c_l.norm(dim=-1).mean() + c_r.norm(dim=-1).mean()) * 0.5
@@ -1035,7 +1076,11 @@ class Spin4TransformerBlock(nn.Module):
         boundary_gate_bias: float = 2.0,
         dynamics_mode: str = "static",
         interaction_picture: Optional[bool] = None,
+        zero_carrier_structural: bool = False,
         structural_map: str = "group_scan",
+        map_type: str = "cayley",
+        multiscale_delay: bool = False,
+        max_delay_scale: float = 40.0,
         recompute_backward: bool = False,
         qkv_bias: bool = False,
         n_structural_cues: int = 0,
@@ -1059,7 +1104,11 @@ class Spin4TransformerBlock(nn.Module):
             boundary_gate_bias=boundary_gate_bias,
             dynamics_mode=dynamics_mode,
             interaction_picture=interaction_picture,
+            zero_carrier_structural=zero_carrier_structural,
             structural_map=structural_map,
+            map_type=map_type,
+            multiscale_delay=multiscale_delay,
+            max_delay_scale=max_delay_scale,
             recompute_backward=recompute_backward,
             qkv_bias=qkv_bias,
             n_structural_cues=n_structural_cues,
