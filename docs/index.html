@@ -336,11 +336,11 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.6.0 &middot; Strict Path A / Path B Separation &middot; Systems, Memory &amp; Equal-Compute Benchmarks &middot; Outside-Team Reproducibility Protocol</div>
-        <h1>Two Practical Tools for LLMs: Zero-Retraining Wrappers &amp; Non-Commutative Spin(4) Attention.</h1>
+        <div class="eyebrow">v0.7.0 &middot; Patent Pending (U.S. Prov. 64/235,057) &middot; Surjective Exp-Spin(4) &middot; Multi-Scale LQR&ndash;OBLTR &middot; Isolated Plant Banks</div>
+        <h1>Control-Theoretic Non-Commutative Spin(4) Attention &amp; Zero-Retraining Orthogonal LLM Wrappers.</h1>
         <p class="hero-sub">
-          <strong>Path A (Deploy Today, Zero Retraining):</strong> Clean closed-vocabulary structured records (<code>248.6 &mu;s</code>) and apply orthogonal Band-Pass/Notch + Taha&ndash;Gauss filtering around frozen pretrained LLMs (<code>6.13 MiB</code> subspace RAM, <code>+3.2%&ndash;5.1%</code> CPU step overhead, zero <code>TruthfulQA</code> regression).<br/>
-          <strong>Path B (Model-Training Architecture):</strong> RoPE-initialized paired unit-quaternion <code>Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> attention (distinct from SE(3) dual quaternions) with preallocated/paged KV-cache (<code>&minus;98.3%</code> decode copy traffic; full KV cache remains <code>O(T)</code>), GQA/hybrid heads, and zero-spike <code>RoPE&rarr;Spin(4)</code> continual warm-start.
+          <strong>Path A (Deploy Today, Zero Retraining):</strong> Clean closed-vocabulary structured records (<code>248.6 &mu;s</code>) and apply Fisher&ndash;Rao PMPG orthogonal filtering around frozen LLMs &mdash; lifts <code>Qwen2.5-1.5B-Instruct</code> <code>SciQ-150</code> <code>86.67% &rarr; 88.00%</code> with no accuracy regression on either question set (<code>TruthfulQA-80</code> <code>26.25% &rarr; 27.50%</code>, <code>&minus;96.0%</code> neutral WT2 KL).<br/>
+          <strong>Path B (Model-Training &amp; Frozen-Base Adaptation):</strong> Surjective <code>Exp-Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> (distinct from SE(3) dual quaternions) with Dirac interaction-picture decoupling <code>U<sub>t</sub> = V<sub>t</sub> R<sub>RoPE</sub>(t)</code>, delay-robust multi-timescale LQR&ndash;OBLTR (<code>d &le; 128</code>), strictly isolated sub-subdomain plant banks (<code>0.00%</code> forgetting), and zero-frame-storage fused GPU SRAM GQA kernels (<code>9.19&times;</code> MHA / <code>8.35&times;</code> GQA faster on NVIDIA L4).
         </p>
 
         <!-- Animated Workflow SVG -->
@@ -406,18 +406,18 @@
 
         <div class="cta-row">
           <a class="btn btn-teal" href="#paths">Compare Both Paths</a>
-          <a class="btn btn-primary" href="paper/">Preprint PDF (v0.6.0)</a>
+          <a class="btn btn-primary" href="paper/Spin4ControlLLM_ArXiv_2026.pdf">v0.7.0 arXiv Paper PDF</a>
+          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v070_qwen_and_control_colab.ipynb">Colab v0.7.0 L4 GPU Suite</a>
           <a class="btn btn-outline" href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md">Reproducibility Protocol</a>
-          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v060_full_systems_colab.ipynb">Colab v0.6.0 GPU Suite</a>
           <a class="btn btn-outline" href="#plugin">Free 7-Tool MCP</a>
         </div>
 
         <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
-          <span><strong>Path A Wrappers (Zero Retraining):</strong> <code>6.13 MiB</code> RAM &middot; <code>+3.2%&ndash;5.1%</code> step overhead &middot; <code>&minus;89.5%</code> to <code>&minus;95.6%</code> WT2 KL &middot; <code>0.0</code> TruthfulQA-80 regression</span>
+          <span><strong>Non-Solvable A<sub>5</sub> Frontier:</strong> Surjective <code>Exp-Spin(4)</code> (<code>10.4k</code> p) <code>100.0 / 99.7 / 89.7 / 54.0%</code> vs. RoPE / ALiBi / Mamba <code>~20%</code></span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>Path B Attention (Warm-Start &amp; Cache):</strong> <code>|&Delta;CE<sub>0</sub>|=5.96e-8</code> &middot; <code>+17.5/+28.0 pts</code> Depth-2 scopes &middot; <code>&minus;98.3%</code> KV copy traffic &middot; <code>1.19e-7</code> 8K drift</span>
+          <span><strong>NVIDIA L4 Fused SRAM:</strong> MHA <code>9.19&times;</code> (<code>&minus;55.6%</code> VRAM) &middot; GQA <code>G=7</code> <code>8.35&times;</code> (<code>&minus;47.8%</code> VRAM) &middot; 124M sparse <code>1.053&times;</code> RoPE step time (<code>5.3%</code> slower)</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>124M T4 GPU Cost (Paired):</strong> RoPE <code>557.9</code> (<code>1.00&times;</code>, <code>3,913 MiB</code>) &middot; Spin(4) <code>574.8</code> (<code>1.51&times;</code>, <code>4,461 MiB</code>) &middot; Spin(4)+Taha <code>560.9</code> (<code>1.57&times;</code>, <code>4,860 MiB</code>)</span>
+          <span><strong>Qwen2.5-0.5B Tree (L4):</strong> <code>98.9%</code> D3 &middot; <code>100%</code> router &middot; <code>60.0%</code> PubMedQA (Seq. LoRA <code>15.0%</code>) &middot; <code>0.0</code> forgetting &middot; stock <code>20.09</code> WT2</span>
         </div>
       </div>
     </section>
@@ -690,30 +690,49 @@
         <!-- BENCHMARK_CARDS_START -->
         <div class="metric-grid" id="benchMetricCards">
           <div class="metric-card teal">
-            <div class="metric-val">+3.2% &middot; 6.13 MiB</div>
-            <div class="metric-title">Path A Wrapper Cost (GPT-2)</div>
-            <div class="metric-cond">Live orthogonal filter adds <code>+5.29 ms</code> (<code>+3.2%</code>; Taha <code>+4.5%</code>), cuts WT2 neutral KL <code>&minus;89.5%&ndash;&minus;95.6%</code>, and preserves <code>TruthfulQA-80</code> with zero regression.</div>
+            <div class="metric-val">100 / 99.7 / 89.7%</div>
+            <div class="metric-title">Online Non-Solvable A<sub>5</sub> (Exp-Spin4)</div>
+            <div class="metric-cond"><code>10,352</code> params (fewest of 7 models!): <code>100.0%</code> ID, <code>99.7%</code> 2&times;, <code>89.7%</code> 4&times;, <code>54.0%</code> 8&times; OOD (<code>81.1%</code> OOD mean) vs. <code>~20%</code> chance for RoPE, ALiBi, NoPE, Diag-SSM/Mamba &amp; Abelian.</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">&minus;98.3% Copies</div>
-            <div class="metric-title">Preallocated / Paged KV-Cache</div>
-            <div class="metric-cond">Replaces repeated <code>torch.cat</code> (<code>292.5 &rarr; 5.0 MiB</code> copied, <code>520 &rarr; 8</code> allocs, <code>&lt;1e-12</code> FP64). Transport state is constant; full KV cache remains <code>O(T)</code>.</div>
+            <div class="metric-val">9.19&times; / 8.35&times; L4</div>
+            <div class="metric-title">Zero-Frame Fused Triton SRAM</div>
+            <div class="metric-cond">Omits cumulative <code>(U<sub>L</sub>, U<sub>R</sub>)</code> from HBM via <code>U&#772;<sub>t-1</sub> = q<sub>t</sub> U&#772;<sub>t</sub></code>: <code>&minus;55.6%</code> MHA &amp; <code>&minus;47.8%</code> GQA <code>G=7</code> VRAM. 124M sparse runs at <code>1.053&times;</code> RoPE step time (<code>5.3%</code> slower, <code>+1.27%</code> VRAM).</div>
           </div>
           <div class="metric-card teal">
-            <div class="metric-val">+17.5 / +28.0 pts</div>
-            <div class="metric-title">Zero-Spike RoPE&rarr;Spin(4) Warm-Start</div>
-            <div class="metric-cond"><code>|&Delta;CE<sub>0</sub>| = 5.96e-8</code> FP32 (<code>3.33e-16</code> FP64 GPT-2 768d). Retains <code>99.0%</code> base accuracy while lifting Depth-2 nested scopes over continued RoPE.</div>
+            <div class="metric-val">0.00% Forgetting</div>
+            <div class="metric-title">Qwen2.5-0.5B Isolated Plant Tree</div>
+            <div class="metric-cond"><code>100.0%</code> router domain &amp; WT2 fallback, <code>60.0%</code> PubMedQA (vs. Seq. LoRA <code>15.0%</code>, Pooled LoRA <code>47.5%</code>), exact <code>0.0</code> forgetting drift &amp; stock <code>20.09</code> WT2 PPL (Seq. LoRA <code>23.31</code>).</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">1.51&times; &ndash; 1.57&times; T4</div>
-            <div class="metric-title">Honest 124M GPU Overhead</div>
-            <div class="metric-cond">Paired at <code>B=8, T=256</code>: RoPE <code>557.9</code> (<code>3,913 MiB</code>); Spin(4) <code>574.8</code> (<code>1.51&times;</code>, <code>4,461 MiB</code>); Spin(4)+Taha <code>560.9</code> (<code>1.57&times;</code>, <code>4,860 MiB</code>).</div>
+            <div class="metric-val">98.9% D3 &middot; 88.0% SciQ</div>
+            <div class="metric-title">Pretrained Qwen2.5-0.5B &amp; 1.5B (L4)</div>
+            <div class="metric-cond"><code>Spin(4)-LQR-OBLTR</code> (<code>95.3k</code> p) hits <code>98.89&plusmn;0.79%</code> Depth-3 (vs. LoRA <code>97.22&plusmn;3.93%</code>, WT2 <code>19.68</code> vs <code>20.00</code>); Path A lifts <code>Qwen2.5-1.5B</code> <code>SciQ-150</code> <code>86.67% &rarr; 88.00%</code> with no accuracy regression on either question set.</div>
           </div>
         </div>
         <!-- BENCHMARK_CARDS_END -->
 
         <!-- BENCHMARK_DRAWERS_START -->
         <details class="tech-drawer" open>
+          <summary>v0.7.0 Flagship Verification &mdash; Surjective A<sub>5</sub>, Multi-Scale Delay d&le;128 &amp; Live NVIDIA L4 Qwen2.5 Suite (Patent Pending 64/235,057)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>v0.7.0 Benchmark Suite</th><th>Hardware / Parity</th><th>Headline Verified Result (Verbatim from Raw JSONs)</th></tr>
+              </thead>
+              <tbody>
+                <tr class="highlight"><td><strong>Online Non-Solvable A<sub>5</sub> &sub; SO(4)</strong></td><td>3 seeds, strict param parity (<code>10.4k&ndash;11.1k</code> p)</td><td><strong>Surjective Exp-Spin(4) (10,352 p): 100.0% ID / 99.7% 2&times; / 89.7% 4&times; / 54.0% 8&times; (81.1&plusmn;4.8% OOD)</strong> vs. RoPE <code>20.5%</code>, ALiBi <code>18.6%</code>, NoPE <code>19.9%</code>, Diag-SSM/Mamba <code>19.8%</code>, Abelian SO(2) <code>20.2%</code>, Blocked Cayley <code>25.7%</code>.</td></tr>
+                <tr><td><strong>Dirac IP Holonomy &amp; Delay d&le;128</strong></td><td>FP64 exact CARE/FARE &amp; discrete <code>z<sup>&minus;d</sup></code></td><td>4D holonomy error at <code>T=4096</code> cut <code>141&times;</code> (<code>0.9593 &rarr; 0.0068</code>). Multi-Scale Bank (<code>S&isin;{1,4,16,40}</code>): invariant PM <code>66.95&deg;</code>, GM <code>15.88 dB</code>, Schur-stable across <strong>all d=0..128</strong> (<code>&rho;(128)=0.99967 &lt; 1</code>); discrete Smith predictor <code>&rho;=0.5159</code>.</td></tr>
+                <tr class="highlight"><td><strong>NVIDIA L4 Triton SRAM &amp; 124M Speed</strong></td><td>NVIDIA L4 (<code>Triton 3.8.0</code>, <code>PyTorch 2.14.1</code>)</td><td><strong>MHA: 9.19&times; faster</strong> (<code>7.67&rarr;0.83 ms</code>), <code>&minus;55.6%</code> VRAM (<code>157.5&rarr;70.0 MiB</code>). <strong>GQA G=7: 8.35&times; faster</strong>, <code>&minus;47.8%</code> VRAM (<code>136.4&rarr;71.2 MiB</code>), <code>0.0</code> fwd err. <strong>124M Fast Sparse Spin(4): 17,803.2 tok/s (1.053&times; RoPE step time, 5.3% slower, +1.27% VRAM)</strong>; unfused PyTorch-LTI OBLTR: <code>5,369.7 tok/s</code> (<code>3.49&times;</code> RoPE step time).</td></tr>
+                <tr><td><strong>Qwen2.5-0.5B-Instruct (Depth-2/3 &amp; 3-Domain Tree)</strong></td><td>NVIDIA L4, frozen base (<code>95.3k</code> vs <code>101.4k</code> LoRA)</td><td><strong>Depth-3 (3 seeds):</strong> <strong>OBLTR 98.89&plusmn;0.79%</strong> (WT2 <code>19.68</code>) vs. Q+V LoRA <code>97.22&plusmn;3.93%</code> (WT2 <code>20.00</code>; Depth-2 OBLTR <code>77.2&plusmn;21.7%</code>). <strong>Part 4B Tree:</strong> Router <code>100.0%</code> domain / <code>100.0%</code> neutral WT2 (TQA fallback <code>0.0%</code>, TQA <code>16.7%</code>); <strong>Isolated Tree 51.7% (PubMedQA 60.0%, exact 0.0 forgetting, stock 20.09 WT2)</strong> vs. Seq. LoRA <code>45.0%</code> (PubMedQA <code>15.0%</code>, WT2 <code>23.31</code>), Pooled LoRA <code>55.0%</code> (<code>23.49</code>), Naive Blend <code>41.7%</code>.</td></tr>
+                <tr class="highlight"><td><strong>Part 4C (1K&ndash;8K Injection &amp; KV) &amp; Path A Qwen2.5-1.5B</strong></td><td>NVIDIA L4 (<code>T=512..8192</code>; <code>V=151,936</code>)</td><td><strong>Injection (1K/4K):</strong> Zero-Shot <code>6.25%/0.0%</code>; Q+V LoRA <code>100.0%/100.0%</code> (<code>0.0%</code> hijack at both lengths); <strong>MS-OBLTR 100.0% (0.0% hijack) / 62.5% (6.25% hijack)</strong>. <strong>KV Scaling:</strong> constant <code>2,048 B</code> ctrl state (<code>2,056&times;</code> smaller than <code>4.21 MB</code> full KV at <code>8K</code>), flat TPOT <code>8.68&ndash;8.81 ms</code> (short-<code>T</code> Option-A LITM <code>72.2%&rarr;5.6%</code> motivates Option-B Direct Rotor). <strong>Path A Qwen2.5-1.5B:</strong> <code>SciQ-150</code> <code>86.67%&rarr;88.00%</code>, <code>TruthfulQA-80</code> <code>26.25%&rarr;27.50%</code> (no accuracy regression on either question set).</td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note"><strong>Honest boundary disclosure:</strong> On extreme <code>D4/D6</code> Dyck-3, ALiBi leads at <code>53.1% / 42.6%</code> (mean <code>47.9%</code>) vs. RoPE <code>31.5%</code>, Diag-SSM <code>11.6%</code>, and RoPE-hybrid <code>Spin(4)</code> <code>28.2%</code>. Raw JSONs: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v070_phase2_a5_exp_spin4_benchmarks.json"><code>v070_phase2_a5_exp_spin4_benchmarks.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_v070_qwen_and_control_results.json"><code>gpu_v070_qwen_and_control_results.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_v070_phase2_qwen_tree_and_longctx.json"><code>gpu_v070_phase2_qwen_tree_and_longctx.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_v070_pathA_qwen25_1p5b_instruct.json"><code>gpu_v070_pathA_qwen25_1p5b_instruct.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer">
           <summary>v0.6.0 Systems, Memory, KV-Cache Profiling, Equal-Compute &amp; Extended Path A Evaluation (Pinned Config)</summary>
           <div class="drawer-body">
             <table>
@@ -1028,6 +1047,7 @@
   <footer>
     <div class="wrap">
       &copy; 2026 Ahmed Hussein &middot;
+      <strong>Patent Pending: U.S. Provisional App. No. 64/235,057 (Filed Dec. 26, 2026)</strong> &middot;
       <a href="https://arecos.net">AReCoS LLC</a> &middot;
       <a href="mailto:info@arecos.net">info@arecos.net</a> &middot;
       <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/COMMERCIAL_LICENSE.md">Commercial Terms</a> &middot;

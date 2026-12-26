@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spin4-transport-llm"
-version = "0.6.0"
-description = "Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention, Control-Theory Orthogonal Subspace Filter, and Cl(N,0) Sentence Reorganizer"
+version = "0.7.0"
+description = "Control-Theoretic Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention (Surjective Exp-Spin(4), Delay-Robust LQR-OBLTR, Isolated Subdomain Plant Banks, Fused SRAM GQA) & Orthogonal LLM Wrappers"
 readme = "README.md"
 license = {text = "AGPL-3.0-only OR Commercial"}
 authors = [{name = "Ahmed Hussein", email = "info@arecos.net"}]

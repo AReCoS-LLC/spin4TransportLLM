@@ -204,7 +204,23 @@ def p3_benchmark_json_check() -> None:
             aud = epd["models"][repo_id]["domains"][dkey]["decoupling"]
             if aud["status"] != "VERIFIED" or aud["u_syn_vs_u_top_fro"] >= 1e-12:
                 raise RuntimeError(f"P3 FAILED: Extended Path A decoupling failed for {repo_id}/{dkey}")
-    print("[P3 PASS] Verified v0.2.0-v0.6.0 benchmark JSONs, KV-cache/8K drift, equal-compute & extended Path A.")
+    # Verify v0.7.0 Phase 1/2 local + NVIDIA L4 GPU benchmark JSONs
+    v7_a5 = ROOT / "benchmarks" / "results" / "v070_phase2_a5_exp_spin4_benchmarks.json"
+    v7_ctrl = ROOT / "benchmarks" / "results" / "v070_control_pid_obltr_benchmarks.json"
+    v7_sub = ROOT / "benchmarks" / "results" / "v070_subdomain_tree_isolation_benchmarks.json"
+    v7_gpu1 = ROOT / "benchmarks" / "results" / "gpu_v070_qwen_and_control_results.json"
+    v7_gpu2 = ROOT / "benchmarks" / "results" / "gpu_v070_phase2_qwen_tree_and_longctx.json"
+    v7_gpupa = ROOT / "benchmarks" / "results" / "gpu_v070_pathA_qwen25_1p5b_instruct.json"
+    for p7 in (v7_a5, v7_ctrl, v7_sub, v7_gpu1, v7_gpu2, v7_gpupa):
+        if not p7.exists():
+            raise RuntimeError(f"P3 FAILED: Missing v0.7.0 JSON {p7}")
+    a5d = json.loads(v7_a5.read_text(encoding="utf-8"))["results"]
+    if a5d["spin4_exp_surjective"]["L12_final_mean"] < 99.0 or a5d["spin4_exp_surjective"]["ood_2x_4x_8x_final_mean"] < 75.0:
+        raise RuntimeError(f"P3 FAILED: Surjective Exp-Spin(4) A_5 frontier invariant failed: {a5d['spin4_exp_surjective']}")
+    g2d = json.loads(v7_gpu2.read_text(encoding="utf-8"))
+    if g2d["part4b_qwen25_multidomain_tree"]["isolated_spin4_tree_zero_oracle"]["max_catastrophic_forgetting_logit_drift"] != 0.0:
+        raise RuntimeError("P3 FAILED: Part 4B isolated tree forgetting drift must be 0.0")
+    print("[P3 PASS] Verified v0.2.0-v0.7.0 benchmark JSONs, A_5 Surjective Exp-Spin(4), KV-cache/8K drift & L4 GPU suites.")
 
 
 def p4_claims_and_plugin_manifest() -> None:
@@ -214,7 +230,8 @@ def p4_claims_and_plugin_manifest() -> None:
         for phrase in banned:
             if phrase in txt:
                 raise RuntimeError(f"P4 FAILED: Overclaim phrase '{phrase}' found in {p.name}")
-    if "Pending" in (ROOT / "docs" / "index.html").read_text(encoding="utf-8"):
+    html_txt = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    if "Pending" in html_txt.replace("Patent Pending", ""):
         raise RuntimeError("P4 FAILED: Unfilled 'Pending' placeholder left in docs/index.html")
     # Antigravity / Claude plugin manifest allowed keys check
     allowed_keys = {"name", "displayName", "version", "description", "author", "homepage", "repository", "logo", "suggestedPrompts", "disabled"}
