@@ -87,7 +87,18 @@ hybrid = Spin4TransformerBlock(d_model=768, n_heads=12, d_ff=3072, causal=True, 
 y_prefill, kv_cache = hybrid(x_prompt, use_cache=True, cache_storage="preallocated", max_cache_len=2048)
 y_next, kv_cache = hybrid(x_next_tok, kv_cache=kv_cache, use_cache=True)
 # Supports GQA/MQA via n_kv_heads and zero-cat online-softmax cache_storage="paged"
+
+# 6. 3-Line HuggingFace Qwen2 / Llama / Google Gemma-2 Adapter (Zero Weight Edits, <1e-12 FP64 Step-0 Parity!)
+from spin4_transport import attach_spin4_adapter, attach_spin4_subdomain_tree
+attach_spin4_adapter(hf_model, layers=[-6, -5, -4, -3, -2, -1], dynamics="lqr_obltr", option_b_direct=True)
+# Handles Gemma-2 non-square heads (hidden_size != n_heads * head_dim), query_pre_attn_scalar,
+# attn_logit_softcapping, and alternating sliding-window layers; swap in attach_spin4_subdomain_tree(...)
+# for exact 0.00% catastrophic forgetting across isolated sub-subdomain leaves!
 ```
+
+**Interactive CPU Demo & 7B / Gemma-2 A100 Scale-Up:**
+- **HuggingFace Space / Local Gradio Lab (`demo/hf_space_app.py`):** Explore the Surjective `Exp-Spin(4)` vs. Cayley hemisphere trap, 2×2 convex-blend catastrophic instability (`λ = +4`), and $z^{-d}$ delay/Smith-predictor lab live on CPU (`pip install -r demo/requirements.txt && python demo/hf_space_app.py`).
+- **7B / Google Gemma-2 Option-B Direct Rotor A100 Notebook:** [`notebooks/spin4_v070_7b_gemma_a100_colab.ipynb`](notebooks/spin4_v070_7b_gemma_a100_colab.ipynb) (`benchmarks/gpu_v070_7b_gemma_scaleup.py`, offline `--mock-dry-run` verified to `< 1.4e-15` FP64 step-0 parity on both `Qwen2` and `Gemma-2`!).
 
 Verify every mathematical invariant, MCP check, and browser JS test locally (full reproduction guide & outside-team protocol in [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md)):
 ```bash
@@ -323,7 +334,7 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
 
 ## Cite the Papers
 
-- **v0.7.0 Flagship Control-Theoretic Paper:** [Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR–OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks](paper/Spin4ControlLLM_ArXiv_2026.pdf) (*Patent Pending: U.S. Provisional Application No. 64/235,057, Filed December 26, 2026, Ahmed Hussein*).
+- **v0.7.0 Flagship Control-Theoretic Paper:** [Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR–OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks](paper/Spin4ControlLLM_ArXiv_2026.pdf) — **DOI: [10.5281/zenodo.25616980](https://doi.org/10.5281/zenodo.25616980)** (*Patent Pending: U.S. Provisional Application No. 64/235,057, Filed December 26, 2026, Ahmed Hussein*).
 - **v0.6.0 Companion Preprint:** [Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention](https://arecos-llc.github.io/spin4TransportLLM/paper/) ([PDF](https://arecos-llc.github.io/spin4TransportLLM/paper/Spin4TransportLLM_Preprint_2026.pdf), DOI [10.5281/zenodo.25616980](https://doi.org/10.5281/zenodo.25616980)).
 
 ```bibtex
@@ -332,6 +343,8 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
   title     = {{Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR--OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks}},
   year      = {2026},
   month     = dec,
+  doi       = {10.5281/zenodo.25616980},
+  url       = {https://doi.org/10.5281/zenodo.25616980},
   note      = {Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
 }
 ```

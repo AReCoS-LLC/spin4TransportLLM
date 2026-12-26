@@ -64,6 +64,14 @@ from .subdomain_tree import (
     leaf_path_str,
     normalize_leaf_path,
 )
+from .hf_adapter import (
+    Spin4HFAdapter,
+    Spin4HFHandle,
+    Spin4HFSubdomainTreeAdapter,
+    Spin4HFTreeHandle,
+    attach_spin4_adapter,
+    attach_spin4_subdomain_tree,
+)
 from .reorganizer import (
     NEGATION_TOKENS,
     CliffordSentenceReorganizer,
@@ -89,10 +97,16 @@ __all__ = [
     "OrthogonalTreeRouter",
     "RoutingDecision",
     "Spin4GQARecomputeTransportFunction",
+    "Spin4HFAdapter",
+    "Spin4HFHandle",
+    "Spin4HFSubdomainTreeAdapter",
+    "Spin4HFTreeHandle",
     "Spin4RecomputeTransportFunction",
     "Spin4SubdomainTreeAttention",
     "Spin4TransportFunction",
     "SubdomainLeafController",
+    "attach_spin4_adapter",
+    "attach_spin4_subdomain_tree",
     "LieAlgebraLQROBLTRController",
     "LieAlgebraPIDController",
     "build_zero_wd_param_groups",

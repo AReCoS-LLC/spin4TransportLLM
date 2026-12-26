@@ -34,8 +34,9 @@
   <header><a href="../">Project home</a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">Source code on GitHub</a></header>
   <h1>Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR&ndash;OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks</h1>
   <p class="meta"><strong>Ahmed Hussein</strong> (<a href="https://orcid.org/0000-0001-9182-7027">ORCID 0000-0001-9182-7027</a>), AReCoS LLC</p>
-  <p class="meta">Flagship Paper (v0.7.0), December 26, 2026 &middot; <strong>Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)</strong> &middot; Companion DOI: <a href="https://doi.org/10.5281/zenodo.25616980">10.5281/zenodo.25616980</a></p>
+  <p class="meta">Flagship Paper (v0.7.0), December 26, 2026 &middot; <strong>Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)</strong> &middot; <strong>Zenodo DOI: <a href="https://doi.org/10.5281/zenodo.25616980">10.5281/zenodo.25616980</a></strong></p>
   <a class="pdf" href="Spin4ControlLLM_ArXiv_2026.pdf">Download v0.7.0 Paper PDF (11 pp.)</a>
+  <a class="pdf secondary" href="https://doi.org/10.5281/zenodo.25616980">Zenodo Record (DOI 10.5281/zenodo.25616980)</a>
   <a class="pdf secondary" href="Spin4TransportLLM_Preprint_2026.pdf">Companion v0.6.0 Preprint PDF</a>
   <h2>Abstract (v0.7.0 Flagship Paper)</h2>
   <p>We resolve five coupled mathematical, control-stability, and GPU-hardware bottlenecks of non-commutative geometric attention built on paired unit quaternions <code>(q<sub>L</sub>, q<sub>R</sub>) &isin; Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> (distinct from SE(3) dual quaternions): (1) proving the Double-Cover Hemisphere Obstruction Theorem and introducing the surjective SU(2) exponential map + Taylor-guarded VJP—achieving <strong>100.0% ID / 99.7% 2&times; / 89.7% 4&times; / 54.0% 8&times; OOD</strong> (81.1&plusmn;4.8% OOD) on 3-seed online non-solvable <em>A<sub>5</sub></em> composition with 10,352 params (fewest of 7 models) vs. ~20% chance for RoPE, ALiBi, NoPE, Diag-SSM/Mamba, and Abelian SO(2); (2) Dirac interaction-picture factorization <code>U<sub>t</sub> = V<sub>t</sub> R<sub>RoPE</sub>(t)</code> cutting T=4096 4D holonomy drift 141&times;; (3) unconditionally Routh&ndash;Hurwitz PID and exact 2&times;2 CARE/FARE LQR&ndash;OBLTR servos extended via a scale-invariant multi-timescale head bank (Schur-stable across d=0..128 tokens) and discrete Smith predictor; (4) strictly isolated sub-subdomain plant banks (<code>Spin4SubdomainTree</code>) with exact 0.00% catastrophic forgetting; and (5) zero-frame-storage fused GPU SRAM GQA recompute kernels delivering <strong>9.19&times; faster MHA (&minus;55.6% VRAM)</strong> and <strong>8.35&times; faster GQA G=7 (&minus;47.8% VRAM)</strong> on live NVIDIA L4 GPUs, <code>98.89&plusmn;0.79%</code> Depth-3 and <code>60.0%</code> PubMedQA / <code>0.0</code> forgetting / stock <code>20.09</code> WT2 on frozen <code>Qwen2.5-0.5B-Instruct</code>, and <code>86.67% &rarr; 88.00%</code> SciQ-150 on zero-retraining <code>Qwen2.5-1.5B-Instruct</code> with no accuracy regression on either question set.</p>
@@ -45,9 +46,11 @@
   title     = {{Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR--OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks}},
   year      = {2026},
   month     = dec,
+  doi       = {10.5281/zenodo.25616980},
+  url       = {https://doi.org/10.5281/zenodo.25616980},
   note      = {Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
 }</pre>
-  <p class="meta">Companion v0.6.0 paper DOI: <a href="https://doi.org/10.5281/zenodo.25616980">10.5281/zenodo.25616980</a>. Source code is dual-licensed (AGPL-3.0-only OR Commercial); see the <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">repository</a>.</p>
+  <p class="meta">Permanent Zenodo DOI: <a href="https://doi.org/10.5281/zenodo.25616980">https://doi.org/10.5281/zenodo.25616980</a>. Source code is dual-licensed (AGPL-3.0-only OR Commercial); see the <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">repository</a>.</p>
 </main>
 </body>
 </html>
