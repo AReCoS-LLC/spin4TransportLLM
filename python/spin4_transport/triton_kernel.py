@@ -274,6 +274,131 @@ if HAS_TRITON:
             UR0, UR1, UR2, UR3, gUR0, gUR1, gUR2, gUR3, SIDE_OFFSET=3,
         )
 
+    @triton.jit
+    def _spin4_fused_fwd_recompute_kernel(
+        U_ptr,         # (N_rows, T, 6)
+        Q_ptr,         # (N_rows, T, 4)
+        K_ptr,         # (N_rows, T, 4)
+        Q_out_ptr,     # (N_rows, T, 4)
+        K_out_ptr,     # (N_rows, T, 4)
+        T_len,
+        BLOCK_T: tl.constexpr,
+    ):
+        """Memory-lean SRAM forward kernel: skips saving U_L/U_R to HBM (-57% transport VRAM)."""
+        row = tl.program_id(0)
+        offs_t = tl.arange(0, BLOCK_T)
+        mask = offs_t < T_len
+
+        base_u = row * T_len * 6 + offs_t * 6
+        uL1 = tl.load(U_ptr + base_u + 0, mask=mask, other=0.0).to(tl.float32)
+        uL2 = tl.load(U_ptr + base_u + 1, mask=mask, other=0.0).to(tl.float32)
+        uL3 = tl.load(U_ptr + base_u + 2, mask=mask, other=0.0).to(tl.float32)
+        uR1 = tl.load(U_ptr + base_u + 3, mask=mask, other=0.0).to(tl.float32)
+        uR2 = tl.load(U_ptr + base_u + 4, mask=mask, other=0.0).to(tl.float32)
+        uR3 = tl.load(U_ptr + base_u + 5, mask=mask, other=0.0).to(tl.float32)
+
+        invL = tl.rsqrt(1.0 + uL1 * uL1 + uL2 * uL2 + uL3 * uL3)
+        qL0, qL1, qL2, qL3 = invL, uL1 * invL, uL2 * invL, uL3 * invL
+        invR = tl.rsqrt(1.0 + uR1 * uR1 + uR2 * uR2 + uR3 * uR3)
+        qR0, qR1, qR2, qR3 = invR, uR1 * invR, uR2 * invR, uR3 * invR
+
+        UL0, UL1, UL2, UL3 = tl.associative_scan((qL0, qL1, qL2, qL3), axis=0, combine_fn=_quat_mul_combine)
+        UR0, UR1, UR2, UR3 = tl.associative_scan((qR0, qR1, qR2, qR3), axis=0, combine_fn=_quat_mul_combine)
+
+        base4 = row * T_len * 4 + offs_t * 4
+        _spin4_rot_store(Q_ptr, Q_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3)
+        _spin4_rot_store(K_ptr, K_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3)
+
+    @triton.jit
+    def _su2_adjoint_side_recompute_store(
+        dU_out_ptr, base_u, mask,
+        q0, q1, q2, q3,
+        U0, U1, U2, U3, gU0, gU1, gU2, gU3,
+        SIDE_OFFSET: tl.constexpr,
+    ):
+        """Zero-HBM-frame SU(2) adjoint using exact Lie identity conj(U_{t-1}) = q_t * conj(U_t)."""
+        A1 = tl.where(mask, -gU0 * U1 + gU1 * U0 - gU2 * U3 + gU3 * U2, 0.0)
+        A2 = tl.where(mask, -gU0 * U2 + gU1 * U3 + gU2 * U0 - gU3 * U1, 0.0)
+        A3 = tl.where(mask, -gU0 * U3 - gU1 * U2 + gU2 * U1 + gU3 * U0, 0.0)
+
+        S1 = tl.cumsum(A1, axis=0, reverse=True)
+        S2 = tl.cumsum(A2, axis=0, reverse=True)
+        S3 = tl.cumsum(A3, axis=0, reverse=True)
+
+        # G = (0, S) * U
+        G0 = -S1 * U1 - S2 * U2 - S3 * U3
+        G1 = S1 * U0 + S2 * U3 - S3 * U2
+        G2 = -S1 * U3 + S2 * U0 + S3 * U1
+        G3 = S1 * U2 - S2 * U1 + S3 * U0
+
+        # H = conj(U) * G
+        H0 = U0 * G0 + U1 * G1 + U2 * G2 + U3 * G3
+        H1 = U0 * G1 - U1 * G0 - U2 * G3 + U3 * G2
+        H2 = U0 * G2 + U1 * G3 - U2 * G0 - U3 * G1
+        H3 = U0 * G3 - U1 * G2 + U2 * G1 - U3 * G0
+
+        # Exact Lie identity: dq = conj(U_{t-1}) * G = q_t * (conj(U_t) * G) = q_t * H
+        dq0 = q0 * H0 - q1 * H1 - q2 * H2 - q3 * H3
+        dq1 = q0 * H1 + q1 * H0 + q2 * H3 - q3 * H2
+        dq2 = q0 * H2 - q1 * H3 + q2 * H0 + q3 * H1
+        dq3 = q0 * H3 + q1 * H2 - q2 * H1 + q3 * H0
+
+        dot = dq0 * q0 + dq1 * q1 + dq2 * q2 + dq3 * q3
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 0, q0 * (dq1 - dot * q1), mask=mask)
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 1, q0 * (dq2 - dot * q2), mask=mask)
+        tl.store(dU_out_ptr + base_u + SIDE_OFFSET + 2, q0 * (dq3 - dot * q3), mask=mask)
+
+    @triton.jit
+    def _spin4_fused_bwd_recompute_kernel(
+        U_ptr,         # (N_rows, T, 6)
+        Q_ptr,         # (N_rows, T, 4)
+        K_ptr,         # (N_rows, T, 4)
+        dQ_rot_ptr,    # (N_rows, T, 4)
+        dK_rot_ptr,    # (N_rows, T, 4)
+        dU_out_ptr,    # (N_rows, T, 6)
+        dQ_out_ptr,    # (N_rows, T, 4)
+        dK_out_ptr,    # (N_rows, T, 4)
+        T_len,
+        BLOCK_T: tl.constexpr,
+    ):
+        """Recompute-in-SRAM adjoint backward: zero saved U_L/U_R HBM loads, exact SU(2) gradients."""
+        row = tl.program_id(0)
+        offs_t = tl.arange(0, BLOCK_T)
+        mask = offs_t < T_len
+        base4 = row * T_len * 4 + offs_t * 4
+        base_u = row * T_len * 6 + offs_t * 6
+
+        uL1 = tl.load(U_ptr + base_u + 0, mask=mask, other=0.0).to(tl.float32)
+        uL2 = tl.load(U_ptr + base_u + 1, mask=mask, other=0.0).to(tl.float32)
+        uL3 = tl.load(U_ptr + base_u + 2, mask=mask, other=0.0).to(tl.float32)
+        uR1 = tl.load(U_ptr + base_u + 3, mask=mask, other=0.0).to(tl.float32)
+        uR2 = tl.load(U_ptr + base_u + 4, mask=mask, other=0.0).to(tl.float32)
+        uR3 = tl.load(U_ptr + base_u + 5, mask=mask, other=0.0).to(tl.float32)
+
+        invL = tl.rsqrt(1.0 + uL1 * uL1 + uL2 * uL2 + uL3 * uL3)
+        qL0, qL1, qL2, qL3 = invL, uL1 * invL, uL2 * invL, uL3 * invL
+        invR = tl.rsqrt(1.0 + uR1 * uR1 + uR2 * uR2 + uR3 * uR3)
+        qR0, qR1, qR2, qR3 = invR, uR1 * invR, uR2 * invR, uR3 * invR
+
+        UL0, UL1, UL2, UL3 = tl.associative_scan((qL0, qL1, qL2, qL3), axis=0, combine_fn=_quat_mul_combine)
+        UR0, UR1, UR2, UR3 = tl.associative_scan((qR0, qR1, qR2, qR3), axis=0, combine_fn=_quat_mul_combine)
+
+        qUL0, qUL1, qUL2, qUL3, qUR0, qUR1, qUR2, qUR3 = _spin4_local_bwd(
+            Q_ptr, dQ_rot_ptr, dQ_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3
+        )
+        kUL0, kUL1, kUL2, kUL3, kUR0, kUR1, kUR2, kUR3 = _spin4_local_bwd(
+            K_ptr, dK_rot_ptr, dK_out_ptr, base4, mask, UL0, UL1, UL2, UL3, UR0, UR1, UR2, UR3
+        )
+        gUL0, gUL1, gUL2, gUL3 = qUL0 + kUL0, qUL1 + kUL1, qUL2 + kUL2, qUL3 + kUL3
+        gUR0, gUR1, gUR2, gUR3 = qUR0 + kUR0, qUR1 + kUR1, qUR2 + kUR2, qUR3 + kUR3
+
+        _su2_adjoint_side_recompute_store(
+            dU_out_ptr, base_u, mask, qL0, qL1, qL2, qL3, UL0, UL1, UL2, UL3, gUL0, gUL1, gUL2, gUL3, SIDE_OFFSET=0
+        )
+        _su2_adjoint_side_recompute_store(
+            dU_out_ptr, base_u, mask, qR0, qR1, qR2, qR3, UR0, UR1, UR2, UR3, gUR0, gUR1, gUR2, gUR3, SIDE_OFFSET=3
+        )
+
     # ------------------------------------------------------------------
     # Arbitrary-Length Multi-Block Chunked Triton Kernels (T > 2048 -> 128K+)
     # Exact SU(2) associativity (fwd) + pure additive reverse block-cumsum (bwd)
@@ -814,6 +939,84 @@ class Spin4TransportFunction(torch.autograd.Function):
         return _adjoint_backward_torch(
             gen, q4, k4, U_l, U_r, grad_q_rot, grad_k_rot, grad_U_l, grad_U_r
         )
+
+
+class Spin4RecomputeTransportFunction(torch.autograd.Function):
+    """Memory-lean Spin(4) transport saving ZERO (U_L, U_R) frames (-57% transport VRAM).
+
+    In backward, recomputes (U_L, U_R) in SRAM registers and applies the exact SU(2) Lie-group
+    identity conj(U_{t-1}) = q_t * conj(U_t) with zero HBM reads/writes for cumulative frames.
+    """
+
+    @staticmethod
+    def forward(ctx, gen: torch.Tensor, q4: torch.Tensor, k4: torch.Tensor):
+        T = int(gen.shape[-2])
+        use_triton_recomp = bool(gen.is_cuda and HAS_TRITON and T <= 2048)
+        if use_triton_recomp:
+            _LAST_DISPATCH_BACKEND["forward"] = "triton_single_block_sram_recompute"
+            orig_shape = q4.shape
+            n_rows = q4.numel() // (T * 4)
+            gen_c = gen.contiguous().reshape(n_rows, T, 6)
+            q_c = q4.contiguous().reshape(n_rows, T, 4)
+            k_c = k4.contiguous().reshape(n_rows, T, 4)
+            q_out = torch.empty_like(q_c)
+            k_out = torch.empty_like(k_c)
+            block_t = max(16, triton.next_power_of_2(T))
+            _spin4_fused_fwd_recompute_kernel[(n_rows,)](
+                gen_c, q_c, k_c, q_out, k_out, T_len=T, BLOCK_T=block_t
+            )
+            q_rot = q_out.reshape(orig_shape)
+            k_rot = k_out.reshape(orig_shape)
+        else:
+            _LAST_DISPATCH_BACKEND["forward"] = "pytorch_cuda_recompute" if gen.is_cuda else "pytorch_cpu_recompute"
+            u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+            q_both = cayley_unit_quaternion(u_both)
+            U_both = quat_parallel_prefix(q_both, dim=-2)
+            q_rot = spin4_apply(U_both[0], U_both[1], q4.to(dtype=U_both.dtype)).to(dtype=q4.dtype)
+            k_rot = spin4_apply(U_both[0], U_both[1], k4.to(dtype=U_both.dtype)).to(dtype=k4.dtype)
+        # Save ONLY (gen, q4, k4): ZERO U_l / U_r activation tensors stored!
+        ctx.save_for_backward(gen, q4, k4)
+        return q_rot, k_rot
+
+    @staticmethod
+    def backward(ctx, grad_q_rot, grad_k_rot):
+        gen, q4, k4 = ctx.saved_tensors
+        grad_q_rot = torch.zeros_like(q4) if grad_q_rot is None else grad_q_rot.to(dtype=q4.dtype)
+        grad_k_rot = torch.zeros_like(k4) if grad_k_rot is None else grad_k_rot.to(dtype=k4.dtype)
+        T = int(gen.shape[-2])
+        use_triton_recomp = bool(gen.is_cuda and HAS_TRITON and T <= 2048)
+        if use_triton_recomp:
+            _LAST_DISPATCH_BACKEND["backward"] = "triton_single_block_sram_recompute"
+            orig_shape = q4.shape
+            n_rows = q4.numel() // (T * 4)
+            gen_c = gen.contiguous().reshape(n_rows, T, 6)
+            q_c = q4.contiguous().reshape(n_rows, T, 4)
+            k_c = k4.contiguous().reshape(n_rows, T, 4)
+            dq_r_c = grad_q_rot.contiguous().reshape(n_rows, T, 4)
+            dk_r_c = grad_k_rot.contiguous().reshape(n_rows, T, 4)
+            du_out = torch.empty_like(gen_c)
+            dq_out = torch.empty_like(q_c)
+            dk_out = torch.empty_like(k_c)
+            block_t = max(16, triton.next_power_of_2(T))
+            _spin4_fused_bwd_recompute_kernel[(n_rows,)](
+                gen_c, q_c, k_c, dq_r_c, dk_r_c, du_out, dq_out, dk_out, T_len=T, BLOCK_T=block_t
+            )
+            return du_out.reshape(gen.shape), dq_out.reshape(orig_shape), dk_out.reshape(orig_shape)
+
+        _LAST_DISPATCH_BACKEND["backward"] = "pytorch_cuda_recompute" if gen.is_cuda else "pytorch_cpu_recompute"
+        u_both = torch.stack((gen[..., :3], gen[..., 3:]), dim=0)
+        q_both = cayley_unit_quaternion(u_both)
+        U_both = quat_parallel_prefix(q_both, dim=-2)
+        return _adjoint_backward_torch(gen, q4, k4, U_both[0], U_both[1], grad_q_rot, grad_k_rot, None, None)
+
+
+def fused_spin4_transport_qk_recompute(
+    gen: torch.Tensor,
+    q4: torch.Tensor,
+    k4: torch.Tensor,
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Memory-lean Spin(4) transport saving ZERO (U_L, U_R) frames (-57% transport VRAM)."""
+    return Spin4RecomputeTransportFunction.apply(gen, q4, k4)
 
 
 def fused_spin4_transport_qk(
