@@ -409,13 +409,17 @@ class SubdomainLeafController(nn.Module):
         self,
         x: torch.Tensor,
         prev_ctrl_state: Optional[torch.Tensor] = None,
-    ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+        *,
+        return_theta: bool = False,
+    ):
         """Compute structural Lie-algebra increment delta_u_k of shape (B, hs, n_blk, T, 6)."""
         B, T, _ = x.shape
         raw = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(x)))
         delta_perm = raw.reshape(B, T, self.n_spin4_heads, self.n_spin4_blocks, 6).permute(0, 2, 3, 1, 4)
         if self.dynamics_ctrl is not None:
-            return self.dynamics_ctrl(delta_perm, prev_state=prev_ctrl_state)
+            return self.dynamics_ctrl(delta_perm, prev_state=prev_ctrl_state, return_theta=return_theta)
+        if return_theta:
+            return delta_perm, None, delta_perm
         return delta_perm, None
 
     @torch.no_grad()

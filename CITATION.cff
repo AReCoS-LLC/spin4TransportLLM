@@ -1,27 +1,40 @@
 cff-version: 1.2.0
-message: "If you use Spin(4) Transport LLM in research or benchmarks, please cite it using this metadata."
-title: "Spin(4) Transport LLM: Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention"
-version: 0.6.0
-date-released: 2026-12-25
-authors:
-  - family-names: Hussein
-    given-names: Ahmed
-    affiliation: AReCoS LLC
-    email: info@arecos.net
-repository-code: "https://github.com/AReCoS-LLC/spin4TransportLLM"
+message: "If you use spin4TransportLLM or cite the Control-Theoretic Non-Commutative Geometric Attention preprint, please cite it using the metadata below."
+type: software
+title: "Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR-OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks (spin4TransportLLM)"
+version: "0.7.0"
+date-released: "2026-12-26"
+doi: "10.5281/zenodo.25616980"
 url: "https://arecos-llc.github.io/spin4TransportLLM/"
-license: AGPL-3.0-only
+repository-code: "https://github.com/AReCoS-LLC/spin4TransportLLM"
+license: "AGPL-3.0-only"
+authors:
+  - family-names: "Hussein"
+    given-names: "Ahmed"
+    orcid: "https://orcid.org/0000-0001-9182-7027"
+    affiliation: "AReCoS LLC"
+    email: "info@arecos.net"
+keywords:
+  - "Spin(4)"
+  - "paired unit quaternions"
+  - "non-commutative attention"
+  - "control theory"
+  - "LQR-OBLTR"
+  - "Smith predictor"
+  - "Taha-Hertz curvature"
+  - "Fisher-Rao geometry"
+  - "zero catastrophic forgetting"
+  - "Triton GPU kernels"
 preferred-citation:
-  type: generic
-  title: "Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models"
+  type: article
+  title: "Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR-OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks"
   authors:
-    - family-names: Hussein
-      given-names: Ahmed
-      affiliation: AReCoS LLC
+    - family-names: "Hussein"
+      given-names: "Ahmed"
       orcid: "https://orcid.org/0000-0001-9182-7027"
+      affiliation: "AReCoS LLC"
   year: 2026
   month: 12
-  publisher:
-    name: Zenodo
-  doi: 10.5281/zenodo.25616980
+  doi: "10.5281/zenodo.25616980"
   url: "https://doi.org/10.5281/zenodo.25616980"
+  notes: "Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed December 26, 2026, Ahmed Hussein)."
