@@ -177,7 +177,34 @@ def p3_benchmark_json_check() -> None:
             aud = pqd["models"][repo_id][dkey]["decoupling"]
             if aud["status"] != "VERIFIED" or aud["u_syn_vs_u_top_fro"] >= 1e-12:
                 raise RuntimeError(f"P3 FAILED: Public QA decoupling failed for {repo_id}/{dkey}: {aud}")
-    print("[P3 PASS] Verified v0.2.0-v0.5.0 benchmark JSONs, topic gate, ALiBi, 124M T4 GPU, RULER/warm-start & Public QA.")
+    # Verify v0.6.0 Systems Profiling, KV-Cache, Layer vs Full-Model, Equal-Compute & Extended Path A JSONs
+    cfg6 = ROOT / "benchmarks" / "configs" / "systems_eval_v060.json"
+    repro6 = ROOT / "REPRODUCIBILITY.md"
+    if not cfg6.exists() or not repro6.exists():
+        raise RuntimeError("P3 FAILED: Missing v0.6.0 config or REPRODUCIBILITY.md")
+    kvj = ROOT / "benchmarks" / "results" / "v060_kvcache_profile_and_8k_drift.json"
+    lfj = ROOT / "benchmarks" / "results" / "v060_layer_vs_fullmodel_and_wrappers.json"
+    ecj = ROOT / "benchmarks" / "results" / "v060_equal_token_vs_equal_compute.json"
+    epj = ROOT / "benchmarks" / "results" / "v060_pathA_extended_public.json"
+    for p6 in (kvj, lfj, ecj, epj):
+        if not p6.exists():
+            raise RuntimeError(f"P3 FAILED: Missing {p6}")
+    kvd = json.loads(kvj.read_text(encoding="utf-8"))
+    if kvd["profiling"]["copy_traffic_reduction_vs_cat_pct"]["preallocated"] < 75.0:
+        raise RuntimeError("P3 FAILED: Preallocated KV-cache copy reduction < 75%")
+    if kvd["long_context_numerical_drift"]["8192"]["fp32"]["unit_quat_norm_drift"] >= 1e-5:
+        raise RuntimeError("P3 FAILED: T=8192 FP32 unit-quaternion norm drift exceeded 1e-5")
+    ecd = json.loads(ecj.read_text(encoding="utf-8"))
+    for mk in ("rope_tx", "alibi_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv", "hybrid_spin4_rope"):
+        if mk not in ecd["models"] or len(ecd["models"][mk]["per_seed"]) < 3:
+            raise RuntimeError(f"P3 FAILED: Missing 3-seed equal-compute data for {mk}")
+    epd = json.loads(epj.read_text(encoding="utf-8"))
+    for repo_id in ("Xenova/gpt2", "Xenova/distilgpt2"):
+        for dkey in ("sciq", "pubmedqa"):
+            aud = epd["models"][repo_id]["domains"][dkey]["decoupling"]
+            if aud["status"] != "VERIFIED" or aud["u_syn_vs_u_top_fro"] >= 1e-12:
+                raise RuntimeError(f"P3 FAILED: Extended Path A decoupling failed for {repo_id}/{dkey}")
+    print("[P3 PASS] Verified v0.2.0-v0.6.0 benchmark JSONs, KV-cache/8K drift, equal-compute & extended Path A.")
 
 
 def p4_claims_and_plugin_manifest() -> None:

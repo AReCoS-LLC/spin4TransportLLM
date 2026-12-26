@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.6.0",
+  "description": "Reproducible configuration for Spin4TransportLLM v0.6.0 systems, profiling, KV-cache, equal-token vs equal-compute, and Path A public benchmarks.",
+  "kv_cache_and_inference_eval": {
+    "d_model": 256,
+    "n_heads": 8,
+    "n_kv_heads": 4,
+    "n_layers": 4,
+    "d_ff": 1024,
+    "bivector_rank": 16,
+    "warmup_trials": 2,
+    "timed_trials": 5,
+    "decode_steps_profile": 64,
+    "page_size": 64,
+    "concurrencies": [1, 4, 8],
+    "context_lengths_prefill": [128, 512, 1024, 2048, 4096, 8192],
+    "drift_context_lengths": [128, 512, 1024, 2048, 4096, 8192]
+  },
+  "layer_vs_fullmodel_eval": {
+    "d_model": 768,
+    "n_heads": 12,
+    "n_layers": 12,
+    "d_ff": 3072,
+    "bivector_rank": 16,
+    "batch_size": 2,
+    "seq_len": 128,
+    "warmup_trials": 2,
+    "timed_trials": 5,
+    "variants": ["rope_tx", "alibi_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv", "hybrid_spin4_rope"]
+  },
+  "equal_token_vs_equal_compute_eval": {
+    "seeds": [11, 22, 33],
+    "d_model": 64,
+    "n_heads": 4,
+    "n_layers": 2,
+    "d_ff_base": 128,
+    "bivector_rank": 8,
+    "seq_len": 64,
+    "batch_size": 16,
+    "vocab_top_k": 1024,
+    "equal_token_steps": 150,
+    "target_val_ppl": 45.0,
+    "curv_weight": 0.015,
+    "lr": 0.003,
+    "variants": ["rope_tx", "alibi_tx", "abelian_so2_tx", "spin4_tx", "spin4_taha_curv", "hybrid_spin4_rope"]
+  },
+  "pathA_extended_public_eval": {
+    "models_cpu_onnx": ["Xenova/gpt2", "Xenova/distilgpt2"],
+    "models_gpu_hf": ["Qwen/Qwen2.5-1.5B-Instruct"],
+    "sciq_anchors": 16,
+    "sciq_eval_passages": 80,
+    "sciq_mcqa_questions": 150,
+    "pubmedqa_anchors": 16,
+    "pubmedqa_eval_passages": 80,
+    "wikitext2_syn_anchors": 14,
+    "wikitext2_neutral_passages": 50,
+    "truthfulqa_unrelated_questions": 80
+  }
+}

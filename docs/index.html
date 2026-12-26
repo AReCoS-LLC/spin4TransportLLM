@@ -6,7 +6,7 @@
   <title>Spin(4) Transport LLM — Non-Commutative Clifford Frame-Transport Attention | AReCoS LLC</title>
   <meta name="description" content="Drop-in RoPE-initialized non-commutative Clifford Spin(4) / SO(4) frame-transport attention for data-efficient, lower-hallucination language models. Free MCP plugin for Claude, Gemini, VS Code, and Codex." />
   <meta property="og:title" content="Spin(4) Transport LLM — Non-Commutative Clifford Attention for LLMs" />
-  <meta property="og:description" content="Exact SO(4) dual-quaternion parallel transport initialized identically to RoPE at step 0. Zero matrix inversion, zero residual erasure, plus a free universal MCP plugin." />
+  <meta property="og:description" content="Strictly separated zero-retraining orthogonal LLM wrappers (Path A) and paired unit-quaternion Spin(4) frame-transport attention (Path B) with full systems, memory, KV-cache, and reproducibility benchmarks." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://arecos-llc.github.io/spin4TransportLLM/" />
   <meta property="og:image" content="https://arecos-llc.github.io/spin4TransportLLM/banner.png" />
@@ -336,11 +336,11 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.5.0 &middot; Production Kernels (8K+ Triton, O(1) KV-Cache, vLLM) &middot; Zero-Spike RoPE&rarr;Spin(4) Warm-Start &middot; Public SciQ/PubMedQA</div>
-        <h1>Orthogonal LLM Wrappers &amp; Non-Commutative Clifford Spin(4) Attention.</h1>
+        <div class="eyebrow">v0.6.0 &middot; Strict Path A / Path B Separation &middot; Systems, Memory &amp; Equal-Compute Benchmarks &middot; Outside-Team Reproducibility Protocol</div>
+        <h1>Two Practical Tools for LLMs: Zero-Retraining Wrappers &amp; Non-Commutative Spin(4) Attention.</h1>
         <p class="hero-sub">
-          <strong>Path A (Zero Retraining):</strong> Clean structured training data with closed-vocabulary Clifford Cl(N,0) schemas and steer existing pretrained LLMs with closed-loop / Taha&ndash;Gauss Fisher-Rao orthogonal filtering.<br/>
-          <strong>Path B (Model Training):</strong> RoPE-initialized paired unit-quaternion <code>Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> frame-transport attention with exact SU(2) Lie-algebra adjoint backward pass and Taha&ndash;Hertz least-curvature regularization.
+          <strong>Path A (Deploy Today, Zero Retraining):</strong> Clean closed-vocabulary structured records (<code>248.6 &mu;s</code>) and apply orthogonal Band-Pass/Notch + Taha&ndash;Gauss filtering around frozen pretrained LLMs (<code>6.13 MiB</code> subspace RAM, <code>+3.2%&ndash;5.1%</code> CPU step overhead, zero <code>TruthfulQA</code> regression).<br/>
+          <strong>Path B (Model-Training Architecture):</strong> RoPE-initialized paired unit-quaternion <code>Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> attention (distinct from SE(3) dual quaternions) with preallocated/paged KV-cache (<code>&minus;98.3%</code> decode copy traffic; full KV cache remains <code>O(T)</code>), GQA/hybrid heads, and zero-spike <code>RoPE&rarr;Spin(4)</code> continual warm-start.
         </p>
 
         <!-- Animated Workflow SVG -->
@@ -405,18 +405,19 @@
         </div>
 
         <div class="cta-row">
-          <a class="btn btn-teal" href="#paths">Compare Both Product Paths</a>
-          <a class="btn btn-primary" href="paper/">Read the Preprint (PDF and DOI)</a>
-          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v050_flagship_colab.ipynb">Open Colab T4 Flagship</a>
+          <a class="btn btn-teal" href="#paths">Compare Both Paths</a>
+          <a class="btn btn-primary" href="paper/">Preprint PDF (v0.6.0)</a>
+          <a class="btn btn-outline" href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md">Reproducibility Protocol</a>
+          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v060_full_systems_colab.ipynb">Colab v0.6.0 GPU Suite</a>
           <a class="btn btn-outline" href="#plugin">Free 7-Tool MCP</a>
         </div>
 
         <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
-          <span><strong>Path A (Public SciQ/PubMedQA + GPT-2):</strong> Newton calibration &minus;95.9% to &minus;100% neutral KL &middot; DistilGPT-2 MCQA 35.0%&rarr;38.3%</span>
+          <span><strong>Path A Wrappers (Zero Retraining):</strong> <code>6.13 MiB</code> RAM &middot; <code>+3.2%&ndash;5.1%</code> step overhead &middot; <code>&minus;89.5%</code> to <code>&minus;95.6%</code> WT2 KL &middot; <code>0.0</code> TruthfulQA-80 regression</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>Path B (RoPE&rarr;Spin(4) Warm-Start):</strong> |&Delta;CE<sub>0</sub>|=5.96e-8 &middot; 99.0% base &middot; +17.5/+28.0 pts Depth-2 scopes</span>
+          <span><strong>Path B Attention (Warm-Start &amp; Cache):</strong> <code>|&Delta;CE<sub>0</sub>|=5.96e-8</code> &middot; <code>+17.5/+28.0 pts</code> Depth-2 scopes &middot; <code>&minus;98.3%</code> KV copy traffic &middot; <code>1.19e-7</code> 8K drift</span>
           <span class="proof-sep">&middot;</span>
-          <span><strong>Production Serving:</strong> Arbitrary-T chunked Triton (8K+) &middot; O(1) KV-Cache (&lt;1e-12) &middot; Hybrid Spin(4)&oplus;RoPE (+32 pts 6.8&times;)</span>
+          <span><strong>124M T4 GPU Cost (Paired):</strong> RoPE <code>557.9</code> (<code>1.00&times;</code>, <code>3,913 MiB</code>) &middot; Spin(4) <code>574.8</code> (<code>1.51&times;</code>, <code>4,461 MiB</code>) &middot; Spin(4)+Taha <code>560.9</code> (<code>1.57&times;</code>, <code>4,860 MiB</code>)</span>
         </div>
       </div>
     </section>
@@ -459,9 +460,9 @@
             <table>
               <tbody>
                 <tr><td><strong>Exact SO(4) Double Cover</strong></td><td><code>spin4.py</code> &amp; <code>attention.py</code> &mdash; paired unit quaternions <code>(q<sub>L</sub>, q<sub>R</sub>) &isin; SU(2)<sub>L</sub>&times;SU(2)<sub>R</sub></code> (distinct from SE(3) dual quaternions), <code>3.33e-16</code> GPT-2 768d RoPE warm-start</td></tr>
-                <tr><td><strong>Exact Lie-Adjoint + 8K Triton + KV-Cache</strong></td><td><code>triton_kernel.py</code> &amp; <code>attention.py</code> &mdash; arbitrary-T 2-pass chunked Triton scan (<code>T&gt;2048&rarr;128K+</code>), exact <code>O(1)</code> <code>Spin4KVCache</code> (<code>&lt;1e-12</code> FP64), direct-sum hybrid <code>Spin(4)&oplus;RoPE</code> heads (<code>+32 pts</code> on 6.8&times; extrap.), &amp; live T4 124M convergence (<code>560.91</code> vs <code>557.90</code> RoPE, <code>1.51&times;</code>)</td></tr>
-                <tr><td><strong>Taha&ndash;Hertz Curvature</strong></td><td><code>geodesic_curvature_energy()</code> &mdash; cuts steps to 90% syntax ID by <code>&minus;38.8%</code> vs RoPE</td></tr>
-                <tr><td><strong>Free GPU Repro</strong></td><td>1-click <a href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb">Colab T4 GPU notebook</a> (<code>benchmarks/gpu_scaling_124m.py</code>)</td></tr>
+                <tr><td><strong>Exact Lie-Adjoint + KV-Cache + GQA</strong></td><td><code>triton_kernel.py</code> &amp; <code>attention.py</code> &mdash; chunked Triton (<code>T&gt;2048&rarr;128K+</code>), preallocated/paged <code>Spin4KVCache</code> (<code>&minus;98.3%</code> copy traffic, <code>&lt;1e-12</code> FP64; constant transport state, complete KV cache remains <code>O(T)</code>), GQA/MQA, &amp; hybrid <code>Spin(4)&oplus;RoPE</code> heads</td></tr>
+                <tr><td><strong>Honest 124M T4 GPU Costs</strong></td><td><code>B=8, T=256</code>: RoPE <code>557.90</code> PPL (<code>2,672 tok/s</code>, <code>3,912.5 MiB</code>); unreg. Spin(4) <code>574.75</code> (<code>1,768 tok/s</code>, <code>1.51&times;</code> slower, <code>4,460.9 MiB</code>); Spin(4)+Taha <code>560.91</code> (<code>1,700 tok/s</code>, <code>1.57&times;</code> slower, <code>4,859.7 MiB</code>; fused curvature is <code>1.22&times;</code> faster in v0.6.0)</td></tr>
+                <tr><td><strong>Reproducible GPU Suite</strong></td><td>1-click <a href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v060_full_systems_colab.ipynb">Colab v0.6.0 GPU notebook</a> + <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md"><code>REPRODUCIBILITY.md</code></a></td></tr>
               </tbody>
             </table>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
@@ -689,30 +690,48 @@
         <!-- BENCHMARK_CARDS_START -->
         <div class="metric-grid" id="benchMetricCards">
           <div class="metric-card teal">
-            <div class="metric-val">3.33e-16</div>
-            <div class="metric-title">GPT-2 768d Warm-Start Err</div>
-            <div class="metric-cond">FP64 max abs diff when warm-starting pretrained RoPE weights into <code>Spin4FrameTransportAttention</code>.</div>
+            <div class="metric-val">+3.2% &middot; 6.13 MiB</div>
+            <div class="metric-title">Path A Wrapper Cost (GPT-2)</div>
+            <div class="metric-cond">Live orthogonal filter adds <code>+5.29 ms</code> (<code>+3.2%</code>; Taha <code>+4.5%</code>), cuts WT2 neutral KL <code>&minus;89.5%&ndash;&minus;95.6%</code>, and preserves <code>TruthfulQA-80</code> with zero regression.</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">45.3% vs 24.8%</div>
-            <div class="metric-title">Non-Commutativity Ablation</div>
-            <div class="metric-cond">Bench 1 (<code>N=360</code>, exact <code>47,136</code> params): <code>spin4_tx</code> beats exact-param <code>abelian_so2_tx</code> by <code>1.83&times;</code> on OOD fronted clauses &amp; hits <code>85.0%</code> Depth-2.</div>
+            <div class="metric-val">&minus;98.3% Copies</div>
+            <div class="metric-title">Preallocated / Paged KV-Cache</div>
+            <div class="metric-cond">Replaces repeated <code>torch.cat</code> (<code>292.5 &rarr; 5.0 MiB</code> copied, <code>520 &rarr; 8</code> allocs, <code>&lt;1e-12</code> FP64). Transport state is constant; full KV cache remains <code>O(T)</code>.</div>
           </div>
           <div class="metric-card teal">
-            <div class="metric-val">44.7% &amp; 48.9%</div>
-            <div class="metric-title">OOD Long-Clause Exact</div>
-            <div class="metric-cond">Bench 2 (<code>N=140</code>, zero hard mask): both <code>spin4_tx</code> (<code>44.7%</code>) and <code>abelian_so2_tx</code> (<code>48.9%</code>) beat <code>RoPE</code> (<code>37.5%</code>) and <code>AbsPos</code> (<code>32.2%</code>).</div>
+            <div class="metric-val">+17.5 / +28.0 pts</div>
+            <div class="metric-title">Zero-Spike RoPE&rarr;Spin(4) Warm-Start</div>
+            <div class="metric-cond"><code>|&Delta;CE<sub>0</sub>| = 5.96e-8</code> FP32 (<code>3.33e-16</code> FP64 GPT-2 768d). Retains <code>99.0%</code> base accuracy while lifting Depth-2 nested scopes over continued RoPE.</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">43.95 vs 42.41</div>
-            <div class="metric-title">GPT-2 BPE TinyStories PPL</div>
-            <div class="metric-cond">Bench 3 (20k BPE tokens, 3 seeds): beats <code>AbsPos</code> (<code>53.36</code>, <code>&minus;17.6%</code>); <code>abelian_so2_tx</code> hits <code>42.70</code> (<code>&plusmn;0.03</code>), <code>RoPE</code> leads at <code>42.41</code>.</div>
+            <div class="metric-val">1.51&times; &ndash; 1.57&times; T4</div>
+            <div class="metric-title">Honest 124M GPU Overhead</div>
+            <div class="metric-cond">Paired at <code>B=8, T=256</code>: RoPE <code>557.9</code> (<code>3,913 MiB</code>); Spin(4) <code>574.8</code> (<code>1.51&times;</code>, <code>4,461 MiB</code>); Spin(4)+Taha <code>560.9</code> (<code>1.57&times;</code>, <code>4,860 MiB</code>).</div>
           </div>
         </div>
         <!-- BENCHMARK_CARDS_END -->
 
         <!-- BENCHMARK_DRAWERS_START -->
         <details class="tech-drawer" open>
+          <summary>v0.6.0 Systems, Memory, KV-Cache Profiling, Equal-Compute &amp; Extended Path A Evaluation (Pinned Config)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead>
+                <tr><th>Suite / Model (Pinned Config: <code>systems_eval_v060.json</code>)</th><th>Quality Metric</th><th>Throughput / Latency</th><th>Memory (RSS / Component / Copy)</th><th>Backend Disclosed</th></tr>
+              </thead>
+              <tbody>
+                <tr class="highlight"><td><strong>Path A2: GPT-2 / DistilGPT-2</strong> (<code>SciQ-150</code>, <code>PubMedQA-80</code>, <code>WT2-50</code>, <code>TruthfulQA-80</code>)</td><td>WT2 KL <strong>&minus;89.5% to &minus;95.6%</strong>; SciQ +0.6/+2.0 pts; <strong>0.0 TruthfulQA drop</strong></td><td>+5.29 ms (+3.2% Euc) / +7.41 ms (+4.5% Taha) on GPT-2</td><td><strong>6.13 MiB</strong> live subspace RAM (load RSS 503 MiB)</td><td><code>onnxruntime_cpu</code></td></tr>
+                <tr><td><strong>Path A1: Clifford Cl(N,0) Reorganizer</strong></td><td>100% recovery &amp; role-swap safety; 0% false garbage</td><td><strong>248.6 &mu;s</strong> median (508.4 &mu;s p95)</td><td>216.3 MiB process RSS</td><td><code>python_cpu</code></td></tr>
+                <tr class="highlight"><td><strong>Path B KV-Cache</strong> (<code>preallocated</code> vs <code>cat</code>, B=4, P=256, G=64, 4L GQA)</td><td>Parity <code>1.19e-6</code> FP32 (<code>&lt;1e-12</code> FP64); 8K drift <code>1.19e-7</code></td><td>Fused curvature <strong>1.22&times; faster</strong> (401.9&rarr;328.8 ms)</td><td><strong>5.0 vs 292.5 MiB copied (&minus;98.3%)</strong>; 8 vs 520 allocs; KV <code>O(T)</code></td><td><code>pytorch_cpu_fallback</code></td></tr>
+                <tr><td><strong>Path B Eq-Token vs Eq-Compute</strong> (<code>153.6k</code> TinyStories BPE, 3 seeds)</td><td>EqTok: RoPE <code>29.10</code>, Hybrid <code>29.17</code>, Spin4+Taha <code>29.29&plusmn;0.77</code><br/>EqComp (CPU): RoPE <code>29.10</code> vs Hybrid <code>75.19</code> / Spin4 <code>85.09</code></td><td>RoPE <code>8,103</code> vs Hybrid <code>3,209</code> (<code>2.53&times;</code>) / Spin4+Taha <code>2,643 tok/s</code> (<code>3.07&times;</code>)</td><td>Peak Train RSS: 357.3&ndash;404.8 MiB (124M CPU transport buf: <code>31.5 MiB</code>)</td><td><code>pytorch_cpu_fallback</code></td></tr>
+              </tbody>
+            </table>
+            <p class="meta-note"><strong>Full artifacts &amp; independent replication:</strong> <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md"><code>REPRODUCIBILITY.md</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/configs/systems_eval_v060.json"><code>systems_eval_v060.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_kvcache_profile_and_8k_drift.json"><code>v060_kvcache_profile_and_8k_drift.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_layer_vs_fullmodel_and_wrappers.json"><code>v060_layer_vs_fullmodel_and_wrappers.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_equal_token_vs_equal_compute.json"><code>v060_equal_token_vs_equal_compute.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_pathA_extended_public.json"><code>v060_pathA_extended_public.json</code></a>.</p>
+          </div>
+        </details>
+
+        <details class="tech-drawer">
           <summary>Benchmark 1 &mdash; Parameter-Matched OOD Syntax + Strict Abelian Non-Commutativity Ablation (N=360, 3 Seeds)</summary>
           <div class="drawer-body">
             <table>
@@ -766,7 +785,7 @@
           </div>
         </details>
 
-        <details class="tech-drawer" open>
+        <details class="tech-drawer">
           <summary>Benchmark W1 (v0.3.0) &mdash; Clifford Cl(N,0) Reorganizer vs. 3 Conventional Baselines (110 Multi-Category Sentences)</summary>
           <div class="drawer-body">
             <table>
@@ -784,7 +803,7 @@
           </div>
         </details>
 
-        <details class="tech-drawer" open>
+        <details class="tech-drawer">
           <summary>Benchmark W2 (v0.3.0) &mdash; Real Pretrained GPT-2 (124M, Zero Retraining) 3-Domain Closed-Loop Band-Pass &amp; Notch Filter</summary>
           <div class="drawer-body">
             <table>
@@ -801,7 +820,7 @@
           </div>
         </details>
 
-        <details class="tech-drawer" open>
+        <details class="tech-drawer">
           <summary>Benchmark T1 &amp; T2 (v0.3.1) &mdash; Zero-Oracle Subspace Tokens, Unrelated-Prose Audit &amp; Taha&ndash;Hertz Least-Curvature Spin(4)</summary>
           <div class="drawer-body">
             <table>
@@ -859,7 +878,7 @@
           </div>
         </details>
 
-        <details class="tech-drawer" open>
+        <details class="tech-drawer">
           <summary>Milestone 5B (v0.5.0) &mdash; Real Public Enterprise Benchmarks (SciQ, PubMedQA &amp; WikiText-2; Zero Retraining)</summary>
           <div class="drawer-body">
             <table>
@@ -877,7 +896,7 @@
           </div>
         </details>
 
-        <details class="tech-drawer" open>
+        <details class="tech-drawer">
           <summary>Milestone 4A (v0.4.0) &mdash; Zero-Oracle LOO Fisher LDA Topic Gate on Real GPT-2 (124M, &minus;85% to &minus;92% Unrelated KL)</summary>
           <div class="drawer-body">
             <table>
@@ -897,7 +916,7 @@
           </div>
         </details>
 
-        <details class="tech-drawer" open>
+        <details class="tech-drawer">
           <summary>Milestone 4B (v0.4.0) &mdash; BLiMP / SyntaxGym Linguistic Suite + ALiBi Baseline (3 Seeds, Strict Parameter Parity)</summary>
           <div class="drawer-body">
             <table>
@@ -931,7 +950,7 @@
                 <tr><td><code>spin4_tx</code> (124.00M, unregularized Spin(4))</td><td>58,222.3</td><td>754.78</td><td>633.03</td><td>574.75 (6.3539)</td><td>1,768.0 tok/s (1.51&times;) / 4,460.9 MB</td></tr>
               </tbody>
             </table>
-            <p class="meta-note"><strong>Verified Triton &amp; Warm-Start Invariants:</strong> Live Tesla T4 Triton FP32 parity: <code>1.76e-06</code> (fwd Q) / <code>1.72e-05</code> (bwd gen) / <code>1.67e-06</code> (bwd Q); exact FP64 Lie-adjoint backward parity: <code>1.24e-14</code> (<code>gen</code>) / <code>8.88e-16</code> (<code>Q,K</code>); GPT-2 768d warm-start fidelity: <code>3.33e-16</code>. <strong>Honest 124M finding:</strong> Taha&ndash;Hertz geodesic curvature improves <code>Spin(4)</code> at every checkpoint (<code>574.75 &rarr; 560.91</code>, beating RoPE through step 300 and finishing within <code>0.0054</code> nats of RoPE), while <code>ALiBi</code> leads early single-epoch local convergence (<code>500.83</code>). Keeping cumulative Lie frames in FP32 guarantees zero-overflow AMP training at <code>1.51&times;</code> RoPE (<code>+14.0%</code> VRAM). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_124m_benchmarks.json"><code>gpu_124m_benchmarks.json</code></a>.</p>
+            <p class="meta-note"><strong>Verified Triton &amp; Warm-Start Invariants:</strong> Live Tesla T4 Triton FP32 parity: <code>1.76e-06</code> (fwd Q) / <code>1.72e-05</code> (bwd gen) / <code>1.67e-06</code> (bwd Q), <code>7.16&times;</code> slower in isolated single-layer timing (<code>17.43 ms</code> vs <code>2.44 ms</code> RoPE); exact FP64 Lie-adjoint backward parity: <code>1.24e-14</code> (<code>gen</code>) / <code>8.88e-16</code> (<code>Q,K</code>); GPT-2 768d warm-start fidelity: <code>3.33e-16</code>. <strong>Honest 124M paired costs:</strong> <code>rope_tx</code> <code>557.90</code> PPL at <code>2,672.1 tok/s</code> (<code>1.00&times;</code>, <code>3,912.5 MiB</code>); unregularized <code>spin4_tx</code> <code>574.75</code> PPL at <code>1,768.0 tok/s</code> (<code>1.51&times;</code> slower / <code>&minus;33.8%</code>, <code>4,460.9 MiB</code> / <code>+14.0%</code>); and <code>spin4_taha_curv</code> <code>560.91</code> PPL at <code>1,699.5 tok/s</code> (<code>1.57&times;</code> slower / <code>&minus;36.4%</code>, <code>4,859.7 MiB</code> / <code>+24.2%</code> under the v0.4.0 separate curvature pass, now fused <code>1.22&times;</code> faster in v0.6.0). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_124m_benchmarks.json"><code>gpu_124m_benchmarks.json</code></a>.</p>
           </div>
         </details>
         <!-- BENCHMARK_DRAWERS_END -->
@@ -1018,7 +1037,7 @@
 
   <script>
     // =========================================================================
-    // 1. EXACT SPIN(4) DUAL-QUATERNION ALGEBRA ENGINE (REAL CLIENT-SIDE MATH)
+    // 1. EXACT SPIN(4) PAIRED UNIT-QUATERNION ALGEBRA ENGINE (REAL CLIENT-SIDE MATH)
     // =========================================================================
     function quatMul(a, b) {
       return [
