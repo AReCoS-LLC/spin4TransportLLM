@@ -23,7 +23,7 @@ Backward Pass (Exact SU(2) Lie-Algebra Adjoint Theorem):
 
 from __future__ import annotations
 
-from typing import Tuple
+from typing import Dict, Tuple
 
 import torch
 
@@ -620,6 +620,30 @@ def _adjoint_backward_torch(
 
 CHUNK_BLOCK_T = 512
 
+_LAST_DISPATCH_BACKEND: Dict[str, str] = {"forward": "uncalled", "backward": "uncalled"}
+
+
+def resolve_spin4_backend(
+    gen: torch.Tensor,
+    *,
+    backward: bool = False,
+    grad_U_is_none: bool = True,
+) -> str:
+    """Return exact execution backend name ('triton_single_block_sram', 'triton_chunked_512',
+    'pytorch_cuda_fallback', or 'pytorch_cpu_fallback') without ever obscuring fallback paths.
+    """
+    if not gen.is_cuda:
+        return "pytorch_cpu_fallback"
+    if not HAS_TRITON or (backward and not grad_U_is_none):
+        return "pytorch_cuda_fallback"
+    T = int(gen.shape[-2])
+    return "triton_single_block_sram" if T <= 2048 else "triton_chunked_512"
+
+
+def get_last_dispatch_backend() -> Dict[str, str]:
+    """Return the exact backend dispatched on the most recent forward & backward transport calls."""
+    return dict(_LAST_DISPATCH_BACKEND)
+
 
 def _chunked_forward_torch_ref(
     gen: torch.Tensor,
@@ -669,7 +693,9 @@ class Spin4TransportFunction(torch.autograd.Function):
 
     @staticmethod
     def forward(ctx, gen: torch.Tensor, q4: torch.Tensor, k4: torch.Tensor):
-        use_triton = HAS_TRITON and gen.is_cuda
+        backend = resolve_spin4_backend(gen, backward=False)
+        _LAST_DISPATCH_BACKEND["forward"] = backend
+        use_triton = backend.startswith("triton_")
         if use_triton:
             orig_shape = q4.shape
             T = orig_shape[-2]
@@ -735,12 +761,13 @@ class Spin4TransportFunction(torch.autograd.Function):
         else:
             grad_k_rot = grad_k_rot.to(dtype=k4.dtype)
 
-        use_triton_bwd = (
-            HAS_TRITON
-            and gen.is_cuda
-            and grad_U_l is None
-            and grad_U_r is None
+        backend = resolve_spin4_backend(
+            gen,
+            backward=True,
+            grad_U_is_none=(grad_U_l is None and grad_U_r is None),
         )
+        _LAST_DISPATCH_BACKEND["backward"] = backend
+        use_triton_bwd = backend.startswith("triton_")
         if use_triton_bwd:
             orig_shape = q4.shape
             T = orig_shape[-2]

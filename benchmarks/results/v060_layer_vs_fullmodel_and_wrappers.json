@@ -1,0 +1,691 @@
+{
+  "benchmark": "v0.6.0 Separated Path A Wrapper Overhead vs Path B Isolated Transport, Single Layer, and Complete 124M Model",
+  "schema_version": "0.6.0",
+  "config_path": "benchmarks/configs/systems_eval_v060.json",
+  "config": {
+    "d_model": 768,
+    "n_heads": 12,
+    "n_layers": 12,
+    "d_ff": 3072,
+    "bivector_rank": 16,
+    "batch_size": 2,
+    "seq_len": 128,
+    "warmup_trials": 2,
+    "timed_trials": 5,
+    "variants": [
+      "rope_tx",
+      "alibi_tx",
+      "abelian_so2_tx",
+      "spin4_tx",
+      "spin4_taha_curv",
+      "hybrid_spin4_rope"
+    ]
+  },
+  "environment": {
+    "timestamp_utc": "2026-12-25T22:06:25Z",
+    "git_commit": "415a3a2b77b817b492767618c31ec4dda9fac283",
+    "git_dirty": true,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.2",
+    "cpu_processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "cpu_count_logical": 8,
+    "torch_num_threads": 1,
+    "torch_version": "2.16.0+cpu",
+    "numpy_version": "2.5.1",
+    "triton_version": null,
+    "onnxruntime_version": "1.30.0",
+    "cuda_available": false,
+    "cuda_version": null,
+    "gpu_name": null,
+    "gpu_total_vram_mib": null,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "device": "cpu",
+  "pathA_wrappers_incremental_overhead": {
+    "pathA1_clifford_reorganizer": {
+      "latency_ms": {
+        "n_trials": 600,
+        "median_ms": 0.2486,
+        "mean_ms": 0.5703,
+        "std_ms": 4.468,
+        "p95_ms": 0.5084,
+        "min_ms": 0.0736,
+        "max_ms": 105.4615
+      },
+      "median_us": 248.6,
+      "p95_us": 508.4,
+      "resources": {
+        "phase": "pathA_reorganizer",
+        "wall_s": 0.3432,
+        "start_tree_rss_mib": 215.91,
+        "end_tree_rss_mib": 216.31,
+        "phase_peak_tree_rss_mib": 216.31,
+        "os_lifetime_peak_rss_mib": 216.97,
+        "max_worker_processes": 0,
+        "cuda_memory_mib": null
+      }
+    },
+    "pathA2_subspace_filters_incremental": {
+      "Xenova/gpt2": {
+        "vocab_size": 50257,
+        "subspace_ram_mib": 6.135,
+        "base_decode_step_ms": {
+          "n_trials": 15,
+          "median_ms": 164.0342,
+          "mean_ms": 167.4745,
+          "std_ms": 32.8771,
+          "p95_ms": 223.8337,
+          "min_ms": 114.5736,
+          "max_ms": 237.0847
+        },
+        "euclidean_closed_loop_incremental_ms": {
+          "n_trials": 15,
+          "median_ms": 5.2864,
+          "mean_ms": 7.8005,
+          "std_ms": 6.8826,
+          "p95_ms": 19.2868,
+          "min_ms": 4.151,
+          "max_ms": 31.842
+        },
+        "euclidean_overhead_pct_of_base_step": 3.22,
+        "taha_gauss_incremental_ms": {
+          "n_trials": 15,
+          "median_ms": 7.406,
+          "mean_ms": 9.1089,
+          "std_ms": 5.9683,
+          "p95_ms": 17.9792,
+          "min_ms": 4.413,
+          "max_ms": 29.9525
+        },
+        "taha_gauss_overhead_pct_of_base_step": 4.51,
+        "loading_resources": {
+          "phase": "pathA_load_gpt2",
+          "wall_s": 13.4365,
+          "start_tree_rss_mib": 219.18,
+          "end_tree_rss_mib": 422.57,
+          "phase_peak_tree_rss_mib": 422.58,
+          "os_lifetime_peak_rss_mib": 456.66,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "fitting_resources": {
+          "phase": "pathA_fit_gpt2",
+          "wall_s": 2.9004,
+          "start_tree_rss_mib": 422.57,
+          "end_tree_rss_mib": 613.8,
+          "phase_peak_tree_rss_mib": 626.31,
+          "os_lifetime_peak_rss_mib": 630.69,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        }
+      },
+      "Xenova/distilgpt2": {
+        "vocab_size": 50257,
+        "subspace_ram_mib": 6.135,
+        "base_decode_step_ms": {
+          "n_trials": 15,
+          "median_ms": 107.9536,
+          "mean_ms": 112.4064,
+          "std_ms": 14.6146,
+          "p95_ms": 137.0676,
+          "min_ms": 90.9982,
+          "max_ms": 151.6702
+        },
+        "euclidean_closed_loop_incremental_ms": {
+          "n_trials": 15,
+          "median_ms": 4.6148,
+          "mean_ms": 4.9824,
+          "std_ms": 1.0466,
+          "p95_ms": 6.5281,
+          "min_ms": 3.7141,
+          "max_ms": 8.3707
+        },
+        "euclidean_overhead_pct_of_base_step": 4.27,
+        "taha_gauss_incremental_ms": {
+          "n_trials": 15,
+          "median_ms": 5.5461,
+          "mean_ms": 6.2357,
+          "std_ms": 2.3072,
+          "p95_ms": 9.5987,
+          "min_ms": 4.7161,
+          "max_ms": 14.373
+        },
+        "taha_gauss_overhead_pct_of_base_step": 5.14,
+        "loading_resources": {
+          "phase": "pathA_load_distilgpt2",
+          "wall_s": 4.5032,
+          "start_tree_rss_mib": 615.41,
+          "end_tree_rss_mib": 406.05,
+          "phase_peak_tree_rss_mib": 615.43,
+          "os_lifetime_peak_rss_mib": 778.11,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "fitting_resources": {
+          "phase": "pathA_fit_distilgpt2",
+          "wall_s": 2.9479,
+          "start_tree_rss_mib": 406.05,
+          "end_tree_rss_mib": 576.08,
+          "phase_peak_tree_rss_mib": 599.39,
+          "os_lifetime_peak_rss_mib": 778.11,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        }
+      }
+    }
+  },
+  "pathB_attention_isolated_vs_complete_124m": {
+    "isolated_transport": {
+      "shape": {
+        "B": 2,
+        "H": 12,
+        "T": 128,
+        "head_dim": 64
+      },
+      "rope_so2": {
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 19.8532,
+          "mean_ms": 18.1717,
+          "std_ms": 3.0172,
+          "p95_ms": 20.96,
+          "min_ms": 13.5057,
+          "max_ms": 21.0032
+        },
+        "slowdown_vs_rope_x": 1.0,
+        "backend": "pytorch_rope_so2"
+      },
+      "spin4_full": {
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 430.9688,
+          "mean_ms": 455.9092,
+          "std_ms": 57.8354,
+          "p95_ms": 544.7076,
+          "min_ms": 413.9647,
+          "max_ms": 569.6328
+        },
+        "slowdown_vs_rope_x": 21.71,
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        }
+      },
+      "hybrid_spin4_rope": {
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 184.3217,
+          "mean_ms": 186.7551,
+          "std_ms": 20.6403,
+          "p95_ms": 217.0977,
+          "min_ms": 163.7357,
+          "max_ms": 224.5954
+        },
+        "slowdown_vs_rope_x": 9.28,
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        }
+      }
+    },
+    "isolated_single_layer": {
+      "rope_tx": {
+        "params": 7084800,
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 445.2935,
+          "mean_ms": 501.0338,
+          "std_ms": 90.9533,
+          "p95_ms": 638.5282,
+          "min_ms": 423.3215,
+          "max_ms": 663.5846
+        },
+        "backend": {
+          "forward": "pytorch_rope_tx",
+          "backward": "pytorch_rope_tx"
+        },
+        "slowdown_vs_rope_x": 1.0
+      },
+      "alibi_tx": {
+        "params": 7084800,
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 491.0374,
+          "mean_ms": 487.0954,
+          "std_ms": 67.1653,
+          "p95_ms": 565.5166,
+          "min_ms": 371.4066,
+          "max_ms": 581.7696
+        },
+        "backend": {
+          "forward": "pytorch_alibi_tx",
+          "backward": "pytorch_alibi_tx"
+        },
+        "slowdown_vs_rope_x": 1.103
+      },
+      "abelian_so2_tx": {
+        "params": 7116672,
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 763.9003,
+          "mean_ms": 798.4501,
+          "std_ms": 80.9465,
+          "p95_ms": 921.663,
+          "min_ms": 720.0078,
+          "max_ms": 949.9215
+        },
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "slowdown_vs_rope_x": 1.715
+      },
+      "spin4_tx": {
+        "params": 7116672,
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 1797.6722,
+          "mean_ms": 3316.7648,
+          "std_ms": 3698.3745,
+          "p95_ms": 8992.2558,
+          "min_ms": 628.4192,
+          "max_ms": 10576.0839
+        },
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "slowdown_vs_rope_x": 4.037
+      },
+      "spin4_taha_curv": {
+        "params": 7116672,
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 1315.9591,
+          "mean_ms": 1351.98,
+          "std_ms": 198.5493,
+          "p95_ms": 1639.5985,
+          "min_ms": 1113.363,
+          "max_ms": 1717.9104
+        },
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "slowdown_vs_rope_x": 2.955
+      },
+      "hybrid_spin4_rope": {
+        "params": 7106880,
+        "latency": {
+          "n_trials": 5,
+          "median_ms": 1121.5943,
+          "mean_ms": 1192.9053,
+          "std_ms": 437.7995,
+          "p95_ms": 1833.7545,
+          "min_ms": 754.6665,
+          "max_ms": 1960.2432
+        },
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "slowdown_vs_rope_x": 2.519
+      }
+    },
+    "complete_124m_model": {
+      "rope_tx": {
+        "params": 123616512,
+        "step_latency_ms": {
+          "n_trials": 5,
+          "median_ms": 10603.8497,
+          "mean_ms": 10350.2086,
+          "std_ms": 1368.8505,
+          "p95_ms": 11973.4002,
+          "min_ms": 8419.908,
+          "max_ms": 12111.95
+        },
+        "train_tok_per_s": 24.1,
+        "backend": {
+          "forward": "pytorch_rope_tx",
+          "backward": "pytorch_rope_tx"
+        },
+        "loading_resources": {
+          "phase": "load_124m_rope_tx",
+          "wall_s": 30.1312,
+          "start_tree_rss_mib": 314.06,
+          "end_tree_rss_mib": 821.46,
+          "phase_peak_tree_rss_mib": 893.93,
+          "os_lifetime_peak_rss_mib": 894.67,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "training_resources": {
+          "phase": "train_124m_rope_tx",
+          "wall_s": 51.7511,
+          "start_tree_rss_mib": 2059.43,
+          "end_tree_rss_mib": 2195.99,
+          "phase_peak_tree_rss_mib": 2339.86,
+          "os_lifetime_peak_rss_mib": 2417.03,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "memory_component_breakdown_mib": {
+          "weights_and_buffers_mib": 471.56,
+          "gradients_mib": 471.56,
+          "optimizer_states_mib": 943.12,
+          "transport_buffers_and_state_mib": 0.0,
+          "kv_cache_allocated_mib": 0.0,
+          "kv_cache_active_mib": 0.0,
+          "activations_and_workspace_est_mib": null,
+          "peak_total_allocated_mib": null
+        },
+        "deployment_cost": {
+          "hours_per_1m_tokens": 11.505913,
+          "usd_per_1m_tokens": {
+            "cpu_4vcpu_ref_0.16_hr": 1.8409,
+            "nvidia_t4_ref_0.35_hr": 4.0271,
+            "nvidia_l4_ref_0.80_hr": 9.2047,
+            "nvidia_a100_80gb_ref_2.20_hr": 25.313
+          }
+        },
+        "slowdown_vs_rope_x": 1.0,
+        "throughput_delta_vs_rope_pct": 0.0
+      },
+      "alibi_tx": {
+        "params": 123616512,
+        "step_latency_ms": {
+          "n_trials": 5,
+          "median_ms": 7698.976,
+          "mean_ms": 7917.5303,
+          "std_ms": 665.3067,
+          "p95_ms": 8932.5337,
+          "min_ms": 7434.2716,
+          "max_ms": 9220.312
+        },
+        "train_tok_per_s": 33.3,
+        "backend": {
+          "forward": "pytorch_alibi_tx",
+          "backward": "pytorch_alibi_tx"
+        },
+        "loading_resources": {
+          "phase": "load_124m_alibi_tx",
+          "wall_s": 8.1702,
+          "start_tree_rss_mib": 481.66,
+          "end_tree_rss_mib": 650.45,
+          "phase_peak_tree_rss_mib": 947.6,
+          "os_lifetime_peak_rss_mib": 2417.03,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "training_resources": {
+          "phase": "train_124m_alibi_tx",
+          "wall_s": 39.5877,
+          "start_tree_rss_mib": 2176.59,
+          "end_tree_rss_mib": 2158.71,
+          "phase_peak_tree_rss_mib": 2459.61,
+          "os_lifetime_peak_rss_mib": 2460.35,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "memory_component_breakdown_mib": {
+          "weights_and_buffers_mib": 471.56,
+          "gradients_mib": 471.56,
+          "optimizer_states_mib": 943.12,
+          "transport_buffers_and_state_mib": 0.0,
+          "kv_cache_allocated_mib": 0.0,
+          "kv_cache_active_mib": 0.0,
+          "activations_and_workspace_est_mib": null,
+          "peak_total_allocated_mib": null
+        },
+        "deployment_cost": {
+          "hours_per_1m_tokens": 8.353924,
+          "usd_per_1m_tokens": {
+            "cpu_4vcpu_ref_0.16_hr": 1.3366,
+            "nvidia_t4_ref_0.35_hr": 2.9239,
+            "nvidia_l4_ref_0.80_hr": 6.6831,
+            "nvidia_a100_80gb_ref_2.20_hr": 18.3786
+          }
+        },
+        "slowdown_vs_rope_x": 0.724,
+        "throughput_delta_vs_rope_pct": 38.17
+      },
+      "abelian_so2_tx": {
+        "params": 123998976,
+        "step_latency_ms": {
+          "n_trials": 5,
+          "median_ms": 12881.0858,
+          "mean_ms": 13240.8326,
+          "std_ms": 1020.209,
+          "p95_ms": 14472.718,
+          "min_ms": 11745.6992,
+          "max_ms": 14532.3981
+        },
+        "train_tok_per_s": 19.9,
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "loading_resources": {
+          "phase": "load_124m_abelian_so2_tx",
+          "wall_s": 8.5461,
+          "start_tree_rss_mib": 1813.37,
+          "end_tree_rss_mib": 806.18,
+          "phase_peak_tree_rss_mib": 1822.6,
+          "os_lifetime_peak_rss_mib": 2460.35,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "training_resources": {
+          "phase": "train_124m_abelian_so2_tx",
+          "wall_s": 66.2042,
+          "start_tree_rss_mib": 2204.29,
+          "end_tree_rss_mib": 2195.97,
+          "phase_peak_tree_rss_mib": 2491.11,
+          "os_lifetime_peak_rss_mib": 2491.83,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "memory_component_breakdown_mib": {
+          "weights_and_buffers_mib": 473.019,
+          "gradients_mib": 473.019,
+          "optimizer_states_mib": 946.038,
+          "transport_buffers_and_state_mib": 31.5,
+          "kv_cache_allocated_mib": 0.0,
+          "kv_cache_active_mib": 0.0,
+          "activations_and_workspace_est_mib": null,
+          "peak_total_allocated_mib": null
+        },
+        "deployment_cost": {
+          "hours_per_1m_tokens": 13.976873,
+          "usd_per_1m_tokens": {
+            "cpu_4vcpu_ref_0.16_hr": 2.2363,
+            "nvidia_t4_ref_0.35_hr": 4.8919,
+            "nvidia_l4_ref_0.80_hr": 11.1815,
+            "nvidia_a100_80gb_ref_2.20_hr": 30.7491
+          }
+        },
+        "slowdown_vs_rope_x": 1.211,
+        "throughput_delta_vs_rope_pct": -17.43
+      },
+      "spin4_tx": {
+        "params": 123998976,
+        "step_latency_ms": {
+          "n_trials": 5,
+          "median_ms": 13438.4184,
+          "mean_ms": 13526.3489,
+          "std_ms": 1074.4356,
+          "p95_ms": 14924.3697,
+          "min_ms": 12152.9808,
+          "max_ms": 15067.2847
+        },
+        "train_tok_per_s": 19.0,
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "loading_resources": {
+          "phase": "load_124m_spin4_tx",
+          "wall_s": 7.5918,
+          "start_tree_rss_mib": 1924.74,
+          "end_tree_rss_mib": 968.53,
+          "phase_peak_tree_rss_mib": 2031.25,
+          "os_lifetime_peak_rss_mib": 2491.83,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "training_resources": {
+          "phase": "train_124m_spin4_tx",
+          "wall_s": 67.6318,
+          "start_tree_rss_mib": 2216.14,
+          "end_tree_rss_mib": 2218.54,
+          "phase_peak_tree_rss_mib": 2500.43,
+          "os_lifetime_peak_rss_mib": 2501.16,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "memory_component_breakdown_mib": {
+          "weights_and_buffers_mib": 473.019,
+          "gradients_mib": 473.019,
+          "optimizer_states_mib": 946.038,
+          "transport_buffers_and_state_mib": 31.5,
+          "kv_cache_allocated_mib": 0.0,
+          "kv_cache_active_mib": 0.0,
+          "activations_and_workspace_est_mib": null,
+          "peak_total_allocated_mib": null
+        },
+        "deployment_cost": {
+          "hours_per_1m_tokens": 14.581617,
+          "usd_per_1m_tokens": {
+            "cpu_4vcpu_ref_0.16_hr": 2.3331,
+            "nvidia_t4_ref_0.35_hr": 5.1036,
+            "nvidia_l4_ref_0.80_hr": 11.6653,
+            "nvidia_a100_80gb_ref_2.20_hr": 32.0796
+          }
+        },
+        "slowdown_vs_rope_x": 1.268,
+        "throughput_delta_vs_rope_pct": -21.16
+      },
+      "spin4_taha_curv": {
+        "params": 123998976,
+        "step_latency_ms": {
+          "n_trials": 5,
+          "median_ms": 12631.8256,
+          "mean_ms": 12838.1232,
+          "std_ms": 937.3301,
+          "p95_ms": 13986.3097,
+          "min_ms": 11678.4583,
+          "max_ms": 14030.1484
+        },
+        "train_tok_per_s": 20.3,
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "loading_resources": {
+          "phase": "load_124m_spin4_taha_curv",
+          "wall_s": 7.3772,
+          "start_tree_rss_mib": 1870.45,
+          "end_tree_rss_mib": 670.04,
+          "phase_peak_tree_rss_mib": 1870.48,
+          "os_lifetime_peak_rss_mib": 2501.16,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "training_resources": {
+          "phase": "train_124m_spin4_taha_curv",
+          "wall_s": 64.1907,
+          "start_tree_rss_mib": 2234.58,
+          "end_tree_rss_mib": 2228.66,
+          "phase_peak_tree_rss_mib": 2510.69,
+          "os_lifetime_peak_rss_mib": 2514.25,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "memory_component_breakdown_mib": {
+          "weights_and_buffers_mib": 473.019,
+          "gradients_mib": 473.019,
+          "optimizer_states_mib": 946.038,
+          "transport_buffers_and_state_mib": 31.5,
+          "kv_cache_allocated_mib": 0.0,
+          "kv_cache_active_mib": 0.0,
+          "activations_and_workspace_est_mib": null,
+          "peak_total_allocated_mib": null
+        },
+        "deployment_cost": {
+          "hours_per_1m_tokens": 13.706408,
+          "usd_per_1m_tokens": {
+            "cpu_4vcpu_ref_0.16_hr": 2.193,
+            "nvidia_t4_ref_0.35_hr": 4.7972,
+            "nvidia_l4_ref_0.80_hr": 10.9651,
+            "nvidia_a100_80gb_ref_2.20_hr": 30.1541
+          }
+        },
+        "slowdown_vs_rope_x": 1.187,
+        "throughput_delta_vs_rope_pct": -15.77
+      },
+      "hybrid_spin4_rope": {
+        "params": 123881472,
+        "step_latency_ms": {
+          "n_trials": 5,
+          "median_ms": 9251.0261,
+          "mean_ms": 9494.9256,
+          "std_ms": 486.4698,
+          "p95_ms": 10244.6268,
+          "min_ms": 9139.3743,
+          "max_ms": 10449.3179
+        },
+        "train_tok_per_s": 27.7,
+        "backend": {
+          "forward": "pytorch_cpu_fallback",
+          "backward": "pytorch_cpu_fallback"
+        },
+        "loading_resources": {
+          "phase": "load_124m_hybrid_spin4_rope",
+          "wall_s": 6.1629,
+          "start_tree_rss_mib": 500.61,
+          "end_tree_rss_mib": 675.58,
+          "phase_peak_tree_rss_mib": 970.25,
+          "os_lifetime_peak_rss_mib": 2514.25,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "training_resources": {
+          "phase": "train_124m_hybrid_spin4_rope",
+          "wall_s": 47.4747,
+          "start_tree_rss_mib": 2214.07,
+          "end_tree_rss_mib": 2215.95,
+          "phase_peak_tree_rss_mib": 2504.27,
+          "os_lifetime_peak_rss_mib": 2521.45,
+          "max_worker_processes": 0,
+          "cuda_memory_mib": null
+        },
+        "memory_component_breakdown_mib": {
+          "weights_and_buffers_mib": 472.571,
+          "gradients_mib": 472.57,
+          "optimizer_states_mib": 945.141,
+          "transport_buffers_and_state_mib": 15.75,
+          "kv_cache_allocated_mib": 0.0,
+          "kv_cache_active_mib": 0.0,
+          "activations_and_workspace_est_mib": null,
+          "peak_total_allocated_mib": null
+        },
+        "deployment_cost": {
+          "hours_per_1m_tokens": 10.038006,
+          "usd_per_1m_tokens": {
+            "cpu_4vcpu_ref_0.16_hr": 1.6061,
+            "nvidia_t4_ref_0.35_hr": 3.5133,
+            "nvidia_l4_ref_0.80_hr": 8.0304,
+            "nvidia_a100_80gb_ref_2.20_hr": 22.0836
+          }
+        },
+        "slowdown_vs_rope_x": 0.87,
+        "throughput_delta_vs_rope_pct": 14.94
+      }
+    }
+  },
+  "total_wall_s": 655.76
+}

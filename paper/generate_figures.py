@@ -473,8 +473,8 @@ def make_fig8_public_qa_pathA(pq: dict) -> None:
     ax1.bar(x + 0.5 * w, cg_wt, w, color=AMBER, label="Causal-Gated (lam=4.5)")
     bnw = ax1.bar(x + 1.5 * w, nw_wt, w, color=TEAL, label="Newton + Causal-Gated")
     for b, v in zip(bnw, nw_wt):
-        ax1.text(b.get_x() + b.get_width() / 2, v + 2.5, f"{v:.1f}", ha="center", va="bottom",
-                 fontsize=7.2, fontweight="bold", color=TEAL)
+        ax1.text(b.get_x() + b.get_width() / 2 + 0.03, v + 3.0, f"{v:.1f}", ha="center", va="bottom",
+                 fontsize=6.5, fontweight="bold", color=TEAL)
     ax1.set_xticks(x)
     ax1.set_xticklabels(groups)
     ax1.set_ylim(80, 225)
@@ -513,12 +513,164 @@ def make_fig8_public_qa_pathA(pq: dict) -> None:
     plt.close(fig)
 
 
+def make_fig9_pareto_quality_vs_cost(gpu: dict, eqc: dict) -> None:
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.15))
+
+    # Panel (a): 124M Tesla T4 GPU Quality vs Peak Allocated VRAM (paired with exact own tok/s & slowdown)
+    g_res = gpu["results"]
+    rope_tps = g_res["rope_tx"]["curve"][-1]["tok_per_s"]
+    g_specs = [
+        ("alibi_tx", "ALiBi", "#6366F1", "s", (12, -8)),
+        ("rope_tx", "RoPE (1.00x)", AMBER, "o", (12, 8)),
+        ("abelian_so2_tx", "Abelian SO(2)", SLATE, "^", (-62, -30)),
+        ("spin4_taha_curv", "Spin(4)+Taha", TEAL, "D", (-82, -62)),
+        ("spin4_tx", "Spin(4) Unreg.", CRIMSON, "v", (-76, 18)),
+    ]
+    pts_a = []
+    for vk, lbl, col, mk, offset in g_specs:
+        last = g_res[vk]["curve"][-1]
+        vram = float(last["peak_vram_mb"])
+        ppl = float(last["val_ppl"])
+        tps = float(last["tok_per_s"])
+        sd = rope_tps / max(tps, 1e-6)
+        pts_a.append((vram, ppl, lbl))
+        ax1.scatter([vram], [ppl], s=78, color=col, marker=mk, zorder=5, edgecolors="#0F172A", linewidths=0.7)
+        tag = f"{lbl}\n{ppl:.1f} PPL | {tps:,.0f} tok/s ({sd:.2f}x)"
+        ax1.annotate(
+            tag,
+            xy=(vram, ppl),
+            xytext=offset,
+            textcoords="offset points",
+            fontsize=7.0,
+            fontweight="bold" if vk in ("rope_tx", "spin4_taha_curv") else "normal",
+            color="#0F172A",
+            bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=col, alpha=0.92, lw=0.75),
+            arrowprops=dict(arrowstyle="-", color=col, lw=0.8),
+        )
+    # Draw lower-left Pareto frontier (VRAM vs PPL: lower-left is better)
+    pts_sorted = sorted(pts_a, key=lambda t: t[0])
+    pareto_x, pareto_y = [], []
+    best_y = float("inf")
+    for vx, vy, _ in pts_sorted:
+        if vy < best_y:
+            pareto_x.append(vx)
+            pareto_y.append(vy)
+            best_y = vy
+    if len(pareto_x) >= 2:
+        ax1.plot(pareto_x, pareto_y, linestyle="--", color="#94A3B8", linewidth=1.0, zorder=2, label="VRAM-PPL frontier")
+    ax1.set_xlim(3720, 5140)
+    ax1.set_ylim(478, 616)
+    ax1.set_xlabel("Peak Allocated GPU Memory (MiB, Tesla T4 B=8, T=256)")
+    ax1.set_ylabel("124M WikiText-2 Validation PPL (lower = better)")
+    ax1.set_title("(a) 124M GPU Pareto: Quality vs. VRAM & Throughput", fontsize=9.3)
+    ax1.grid(True, linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax1.set_axisbelow(True)
+
+    # Panel (b): Multi-Seed Extended TinyStories — Equal-Token vs Equal-Compute Quality vs Runtime Throughput
+    mods = eqc["models"]
+    m_specs = [
+        ("alibi_tx", "ALiBi", "#6366F1", "s"),
+        ("rope_tx", "RoPE", AMBER, "o"),
+        ("hybrid_spin4_rope", "Hybrid", NAVY, "P"),
+        ("spin4_tx", "Spin(4)", CRIMSON, "v"),
+        ("spin4_taha_curv", "Spin(4)+Taha", TEAL, "D"),
+        ("abelian_so2_tx", "Abelian", SLATE, "^"),
+    ]
+    xs = np.arange(len(m_specs))
+    w = 0.34
+    et_vals = [mods[m]["equal_token_val_ppl_mean"] for m, _, _, _ in m_specs]
+    et_errs = [mods[m]["equal_token_val_ppl_std"] for m, _, _, _ in m_specs]
+    ec_vals = [mods[m]["equal_compute_val_ppl_mean"] for m, _, _, _ in m_specs]
+    ec_errs = [mods[m]["equal_compute_val_ppl_std"] for m, _, _, _ in m_specs]
+    tps_lbls = [f"{lbl}\n({mods[m]['pure_train_tok_per_s_mean']/1000:.1f}k tok/s)" for m, lbl, _, _ in m_specs]
+
+    b1 = ax2.bar(xs - w / 2, et_vals, w, yerr=et_errs, capsize=2.2, color=TEAL, label="Equal-Token Val PPL (153.6k tok)", error_kw={"lw": 0.8})
+    b2 = ax2.bar(xs + w / 2, ec_vals, w, yerr=ec_errs, capsize=2.2, color=AMBER, label="Equal-Compute Val PPL (<= RoPE wall-clock)", error_kw={"lw": 0.8})
+    top_y = max(max(v + e for v, e in zip(et_vals, et_errs)), max(v + e for v, e in zip(ec_vals, ec_errs)))
+    for b, v, e in zip(b1, et_vals, et_errs):
+        ax2.text(b.get_x() + b.get_width() / 2, v + e + top_y * 0.015, f"{v:.1f}", ha="center", va="bottom", fontsize=6.9, fontweight="bold", color=TEAL)
+    for b, v, e in zip(b2, ec_vals, ec_errs):
+        ax2.text(b.get_x() + b.get_width() / 2, v + e + top_y * 0.015, f"{v:.1f}", ha="center", va="bottom", fontsize=6.9, fontweight="bold", color="#9A3412")
+    ax2.set_xticks(xs)
+    ax2.set_xticklabels(tps_lbls, fontsize=7.2)
+    ax2.set_ylim(0, top_y * 1.28)
+    ax2.set_ylabel("TinyStories BPE Validation PPL (3 Seeds, lower = better)")
+    ax2.set_title("(b) Equal-Token vs. Equal-Compute Quality (CPU Fallback)", fontsize=9.3)
+    ax2.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax2.set_axisbelow(True)
+    ax2.legend(loc="upper left", frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.2)
+
+    fig.tight_layout()
+    fig.savefig(OUT / "fig9_v060_pareto_quality_vs_cost.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
+def make_fig10_kvcache_and_drift(kv: dict) -> None:
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 3.95))
+
+    # Panel (a): KV-Cache Copy Traffic & Allocations (cat vs preallocated vs paged)
+    kvc = kv["profiling"]["kv_cache_storage_comparison"]
+    modes = [("cat", "Legacy\ntorch.cat"), ("preallocated", "Preallocated\n(v0.6 Default)"), ("paged", "Block-Paged\n(Online Softmax)")]
+    x = np.arange(len(modes))
+    copies = [kvc[m]["total_kv_bytes_copied_mib"] for m, _ in modes]
+    allocs = [kvc[m]["total_kv_allocations_across_layers"] for m, _ in modes]
+    w = 0.34
+    bc = ax1.bar(x - w / 2, copies, w, color=[CRIMSON, TEAL, NAVY], label="Total Bytes Copied (MiB)")
+    ba = ax1.bar(x + w / 2, allocs, w, color=["#FCA5A5", "#99F6E4", "#93C5FD"], edgecolor="#334155", linewidth=0.6, label="Total KV Allocations")
+    ax1.set_yscale("log")
+    ax1.set_ylim(1.0, 2200.0)
+    for b, v in zip(bc, copies):
+        ax1.text(b.get_x() + b.get_width() / 2 - 0.03, v * 1.22, f"{v:.1f} MiB", ha="center", va="bottom", fontsize=6.9, fontweight="bold", color="#0F172A")
+    for b, v in zip(ba, allocs):
+        ax1.text(b.get_x() + b.get_width() / 2 + 0.03, v * 1.22, f"{int(v)} allocs", ha="center", va="bottom", fontsize=6.9, color="#334155")
+    ax1.annotate("-98.3% copy traffic\n65x fewer allocs", xy=(1 - w / 2, copies[1] * 2.1), xytext=(0.95, 190),
+                 arrowprops=dict(arrowstyle="->", color=TEAL, lw=1.2), fontsize=7.8, fontweight="bold", color=TEAL, ha="center")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels([lbl for _, lbl in modes])
+    ax1.set_ylabel("Decode Copy Traffic (MiB) / Allocations (log)")
+    ax1.set_title("(a) Spin4KVCache Profiling (B=4, P=256, G=64, 4L GQA)", fontsize=9.2)
+    ax1.grid(axis="y", linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax1.set_axisbelow(True)
+    ax1.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.94, edgecolor=LIGHT_GRID, fontsize=7.4)
+
+    # Panel (b): Long-Context Numerical Drift T = 128 .. 8192 (FP32 vs BF16-QK/FP32-Lie)
+    dr = kv["long_context_numerical_drift"]
+    ts = sorted(int(k) for k in dr.keys())
+    fp32_norm = [dr[str(t)]["fp32"]["unit_quat_norm_drift"] for t in ts]
+    fp32_isom = [dr[str(t)]["fp32"]["isometry_q_norm_drift"] for t in ts]
+    fp32_ref = [dr[str(t)]["fp32"]["max_abs_err_vs_fp64"] for t in ts]
+    bf16_ref = [dr[str(t)]["bf16_qk_fp32_lie"]["max_abs_err_vs_fp64"] for t in ts]
+
+    ax2.plot(ts, fp32_norm, marker="o", color=TEAL, lw=1.8, markersize=5, label="FP32 Unit-Quat Norm Drift")
+    ax2.plot(ts, fp32_isom, marker="s", color=NAVY, lw=1.8, markersize=5, label="FP32 Q-Isometry Drift")
+    ax2.plot(ts, fp32_ref, marker="^", color=AMBER, lw=1.7, linestyle="--", markersize=5, label="FP32 vs. FP64 Max Abs Err")
+    ax2.plot(ts, bf16_ref, marker="D", color=CRIMSON, lw=1.7, linestyle=":", markersize=5, label="BF16-QK / FP32-Lie vs. FP64")
+    ax2.set_xscale("log", base=2)
+    ax2.set_yscale("log")
+    ax2.set_xticks(ts)
+    ax2.set_xticklabels([str(t) for t in ts])
+    ax2.set_ylim(3e-8, 2e-1)
+    ax2.set_xlabel("Sequence Length T (Log2 Scale, 128 to 8,192)")
+    ax2.set_ylabel("Maximum Absolute Error / Drift (Log10)")
+    ax2.set_title("(b) Long-Context Numerical Stability Through T = 8,192", fontsize=9.2)
+    ax2.grid(True, linestyle="--", color=LIGHT_GRID, linewidth=0.7)
+    ax2.set_axisbelow(True)
+    ax2.legend(loc="center left", bbox_to_anchor=(0.02, 0.62), frameon=True, facecolor="white", framealpha=0.95, edgecolor=LIGHT_GRID, fontsize=7.2)
+
+    fig.tight_layout()
+    fig.savefig(OUT / "fig10_v060_kvcache_and_drift.pdf", bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> int:
     s4, wr, th = load_jsons()
     tg = json.loads((RES / "v040_topic_gate_benchmarks.json").read_text(encoding="utf-8"))
     ls = json.loads((RES / "linguistic_suite_benchmarks.json").read_text(encoding="utf-8"))
     rw = json.loads((RES / "v050_ruler_warmstart_benchmarks.json").read_text(encoding="utf-8"))
     pq = json.loads((RES / "v050_public_qa_pathA_benchmarks.json").read_text(encoding="utf-8"))
+    gpu = json.loads((RES / "gpu_124m_benchmarks.json").read_text(encoding="utf-8"))
+    kv = json.loads((RES / "v060_kvcache_profile_and_8k_drift.json").read_text(encoding="utf-8"))
+    eqc = json.loads((RES / "v060_equal_token_vs_equal_compute.json").read_text(encoding="utf-8"))
     make_fig1(s4, th)
     make_fig2(wr)
     make_fig3(wr)
@@ -527,7 +679,9 @@ def main() -> int:
     make_fig6_linguistic_suite(ls)
     make_fig7_ruler_warmstart(rw)
     make_fig8_public_qa_pathA(pq)
-    print(f"Generated 8 vector PDF figures in {OUT}")
+    make_fig9_pareto_quality_vs_cost(gpu, eqc)
+    make_fig10_kvcache_and_drift(kv)
+    print(f"Generated 10 vector PDF figures in {OUT}")
     return 0
 
 

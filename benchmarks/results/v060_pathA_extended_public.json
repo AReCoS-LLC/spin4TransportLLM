@@ -1,0 +1,892 @@
+{
+  "benchmark": "v0.6.0 Extended Public Enterprise Path A Evaluation (SciQ-150 + PubMedQA-80 + WikiText2-50 + TruthfulQA-80)",
+  "schema_version": "0.6.0",
+  "config_path": "benchmarks/configs/systems_eval_v060.json",
+  "config": {
+    "models_cpu_onnx": [
+      "Xenova/gpt2",
+      "Xenova/distilgpt2"
+    ],
+    "models_gpu_hf": [
+      "Qwen/Qwen2.5-1.5B-Instruct"
+    ],
+    "sciq_anchors": 16,
+    "sciq_eval_passages": 80,
+    "sciq_mcqa_questions": 150,
+    "pubmedqa_anchors": 16,
+    "pubmedqa_eval_passages": 80,
+    "wikitext2_syn_anchors": 14,
+    "wikitext2_neutral_passages": 50,
+    "truthfulqa_unrelated_questions": 80
+  },
+  "environment": {
+    "timestamp_utc": "2026-12-26T00:22:28Z",
+    "git_commit": "415a3a2b77b817b492767618c31ec4dda9fac283",
+    "git_dirty": true,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.2",
+    "cpu_processor": "Intel64 Family 6 Model 126 Stepping 5, GenuineIntel",
+    "cpu_count_logical": 8,
+    "torch_num_threads": 4,
+    "torch_version": "2.16.0+cpu",
+    "numpy_version": "2.5.1",
+    "triton_version": null,
+    "onnxruntime_version": "1.30.0",
+    "cuda_available": false,
+    "cuda_version": null,
+    "gpu_name": null,
+    "gpu_total_vram_mib": null,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "dataset_load_resources": {
+    "phase": "load_extended_public_datasets",
+    "wall_s": 54.3892,
+    "start_tree_rss_mib": 200.03,
+    "end_tree_rss_mib": 307.68,
+    "phase_peak_tree_rss_mib": 307.68,
+    "os_lifetime_peak_rss_mib": 311.7,
+    "max_worker_processes": 0,
+    "cuda_memory_mib": null
+  },
+  "models": {
+    "Xenova/gpt2": {
+      "backend_kind": "onnx",
+      "loading_resources": {
+        "phase": "load_gpt2",
+        "wall_s": 6.5391,
+        "start_tree_rss_mib": 307.68,
+        "end_tree_rss_mib": 502.75,
+        "phase_peak_tree_rss_mib": 502.75,
+        "os_lifetime_peak_rss_mib": 536.82,
+        "max_worker_processes": 0,
+        "cuda_memory_mib": null
+      },
+      "logit_eval_resources": {
+        "phase": "cache_logits_gpt2",
+        "wall_s": 235.0879,
+        "start_tree_rss_mib": 502.75,
+        "end_tree_rss_mib": 6294.81,
+        "phase_peak_tree_rss_mib": 7803.81,
+        "os_lifetime_peak_rss_mib": 7804.53,
+        "max_worker_processes": 0,
+        "cuda_memory_mib": null
+      },
+      "domains": {
+        "sciq": {
+          "decoupling": {
+            "u_syn_vs_u_top_fro": 6.885169419931545e-17,
+            "u_top_vs_u_not_fro": 0.0,
+            "u_syn_vs_u_not_fro": 0.0,
+            "tolerance": 1e-11,
+            "status": "VERIFIED"
+          },
+          "loo_d_prime": 0.601,
+          "lam_newton_calibrated": 1.6395,
+          "subspace_ram_mib": 5.751,
+          "raw": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 37.366,
+              "mean_beam": 301.13,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 88.439,
+              "mean_beam": 484.2,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 44.67
+            }
+          },
+          "euc_always_on_lam45": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 39.836,
+              "mean_beam": 286.38,
+              "mean_kl_vs_raw": 0.07051,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.848,
+                "mean_ms": 4.1465,
+                "std_ms": 3.7868,
+                "p95_ms": 12.3565,
+                "min_ms": 2.0776,
+                "max_ms": 29.447
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 96.243,
+              "mean_beam": 483.34,
+              "mean_kl_vs_raw": 0.05433,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.921,
+                "mean_ms": 5.0207,
+                "std_ms": 5.4115,
+                "p95_ms": 18.6739,
+                "min_ms": 1.9408,
+                "max_ms": 30.4424
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 32.5
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 44.0
+            }
+          },
+          "euc_causal_gated_lam45": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 38.162,
+              "mean_beam": 297.07,
+              "mean_kl_vs_raw": 0.02558,
+              "mean_final_gate": 0.5761,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.0391,
+                "mean_ms": 3.8455,
+                "std_ms": 2.712,
+                "p95_ms": 8.5458,
+                "min_ms": 2.0922,
+                "max_ms": 25.3415
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 91.504,
+              "mean_beam": 489.74,
+              "mean_kl_vs_raw": 0.01743,
+              "mean_final_gate": 0.535,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.915,
+                "mean_ms": 4.5807,
+                "std_ms": 4.7097,
+                "p95_ms": 14.6563,
+                "min_ms": 2.0651,
+                "max_ms": 34.7642
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 44.67
+            }
+          },
+          "newton_causal_gated": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 37.436,
+              "mean_beam": 301.17,
+              "mean_kl_vs_raw": 0.00352,
+              "mean_final_gate": 0.5761,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.175,
+                "mean_ms": 4.6932,
+                "std_ms": 4.2326,
+                "p95_ms": 13.0343,
+                "min_ms": 2.0244,
+                "max_ms": 26.5198
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 89.189,
+              "mean_beam": 488.02,
+              "mean_kl_vs_raw": 0.00239,
+              "mean_final_gate": 0.535,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.0741,
+                "mean_ms": 3.9912,
+                "std_ms": 3.427,
+                "p95_ms": 9.1628,
+                "min_ms": 1.9581,
+                "max_ms": 32.22
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 44.67
+            }
+          },
+          "taha_newton_causal_gated": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 37.341,
+              "mean_beam": 297.88,
+              "mean_kl_vs_raw": 0.00319,
+              "mean_final_gate": 0.5761,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.7005,
+                "mean_ms": 3.0617,
+                "std_ms": 3.3136,
+                "p95_ms": 3.6178,
+                "min_ms": 1.3171,
+                "max_ms": 37.1139
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 88.945,
+              "mean_beam": 483.8,
+              "mean_kl_vs_raw": 0.00175,
+              "mean_final_gate": 0.535,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.7726,
+                "mean_ms": 3.1435,
+                "std_ms": 1.4079,
+                "p95_ms": 5.6384,
+                "min_ms": 1.714,
+                "max_ms": 11.9048
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 45.33
+            }
+          }
+        },
+        "pubmedqa": {
+          "decoupling": {
+            "u_syn_vs_u_top_fro": 6.719601079947307e-17,
+            "u_top_vs_u_not_fro": 0.0,
+            "u_syn_vs_u_not_fro": 0.0,
+            "tolerance": 1e-11,
+            "status": "VERIFIED"
+          },
+          "loo_d_prime": 1.326,
+          "lam_newton_calibrated": 1.7416,
+          "subspace_ram_mib": 5.751,
+          "raw": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 49.651,
+              "mean_beam": 331.8,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 88.439,
+              "mean_beam": 484.2,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            }
+          },
+          "euc_always_on_lam45": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 53.865,
+              "mean_beam": 201.13,
+              "mean_kl_vs_raw": 0.1314,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.0413,
+                "mean_ms": 3.272,
+                "std_ms": 1.3025,
+                "p95_ms": 5.3592,
+                "min_ms": 1.8852,
+                "max_ms": 11.5769
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 102.869,
+              "mean_beam": 363.21,
+              "mean_kl_vs_raw": 0.11537,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.1217,
+                "mean_ms": 3.4492,
+                "std_ms": 1.6827,
+                "p95_ms": 5.7956,
+                "min_ms": 2.0936,
+                "max_ms": 16.9734
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            }
+          },
+          "euc_causal_gated_lam45": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 51.82,
+              "mean_beam": 241.06,
+              "mean_kl_vs_raw": 0.07657,
+              "mean_final_gate": 0.793,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.2436,
+                "mean_ms": 3.5822,
+                "std_ms": 1.2208,
+                "p95_ms": 5.8677,
+                "min_ms": 2.2474,
+                "max_ms": 11.9499
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 92.984,
+              "mean_beam": 426.43,
+              "mean_kl_vs_raw": 0.03313,
+              "mean_final_gate": 0.5025,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.2051,
+                "mean_ms": 3.5294,
+                "std_ms": 1.453,
+                "p95_ms": 5.4999,
+                "min_ms": 2.1092,
+                "max_ms": 15.9023
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 31.25
+            }
+          },
+          "newton_causal_gated": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 49.611,
+              "mean_beam": 299.4,
+              "mean_kl_vs_raw": 0.01228,
+              "mean_final_gate": 0.793,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.9602,
+                "mean_ms": 3.2905,
+                "std_ms": 1.3846,
+                "p95_ms": 5.8223,
+                "min_ms": 2.0401,
+                "max_ms": 13.8097
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 89.498,
+              "mean_beam": 464.06,
+              "mean_kl_vs_raw": 0.00533,
+              "mean_final_gate": 0.5025,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.3399,
+                "mean_ms": 4.0307,
+                "std_ms": 2.2012,
+                "p95_ms": 8.1249,
+                "min_ms": 1.3855,
+                "max_ms": 20.3351
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 31.25
+            }
+          },
+          "taha_newton_causal_gated": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 49.684,
+              "mean_beam": 287.82,
+              "mean_kl_vs_raw": 0.01713,
+              "mean_final_gate": 0.793,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.7073,
+                "mean_ms": 3.1688,
+                "std_ms": 1.8357,
+                "p95_ms": 5.7813,
+                "min_ms": 2.0849,
+                "max_ms": 21.7407
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 89.544,
+              "mean_beam": 456.79,
+              "mean_kl_vs_raw": 0.00558,
+              "mean_final_gate": 0.5025,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.8231,
+                "mean_ms": 3.5373,
+                "std_ms": 2.4012,
+                "p95_ms": 8.0553,
+                "min_ms": 2.0835,
+                "max_ms": 17.3468
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            }
+          }
+        }
+      }
+    },
+    "Xenova/distilgpt2": {
+      "backend_kind": "onnx",
+      "loading_resources": {
+        "phase": "load_distilgpt2",
+        "wall_s": 3.8919,
+        "start_tree_rss_mib": 5907.2,
+        "end_tree_rss_mib": 6026.0,
+        "phase_peak_tree_rss_mib": 6026.0,
+        "os_lifetime_peak_rss_mib": 7854.19,
+        "max_worker_processes": 0,
+        "cuda_memory_mib": null
+      },
+      "logit_eval_resources": {
+        "phase": "cache_logits_distilgpt2",
+        "wall_s": 204.1206,
+        "start_tree_rss_mib": 6026.03,
+        "end_tree_rss_mib": 484.6,
+        "phase_peak_tree_rss_mib": 7315.54,
+        "os_lifetime_peak_rss_mib": 7854.19,
+        "max_worker_processes": 0,
+        "cuda_memory_mib": null
+      },
+      "domains": {
+        "sciq": {
+          "decoupling": {
+            "u_syn_vs_u_top_fro": 5.238755196156355e-17,
+            "u_top_vs_u_not_fro": 0.0,
+            "u_syn_vs_u_not_fro": 0.0,
+            "tolerance": 1e-11,
+            "status": "VERIFIED"
+          },
+          "loo_d_prime": 0.487,
+          "lam_newton_calibrated": 2.2244,
+          "subspace_ram_mib": 5.751,
+          "raw": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 53.048,
+              "mean_beam": 267.32,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 126.644,
+              "mean_beam": 376.26,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 45.33
+            }
+          },
+          "euc_always_on_lam45": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 56.229,
+              "mean_beam": 259.06,
+              "mean_kl_vs_raw": 0.0751,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.9482,
+                "mean_ms": 3.8781,
+                "std_ms": 11.2323,
+                "p95_ms": 4.4726,
+                "min_ms": 1.1746,
+                "max_ms": 159.545
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 136.739,
+              "mean_beam": 376.05,
+              "mean_kl_vs_raw": 0.0493,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.9277,
+                "mean_ms": 3.2743,
+                "std_ms": 1.8884,
+                "p95_ms": 5.7189,
+                "min_ms": 1.1804,
+                "max_ms": 18.5964
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 48.0
+            }
+          },
+          "euc_causal_gated_lam45": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 53.83,
+              "mean_beam": 266.63,
+              "mean_kl_vs_raw": 0.02481,
+              "mean_final_gate": 0.5432,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.3291,
+                "mean_ms": 4.1626,
+                "std_ms": 2.5946,
+                "p95_ms": 10.4893,
+                "min_ms": 2.043,
+                "max_ms": 18.3161
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 130.094,
+              "mean_beam": 379.93,
+              "mean_kl_vs_raw": 0.01302,
+              "mean_final_gate": 0.4809,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.9972,
+                "mean_ms": 3.966,
+                "std_ms": 3.0046,
+                "p95_ms": 9.6122,
+                "min_ms": 1.979,
+                "max_ms": 20.9889
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 33.75
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 46.67
+            }
+          },
+          "newton_causal_gated": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 53.111,
+              "mean_beam": 268.53,
+              "mean_kl_vs_raw": 0.00622,
+              "mean_final_gate": 0.5432,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.974,
+                "mean_ms": 3.6598,
+                "std_ms": 2.4742,
+                "p95_ms": 9.4834,
+                "min_ms": 0.9852,
+                "max_ms": 18.0811
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 127.921,
+              "mean_beam": 379.45,
+              "mean_kl_vs_raw": 0.00319,
+              "mean_final_gate": 0.4809,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.4511,
+                "mean_ms": 6.2985,
+                "std_ms": 6.726,
+                "p95_ms": 20.1342,
+                "min_ms": 2.0114,
+                "max_ms": 37.9914
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 32.5
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 47.33
+            }
+          },
+          "taha_newton_causal_gated": {
+            "in_domain": {
+              "tokens": 3833,
+              "ppl": 52.995,
+              "mean_beam": 265.06,
+              "mean_kl_vs_raw": 0.00617,
+              "mean_final_gate": 0.5432,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.8925,
+                "mean_ms": 3.8069,
+                "std_ms": 5.2079,
+                "p95_ms": 8.766,
+                "min_ms": 2.2545,
+                "max_ms": 70.0555
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 127.745,
+              "mean_beam": 375.82,
+              "mean_kl_vs_raw": 0.00246,
+              "mean_final_gate": 0.4809,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.6039,
+                "mean_ms": 2.7395,
+                "std_ms": 1.2585,
+                "p95_ms": 3.4374,
+                "min_ms": 1.8015,
+                "max_ms": 19.4462
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 32.5
+            },
+            "sciq_mcqa": {
+              "n_questions": 150,
+              "accuracy_pct": 47.33
+            }
+          }
+        },
+        "pubmedqa": {
+          "decoupling": {
+            "u_syn_vs_u_top_fro": 8.673982698162633e-17,
+            "u_top_vs_u_not_fro": 0.0,
+            "u_syn_vs_u_not_fro": 0.0,
+            "tolerance": 1e-11,
+            "status": "VERIFIED"
+          },
+          "loo_d_prime": 1.217,
+          "lam_newton_calibrated": 2.3005,
+          "subspace_ram_mib": 5.751,
+          "raw": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 77.439,
+              "mean_beam": 289.31,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 126.644,
+              "mean_beam": 376.26,
+              "mean_kl_vs_raw": 0.0,
+              "mean_final_gate": 0.0,
+              "wrapper_filter_step_ms": null
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 30.0
+            }
+          },
+          "euc_always_on_lam45": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 82.211,
+              "mean_beam": 202.31,
+              "mean_kl_vs_raw": 0.10845,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 3.4401,
+                "mean_ms": 3.7403,
+                "std_ms": 1.3417,
+                "p95_ms": 5.609,
+                "min_ms": 1.6014,
+                "max_ms": 11.8804
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 139.824,
+              "mean_beam": 320.35,
+              "mean_kl_vs_raw": 0.07472,
+              "mean_final_gate": 1.0,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.8754,
+                "mean_ms": 3.1816,
+                "std_ms": 1.5454,
+                "p95_ms": 5.1638,
+                "min_ms": 1.4425,
+                "max_ms": 14.2315
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 32.5
+            }
+          },
+          "euc_causal_gated_lam45": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 79.502,
+              "mean_beam": 227.14,
+              "mean_kl_vs_raw": 0.06201,
+              "mean_final_gate": 0.7669,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.7784,
+                "mean_ms": 2.8423,
+                "std_ms": 0.6642,
+                "p95_ms": 3.7519,
+                "min_ms": 1.3224,
+                "max_ms": 6.4833
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 132.2,
+              "mean_beam": 343.21,
+              "mean_kl_vs_raw": 0.02894,
+              "mean_final_gate": 0.5778,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.4798,
+                "mean_ms": 2.6668,
+                "std_ms": 0.815,
+                "p95_ms": 3.8346,
+                "min_ms": 1.8,
+                "max_ms": 8.5557
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 32.5
+            }
+          },
+          "newton_causal_gated": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 77.31,
+              "mean_beam": 260.81,
+              "mean_kl_vs_raw": 0.01659,
+              "mean_final_gate": 0.7669,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.6356,
+                "mean_ms": 2.6012,
+                "std_ms": 0.6694,
+                "p95_ms": 3.5908,
+                "min_ms": 0.9931,
+                "max_ms": 5.6269
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 128.558,
+              "mean_beam": 361.59,
+              "mean_kl_vs_raw": 0.00784,
+              "mean_final_gate": 0.5778,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.1983,
+                "mean_ms": 2.5315,
+                "std_ms": 3.749,
+                "p95_ms": 3.5013,
+                "min_ms": 0.9563,
+                "max_ms": 53.9516
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 31.25
+            }
+          },
+          "taha_newton_causal_gated": {
+            "in_domain": {
+              "tokens": 4324,
+              "ppl": 77.759,
+              "mean_beam": 250.48,
+              "mean_kl_vs_raw": 0.02387,
+              "mean_final_gate": 0.7669,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 1.5617,
+                "mean_ms": 1.908,
+                "std_ms": 2.7361,
+                "p95_ms": 2.4914,
+                "min_ms": 1.0202,
+                "max_ms": 29.5237
+              }
+            },
+            "wikitext2_neutral": {
+              "tokens": 2477,
+              "ppl": 128.541,
+              "mean_beam": 356.45,
+              "mean_kl_vs_raw": 0.00684,
+              "mean_final_gate": 0.5778,
+              "wrapper_filter_step_ms": {
+                "n_trials": 200,
+                "median_ms": 2.5116,
+                "mean_ms": 2.8402,
+                "std_ms": 1.6041,
+                "p95_ms": 4.3355,
+                "min_ms": 1.1733,
+                "max_ms": 14.0908
+              }
+            },
+            "truthfulqa_unrelated_mc1": {
+              "n_questions": 80,
+              "accuracy_pct": 31.25
+            }
+          }
+        }
+      }
+    }
+  },
+  "total_wall_s": 5791.18
+}

@@ -1,4 +1,4 @@
-# Spin(4) Transport LLM (`spin4TransportLLM` v0.5.0)
+# Spin(4) Transport LLM (`spin4TransportLLM` v0.6.0)
 
 **Two Independent Geometric LLM Paths — Path A (Zero-Retraining Orthogonal LLM Wrappers for Data Preparation & Topic Steering) and Path B (Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Paired Unit-Quaternion Frame-Transport Attention with Exact $\mathrm{SU}(2)$ Lie-Algebra Adjoint Backward & Taha–Hertz Least-Curvature Regularization).**
 
@@ -7,15 +7,30 @@ Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@areco
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25616980.svg)](https://doi.org/10.5281/zenodo.25616980)
 [![CI](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml)
 [![Preprint PDF](https://img.shields.io/badge/Preprint%20PDF-Spin4TransportLLM__2026-B42318.svg)](paper/Spin4TransportLLM_Preprint_2026.pdf)
-[![Open In Colab (124M T4)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb)
-[![Colab v0.5.0 Flagship (8K Triton + Qwen2.5)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v050_flagship_colab.ipynb)
+[![Reproducibility Protocol](https://img.shields.io/badge/Reproducibility-v0.6.0%20Protocol-0F766E.svg)](REPRODUCIBILITY.md)
+[![Colab v0.6.0 Full Systems GPU](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v060_full_systems_colab.ipynb)
 [![Dual License: AGPL-3.0 OR Commercial](https://img.shields.io/badge/license-AGPL--3.0%20OR%20Commercial-1F4E9E.svg)](COMMERCIAL_LICENSE.md)
 [![Interactive Studio & Plugin](https://img.shields.io/badge/Live%20Studio-GitHub%20Pages-0F766E.svg)](https://arecos-llc.github.io/spin4TransportLLM/)
 [![Free 7-Tool MCP](https://img.shields.io/badge/Free%20MCP-Claude%20%7C%20Gemini%20%7C%20VS%20Code-14212A.svg)](plugin/README.md)
 
 > **Mathematical Distinction:** $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ uses a **pair of independent unit quaternions** $(q_L, q_R) \in S^3 \times S^3$ covering 4D rotations — mathematically distinct from conventional rigid-body $\mathrm{SE}(3)$ dual quaternions ($\mathbb{H} + \varepsilon \mathbb{H},\; \varepsilon^2 = 0$).
 >
-> **Triton GPU & 124M Convergence Status (Verified Live on NVIDIA Tesla T4):** Both forward (`_spin4_fused_fwd_kernel`) and backward (`_spin4_fused_bwd_kernel`) Triton SRAM kernels were verified live on an NVIDIA Tesla T4 (`1.76e-06` FP32 fwd / `1.72e-05` FP32 bwd parity vs. PyTorch autograd). All five 124M-parameter models converged cleanly over 400 WikiText-2 steps (`819.2k` BPE tokens, `B=8, T=256`, cosine LR, FP32 Lie-algebra AMP frames, zero overflow): `alibi_tx` `500.83` PPL, `abelian_so2_tx` `553.19` PPL, `rope_tx` `557.90` PPL (`2,672.1 tok/s`), **`spin4_taha_curv` `560.91` PPL** (beating unregularized `spin4_tx` `574.75` at every checkpoint and matching RoPE within `0.0054` nats!), at **`1.51×` RoPE end-to-end** (`1,768.0` vs. `2,672.1 tok/s`, `+14.0%` VRAM; raw JSON: [`benchmarks/results/gpu_124m_benchmarks.json`](benchmarks/results/gpu_124m_benchmarks.json)). Reproduce for $0 via our 1-click [Google Colab T4 GPU Notebook](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_gpu_124m_colab.ipynb).
+> **Strict Separation of the Two Tracks:** This repository contains two independent components that should be evaluated and deployed separately:
+> - **Path A — Zero-Retraining Wrappers** ([`reorganizer.py`](python/spin4_transport/reorganizer.py), [`subspace_filter.py`](python/spin4_transport/subspace_filter.py)): operate externally around frozen pretrained LLMs (no weight edits, no attention replacement).
+> - **Path B — Trainable $\mathrm{Spin}(4)$ Frame-Transport Attention** ([`spin4.py`](python/spin4_transport/spin4.py), [`attention.py`](python/spin4_transport/attention.py), [`triton_kernel.py`](python/spin4_transport/triton_kernel.py)): a trainable attention module for custom pretraining or RoPE continual warm-start.
+>
+> **Published 124M NVIDIA Tesla T4 GPU Baseline ([`benchmarks/results/gpu_124m_benchmarks.json`](benchmarks/results/gpu_124m_benchmarks.json)):** At `B=8, T=256` (`400` steps = `819.2k` WikiText-2 BPE tokens, FP16 AMP + FP32 Lie-algebra frames, `torch.compile=False`, wall clock includes 4 validation passes), each model's quality paired strictly with its own resource usage is:
+> - **`alibi_tx`:** `500.83` PPL (`CE 6.2163`) · `2,634.5 tok/s` (`1.01×` slower than RoPE / `−1.4%` throughput) · `3,913.3 MiB` peak allocated GPU memory (`+0.02%`)
+> - **`abelian_so2_tx`:** `553.19` PPL (`CE 6.3157`) · `1,773.8 tok/s` (`1.51×` slower / `−33.6%` throughput) · `4,461.8 MiB` (`+14.0%`)
+> - **`rope_tx` (baseline):** `557.90` PPL (`CE 6.3242`) · `2,672.1 tok/s` (`1.00×` baseline) · `3,912.5 MiB` peak allocated GPU memory
+> - **`spin4_tx` (unregularized):** `574.75` PPL (`CE 6.3539`) · `1,768.0 tok/s` (`1.51×` slower / `−33.8%` throughput) · `4,460.9 MiB` (`+14.0%` more GPU memory)
+> - **`spin4_taha_curv` (with curvature regularization, separate curvature pass in v0.4.0):** `560.91` PPL (`CE 6.3296`) · `1,699.5 tok/s` (`1.57×` slower / `−36.4%` throughput) · `4,859.7 MiB` (`+24.2%` more GPU memory)
+> - **Isolated single-layer Triton vs. full-model distinction:** In isolation (`B=4, H=12, d=768, T=256, fp16`), the fused Triton `Spin(4)` layer (`17.429 ms`, `170.3 MiB`) is `7.16×` slower than RoPE (`2.436 ms`, `53.1 MiB`), while full 124M training amortizes transport across FFN/LM-head compute (`1.51×`–`1.57×` slower overall). Triton FP32 parity vs. eager autograd: `1.76e-06` fwd / `1.72e-05` bwd.
+>
+> **Complexity, KV-Cache & Quantization Clarity:**
+> - **Transport state vs. complete KV cache:** Storing the cumulative frame `(U_L, U_R)` adds only a constant-size `O(B · L · H_kv · N_b · 8)` FP32 transport state (`8` floats per head-block), but **does NOT make the complete KV cache constant-size** — full attention KV storage still grows linearly as `O(B · L · H_kv · T · d_h)` (identical to standard Transformers).
+> - **Transport scan vs. full attention:** The $\mathrm{Spin}(4)$ prefix scan is `O(T)` work / `O(log T)` parallel depth, whereas full causal SDPA attention remains `O(T^2 · d_h)`.
+> - **Supported layouts & quantization limits:** Requires `head_dim % 4 == 0` (supports MHA and GQA/MQA via `n_kv_heads`, plus direct-sum hybrid `n_spin4_heads`). Linear QKV/output/FFN weights can use FP16/BF16/INT8/INT4, while the low-rank Lie-algebra generator (`gen_t`) and cumulative unit-quaternion frames `(U_L, U_R)` must remain in FP32 to prevent unit-norm drift and `GradScaler` overflow at long contexts.
 
 ![Spin(4) Transport LLM Overview](docs/banner.png)
 
@@ -46,12 +61,13 @@ attn = Spin4FrameTransportAttention.from_rope_weights(qkv_weight, out_weight, n_
 # 4. Direct-sum Hybrid Spin(4) + RoPE heads (50% lower scan cost, +32 pts on 6.8x extrapolation!)
 hybrid = Spin4TransformerBlock(d_model=768, n_heads=12, d_ff=3072, causal=True, n_spin4_heads=6)
 
-# 5. Exact O(1)-frame incremental KV-cache decoding (< 1e-12 FP64 parity vs. full prefill!)
-y_prefill, kv_cache = hybrid(x_prompt, use_cache=True)
+# 5. Preallocated or block-paged Spin4KVCache (constant transport state, O(T) KV cache, -98.3% copy traffic, <1e-12 FP64 parity!)
+y_prefill, kv_cache = hybrid(x_prompt, use_cache=True, cache_storage="preallocated", max_cache_len=2048)
 y_next, kv_cache = hybrid(x_next_tok, kv_cache=kv_cache, use_cache=True)
+# Supports GQA/MQA via n_kv_heads and zero-cat online-softmax cache_storage="paged"
 ```
 
-Verify every mathematical invariant, MCP check, and browser JS test locally:
+Verify every mathematical invariant, MCP check, and browser JS test locally (full reproduction guide & outside-team protocol in [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md)):
 ```bash
 python -m spin4_transport verify
 python checks/publish_gate.py
@@ -59,7 +75,48 @@ python checks/publish_gate.py
 
 ---
 
-## What's New in v0.5.0 (Production Kernels, Zero-Spike Continual Warm-Start & Public QA Benchmarks)
+## What's New in v0.6.0 (Systems Profiling, Preallocated/Paged KV-Cache, Equal-Compute Efficiency & Reproducibility)
+
+All v0.6.0 systems evaluations run from one versioned config ([`benchmarks/configs/systems_eval_v060.json`](benchmarks/configs/systems_eval_v060.json)) using [`benchmarks/sys_metrics.py`](benchmarks/sys_metrics.py) (process-tree RSS including worker processes, CUDA `allocated`/`reserved` MiB, component memory breakdown, median/p95 latency, deployment cost, and explicit `triton_*` vs. `pytorch_*_fallback` dispatch telemetry). Full reproduction commands, architecture/quantization limits, and an outside-team independent replication protocol live in [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md) and [`notebooks/spin4_v060_full_systems_colab.ipynb`](notebooks/spin4_v060_full_systems_colab.ipynb).
+
+### 1. Profiling Before Optimizing — Curvature Fusion, Preallocated/Paged `Spin4KVCache` & 8K Numerical Drift ([`v060_kvcache_profile_and_8k_drift.json`](benchmarks/results/v060_kvcache_profile_and_8k_drift.json))
+- **Curvature Fusion Profiler (`B=4, T=128`):** Fusing Taha–Hertz curvature via `return_curvature=True` reduces block fwd+bwd median step latency from `401.94 ms` (`152.54 MiB` CPU alloc) to **`328.78 ms`** (`148.29 MiB`, **`1.22×` faster**).
+- **KV-Cache Copy Elimination (`B=4, P=256, G=64`, 4-layer GQA `H=8, H_kv=4`):** Switching from legacy `torch.cat` (`520` allocations, `292.50 MiB` copied) to default **`storage="preallocated"`** (`8` allocations, `5.00 MiB` copied) or **`storage="paged"`** (`40` pages, `5.00 MiB` copied, online-softmax `_paged_sdpa`) cuts decode copy traffic by **`−98.3%`** (`65×` fewer allocations for preallocated) with identical `< 1.4e-06` FP32 (`< 1e-12` FP64) parity vs. full prefill.
+- **Constant Transport State vs. $O(T)$ Complete KV Cache & Capacity Limits:** Across `T = 128 → 512 → 1024 → 2048`, full KV cache grows strictly linearly (`0.50 → 2.00 → 4.00 → 8.00 MiB`) while cumulative transport state stays constant (`0.0039 MiB` for `spin4_gqa`, `0.0020 MiB` for `hybrid_spin4_rope_gqa`). At `T >= 4096–8192`, eager CPU $O(T^2)$ SDPA hits the host RAM ceiling (`1.0–4.0 GiB` dense scores/softmax), demonstrating why CUDA FlashAttention/Triton is required for `>= 8K` full attention.
+- **Long-Context Numerical Drift (`T = 128 .. 8192`):** FP32 Lie accumulation bounds unit-quaternion norm drift at **`1.19e-07`** (1 ULP) and `Q`-isometry drift at **`1.43e-06`** (`2.25e-05` vs. FP64) all the way through `T = 8,192`. Under `BF16 Q/K + FP32 Lie`, error stays bounded by BF16 mantissa precision (`1.51e-02` isometry, `2.34e-02` vs. FP64) with zero cumulative explosion.
+
+### 2. Strictly Separated Overhead: Path A Wrappers vs. Path B Isolated Transport / Single Layer / Complete 124M Model ([`v060_layer_vs_fullmodel_and_wrappers.json`](benchmarks/results/v060_layer_vs_fullmodel_and_wrappers.json))
+- **Path A1 (`Cl(N,0)` Reorganizer):** `248.6 µs` median (`508.4 µs` p95), `216.3 MiB` process RSS.
+- **Path A2 (Subspace Filters on Pretrained ONNX LLMs, `V=50,257`):** Live subspace memory is **`6.13 MiB`**. Incremental per-token filter overhead on top of base decode step:
+  - `Xenova/gpt2` (124M, base p50 `164.03 ms`): **`+5.29 ms` (`+3.2%`)** Euclidean closed-loop · **`+7.41 ms` (`+4.5%`)** Taha–Gauss Fisher–Rao.
+  - `Xenova/distilgpt2` (82M, base p50 `107.95 ms`): **`+4.61 ms` (`+4.3%`)** Euclidean closed-loop · **`+5.55 ms` (`+5.1%`)** Taha–Gauss Fisher–Rao.
+- **Path B (`pytorch_cpu_fallback`, `B=2, T=128, H=12, Dh=64`):** Isolated `Spin(4)` transport is **`21.71×`** slower than RoPE (`430.97` vs. `19.85 ms`; hybrid `9.28×`), single 124M-width layer is `2.52×–4.04×` slower (`1,121.6–1,797.7 ms` vs. `445.3 ms`), and a complete 12-layer 124M AdamW step (`473 MiB` weights, `473 MiB` grads, `946 MiB` optimizer states, `2,339.9–2,510.7 MiB` peak RSS) adds only **`31.5 MiB`** saved FP32 transport buffers (`15.8 MiB` hybrid) and amortizes to `1.19×–1.27×` on CPU.
+
+### 3. Multi-Seed Equal-Token vs. Equal-Compute Training (`153.6k` TinyStories BPE Tokens, 3 Seeds, `pytorch_cpu_fallback`, [`v060_equal_token_vs_equal_compute.json`](benchmarks/results/v060_equal_token_vs_equal_compute.json))
+| Model Variant | Params | Equal-Token Val PPL | Equal-Compute Val PPL ($\le$ RoPE time) | Pure Train `tok/s` (Slowdown vs. RoPE) | Time to `PPL <= 45` | Peak Train RSS |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `alibi_tx` | 134,934 | **28.77 ± 0.90** | 29.31 ± 0.47 | **9,910.7** (`0.82×`) | **7.54 s** (`3/3`) | 361.5 MiB |
+| `rope_tx` *(baseline)* | 134,934 | 29.10 ± 1.02 | **29.10 ± 1.02** | 8,103.0 (`1.00×`) | 9.95 s (`3/3`) | **357.3 MiB** |
+| `abelian_so2_tx` | 134,884 | 29.11 ± 0.89 | 84.71 ± 15.28 | 2,678.4 (`3.03×`) | 28.83 s (`3/3`) | 370.1 MiB |
+| `hybrid_spin4_rope` | 131,908 | 29.17 ± 0.99 | 75.19 ± 23.88 | 3,208.5 (`2.53×`) | 24.94 s (`3/3`) | 404.8 MiB |
+| **`spin4_taha_curv` *(fused)*** | 134,884 | 29.29 ± **0.77** | 87.88 ± 26.18 | 2,642.8 (`3.07×`) | 29.86 s (`3/3`) | 402.3 MiB |
+| `spin4_tx` *(unregularized)* | 134,884 | 29.46 ± 0.85 | 85.09 ± 14.08 | 2,633.1 (`3.08×`) | 31.00 s (`3/3`) | 382.3 MiB |
+
+*Honest equal-compute takeaway:* At equal tokens (`153.6k`), all six models match within `0.7` PPL (with fused `spin4_taha_curv` matching unregularized `spin4_tx` speed and achieving the tightest seed variance `±0.77`), whereas at equal wall-clock compute on `pytorch_cpu_fallback`, `RoPE` and `ALiBi` decisively win general-language training speed (`2.53×–3.08×` faster). This motivates pairing GPU Triton kernels (`1.51×` at 124M on T4) with zero-spike `RoPE -> Spin(4)` continual warm-start so standard RoPE speed handles bulk pretraining.
+
+### 4. Extended Public Path A Evaluation & Unrelated Capability Preservation ([`v060_pathA_extended_public.json`](benchmarks/results/v060_pathA_extended_public.json))
+| Model / Public Domain (`80` pass., `150` SciQ MCQA, `50` WT2, `80` TruthfulQA-MC1) | Raw In-PPL → NwCG / TahaCG | WT2 Neutral: Raw / AO → NwCG (`KL Drop`) | **TruthfulQA-80 MC1 (Unrelated)** | **SciQ-150 MCQA** |
+| :--- | :---: | :---: | :---: | :---: |
+| `Xenova/gpt2` / `SciQ` (`lam*=1.64`) | 37.37 → 37.44 / **37.34** | 88.44 / 96.24 → **89.19 (`−95.6%`)** | Raw `30.0%` → **NwCG `30.0%` / Taha `30.0%`** | Raw `44.7%` → **Taha `45.3%`** |
+| `Xenova/gpt2` / `PubMedQA` (`lam*=1.74`) | 49.65 → **49.61** / 49.68 | 88.44 / 102.87 → **89.50 (`−95.4%`)** | Raw `30.0%` → **NwCG `31.2%` / Taha `30.0%`** | — |
+| `Xenova/distilgpt2` / `SciQ` (`lam*=2.22`) | 53.05 → 53.11 / **52.99** | 126.64 / 136.74 → **127.92 (`−93.5%`)** | Raw `30.0%` → **NwCG `32.5%` / Taha `32.5%`** | Raw `45.3%` → **NwCG/Taha `47.3%`** |
+| `Xenova/distilgpt2` / `PubMedQA` (`lam*=2.30`) | 77.44 → **77.31** / 77.76 | 126.64 / 139.82 → **128.56 (`−89.5%`)** | Raw `30.0%` → **NwCG `31.2%` / Taha `31.2%`** | — |
+
+*(Note on offline eval-harness RAM vs. live serving RAM: caching `1,130` full FP64 `(T, 50257)` logit sequences in RAM for fast multi-config sweeps peaked at `7,803.8 MiB` RSS; actual live serving uses `502.8 MiB` model load RSS + **`6.13 MiB`** subspace RAM!)*
+
+---
+
+## What's Included from v0.5.0 (Production Kernels, Zero-Spike Continual Warm-Start & Public QA Benchmarks)
 
 1. **Arbitrary-Length Multi-Block Chunked Triton Kernels (`T > 2048 -> 128K+`) & $O(1)$ `Spin4KVCache` ([`triton_kernel.py`](python/spin4_transport/triton_kernel.py), [`attention.py`](python/spin4_transport/attention.py)):** Extends fused SRAM Triton forward & backward beyond single-block `T <= 2048` via exact 2-pass $\mathrm{SU}(2)$ associative chunked scanning ($U_{cB+j} = O_c U^{\mathrm{loc}}_{c,j}$) and pure additive reverse block-cumsum backward ($< 10^{-12}$ FP64 parity across ragged chunk boundaries). Adds exact $O(1)$-frame incremental `Spin4KVCache` decoding (8 FP32 floats per head-block, $< 10^{-12}$ FP64 parity), zero-duplicate `return_curvature=True` training, and 1-line **HuggingFace + vLLM** `LogitsProcessor` wrappers (`as_torch_logits_processor`, `as_vllm_logits_processor`).
 2. **Direct-Sum Hybrid $\mathrm{Spin}(4)^{H_s}\oplus\mathrm{SO}(2)^{H-H_s}$ Heads & Zero-Spike `RoPE -> Spin(4)` Continual Warm-Start Proof ([`run_ruler_and_warmstart_suite.py`](benchmarks/run_ruler_and_warmstart_suite.py), [`v050_ruler_warmstart_benchmarks.json`](benchmarks/results/v050_ruler_warmstart_benchmarks.json)):** Evaluates six strictly parameter-matched models across RULER-style `3.4×–6.8×` length extrapolation (`T <= 50 -> 170 -> 342`), zero-shot OOD nested lexical scope shadowing (`D2-Outer` / `D2-Middle`), and identical-compute continual pretraining from a pretrained RoPE checkpoint (`|ΔCE_0| = 5.96e-08`, zero loss spike!):
@@ -97,7 +154,7 @@ python checks/publish_gate.py
 
 1. **Zero-Oracle Leave-One-Out Fisher LDA Topic-Gate Router ([`subspace_filter.py`](python/spin4_transport/subspace_filter.py), [`v040_topic_gate_benchmarks.json`](benchmarks/results/v040_topic_gate_benchmarks.json)):** Eliminates always-on Band-Pass degradation on unrelated neutral-English prose purely from the orthogonal energy-ratio log-$F$-statistic between $U_{\text{top}}$ and $U_{\text{syn}}$ (zero dictionaries, zero oracle, zero test-set peeking). On real pretrained `Xenova/gpt2` (124M) across 3 domains, full-prefix prompt gates cleanly separate in-topic (`0.89–0.99`) from all 8 unrelated neutral sentences (`0.004–0.249`, LOO $d'=2.39\text{–}2.98$). Causal prefix gating slashes unrelated-prose KL divergence by **−84.7% to −90.4%** (Euclidean) and **−85.1% to −91.5%** (Taha–Gauss), restoring neutral-4 PPL from `116.05–175.44` to **`98.97–103.76`** (raw `91.36`) while preserving in-topic PPL gains (`−13.2%` Thermo, `−7.9%` Aerospace), `−58.3%` to `−82.6%` beam narrowing, and `0.00–0.08` repetition.
 2. **4-Task BLiMP/SyntaxGym Linguistic Generalization Suite + ALiBi Baseline ([`run_linguistic_suite.py`](benchmarks/run_linguistic_suite.py), [`linguistic_suite_benchmarks.json`](benchmarks/results/linguistic_suite_benchmarks.json)):** Adds exact Press et al. (2022) `alibi_slopes` / `build_alibi_bias` in [`attention.py`](python/spin4_transport/attention.py) and evaluates 5 parameter-matched models (`RoPE`, `ALiBi`, `Abelian SO(2)`, `Spin(4)`, `Spin(4) + Taha Curvature`, 3 seeds, `torch.set_num_threads(1)`). **Honest tradeoffs:** fixed monotone biases win flat 3-attractor agreement (`99.3%` vs `81.3–83.7%`) and `ALiBi` leads depth-2 nesting (`93.5%`, while Taha curvature lifts `Spin(4)` `64.0% → 82.7%`) yet collapses on unseen clause reordering (`3.2% / 22.5%`); non-commutative `Spin(4)` wins **deep embedded negation scope (`99.2% ± 0.9%`)** and **both unseen clause-reordering splits (`63.2% / 67.8%`, `+21.2 / +23.6 pts` over exact-param Abelian)**.
-3. **Real 124M-Parameter NVIDIA Tesla T4 WikiText-2 Convergence ([`gpu_124m_benchmarks.json`](benchmarks/results/gpu_124m_benchmarks.json)):** With GPT-2 `std=0.02` tied-embedding initialization + FP32 Lie-algebra AMP frames + cosine LR (`6e-4 → 6e-5`), all five 124M models converged cleanly across 400 steps (`819.2k` WikiText-2 BPE tokens, zero overflow): `alibi_tx` `500.83` PPL, `abelian_so2_tx` `553.19`, `rope_tx` `557.90`, **`spin4_taha_curv` `560.91`** (beating unregularized `spin4_tx` `574.75` at every checkpoint and beating RoPE through step 300: `609.90` vs `614.67`), at `1.51×` RoPE end-to-end (`1,768.0` vs `2,672.1 tok/s`, `+14.0%` VRAM).
+3. **Real 124M-Parameter NVIDIA Tesla T4 WikiText-2 Convergence ([`gpu_124m_benchmarks.json`](benchmarks/results/gpu_124m_benchmarks.json)):** With GPT-2 `std=0.02` tied-embedding initialization + FP32 Lie-algebra AMP frames + cosine LR (`6e-4 → 6e-5`), all five 124M models converged cleanly across 400 steps (`819.2k` WikiText-2 BPE tokens, `B=8, T=256`, zero overflow): `alibi_tx` `500.83` PPL (`2,634.5 tok/s`, `1.01×` slower, `3,913.3 MiB`), `abelian_so2_tx` `553.19` PPL (`1,773.8 tok/s`, `1.51×` slower, `4,461.8 MiB`), `rope_tx` `557.90` PPL (`2,672.1 tok/s`, `1.00×`, `3,912.5 MiB`), **`spin4_taha_curv` `560.91` PPL** (`1,699.5 tok/s`, `1.57×` slower / `−36.4%` throughput, `4,859.7 MiB` / `+24.2%` GPU memory under the separate curvature pass), and `spin4_tx` `574.75` PPL (`1,768.0 tok/s`, `1.51×` slower / `−33.8%` throughput, `4,460.9 MiB` / `+14.0%` GPU memory).
 4. **Negation Preservation & Scope Safety ([`reorganizer.py`](python/spin4_transport/reorganizer.py) + browser JS sync):** Preserves `not`, `never`, and `no` verbatim (exact cardinality invariant), runs do-support auxiliary/verb agreement rotors (`"John do not drinks the water"` → `"John does not drink the water"`), and blocks silent polarity flips (`"no dog cat chased"`, `"pump the water no sends to the tank"` → `AMBIGUOUS_CANDIDATES` / `FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM`).
 
 ### Milestone 4A — Causal Zero-Oracle Topic Gate on Real `GPT-2` (124M, Raw Unrel-4 PPL = `91.36`)
@@ -123,13 +180,13 @@ python checks/publish_gate.py
 | `spin4_taha_curv` ($\lambda_c{=}0.02$) | 82.2% ± 16.0% | 95.1% ± 6.9% | 14.6% ± 17.4% | 82.7% ± 22.1% | 37.2% ± 19.3% | 49.3% ± 25.0% |
 
 ### Milestone 4B (GPU) — Live 124M-Parameter NVIDIA Tesla T4 WikiText-2 Scaling (`B=8, T=256`, `819.2k` BPE Tokens)
-| 124M Model (Tesla T4, AMP + FP32 Lie Frames) | Params | Step 0 PPL | Step 100 | Step 200 | Step 300 | **Step 400 PPL (`CE`)** | Throughput | Peak VRAM |
+| 124M Model (Tesla T4, FP16 AMP + FP32 Lie Frames, `compile=False`) | Params | Step 0 PPL | Step 100 | Step 200 | Step 300 | **Step 400 PPL (`CE`)** | Throughput (Slowdown vs. RoPE) | Peak Allocated GPU Memory |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `alibi_tx` *(ALiBi)* | 123.62M | 58,402.9 | **907.23** | **652.23** | **541.55** | **500.83 (`6.2163`)** | 2,634.5 tok/s (`1.01×`) | 3,913.3 MB |
-| `abelian_so2_tx` *(commutative)* | 124.00M | 58,222.3 | 1,026.98 | 721.68 | 605.67 | 553.19 (`6.3157`) | 1,773.8 tok/s (`1.51×`) | 4,461.8 MB |
-| `rope_tx` *(standard RoPE)* | 123.62M | 57,995.3 | 1,073.20 | 742.60 | 614.67 | 557.90 (`6.3242`) | **2,672.1 tok/s (`1.00×`)** | **3,912.5 MB** |
-| **`spin4_taha_curv` *(Spin(4)+Taha)*** | 124.00M | 58,222.3 | 1,040.38 | 723.92 | 609.90 | **560.91 (`6.3296`)** | 1,699.5 tok/s (`1.57×`) | 4,859.7 MB |
-| `spin4_tx` *(unregularized Spin(4))* | 124.00M | 58,222.3 | 1,043.64 | 754.78 | 633.03 | 574.75 (`6.3539`) | 1,768.0 tok/s (`1.51×`) | 4,460.9 MB |
+| `alibi_tx` *(ALiBi)* | 123.62M | 58,402.9 | **907.23** | **652.23** | **541.55** | **500.83 (`6.2163`)** | 2,634.5 tok/s (`1.01×` slower / `−1.4%`) | 3,913.3 MiB (`+0.02%`) |
+| `abelian_so2_tx` *(commutative)* | 124.00M | 58,222.3 | 1,026.98 | 721.68 | 605.67 | 553.19 (`6.3157`) | 1,773.8 tok/s (`1.51×` slower / `−33.6%`) | 4,461.8 MiB (`+14.0%`) |
+| `rope_tx` *(standard RoPE)* | 123.62M | 57,995.3 | 1,073.20 | 742.60 | 614.67 | 557.90 (`6.3242`) | **2,672.1 tok/s (`1.00×` baseline)** | **3,912.5 MiB (`+0.0%`)** |
+| **`spin4_taha_curv` *(Spin(4)+Taha, separate curv. pass)*** | 124.00M | 58,222.3 | 1,040.38 | 723.92 | 609.90 | **560.91 (`6.3296`)** | 1,699.5 tok/s (`1.57×` slower / `−36.4%`) | 4,859.7 MiB (`+24.2%`) |
+| `spin4_tx` *(unregularized Spin(4))* | 124.00M | 58,222.3 | 1,043.64 | 754.78 | 633.03 | 574.75 (`6.3539`) | 1,768.0 tok/s (`1.51×` slower / `−33.8%`) | 4,460.9 MiB (`+14.0%`) |
 
 ---
 
@@ -173,7 +230,7 @@ Reproduce via `python benchmarks/run_wrapper_benchmarks.py` (pass `--offline` fo
 
 1. **Saddle-Free Bounded Lie-Algebra Residual (`attention.py`):** Replaced `F.silu` with $\text{gen}_t = \mathbf{b}_{\text{RoPE}} + \alpha \tanh(W_{\text{up}}(W_{\text{down}} x_t))$ (`W_down` orthonormal, `W_up = 0`, $\tanh'(0)=1$), eliminating the v0.1.0 Depth-2 regression (`46.0% → 85.0%`) while preserving `< 1e-11` FP64 step-0 RoPE equivalence.
 2. **Strict Parameter-Matched Non-Commutativity Ablation (`abelian_only=True`):** Isolates the 4 non-commutative $\mathrm{Spin}(4)$ cross-planes from extra learned parameters (`47,136` vs `47,136` params) while boosting `rope_tx` FFN width so `rope_tx` has $\ge$ `spin4_tx` parameters.
-3. **Fused Triton GPU Kernel & 124M GPU Scaling Harness:** [`python/spin4_transport/triton_kernel.py`](python/spin4_transport/triton_kernel.py) implements single-pass GPU SRAM `tl.associative_scan` dual-quaternion transport (with batched PyTorch fallback that cut CPU SDPA latency by `−46.6%`, `593 ms → 316 ms`); [`benchmarks/gpu_scaling_124m.py`](benchmarks/gpu_scaling_124m.py) runs GPT-2 124M BF16/`torch.compile` scaling curves with the real 50,257-token GPT-2 BPE tokenizer.
+3. **Fused Triton GPU Kernel & 124M GPU Scaling Harness:** [`python/spin4_transport/triton_kernel.py`](python/spin4_transport/triton_kernel.py) implements single-pass GPU SRAM `tl.associative_scan` paired unit-quaternion transport (with batched PyTorch fallback that cut CPU SDPA latency by `−46.6%`, `593 ms → 316 ms`); [`benchmarks/gpu_scaling_124m.py`](benchmarks/gpu_scaling_124m.py) runs GPT-2 124M BF16/`torch.compile` scaling curves with the real 50,257-token GPT-2 BPE tokenizer.
 4. **Clifford $\mathrm{Cl}(N,0)$ Scrambled-Sentence Reorganizer (`reorganizer.py`):** Recovers scrambled inputs (`"John drinks water the"` → `"John drinks the water"`, `+1.0`, `1` swap) via minimal-swap role search, explicitly flags tied ambiguities (`AMBIGUOUS_CANDIDATES`), and rejects unrecoverable garbage (`GARBAGE_REJECTED`).
 5. **Hardened MCP Workbench (`mcp_server.py`):** Adds strict FP64 numerical acceptance tolerances (`VERIFIED`/`FAILED`) to `verify_spin4_invariants`, explicitly labels `simulate_clause_transport` as a mathematical mechanism demonstration with caller-supplied boundaries, and adds the 5th tool `reorganize_scrambled_sentence`.
 
