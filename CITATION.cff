@@ -4,7 +4,7 @@ type: software
 title: "Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR-OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks (spin4TransportLLM)"
 version: "0.7.0"
 date-released: "2026-12-26"
-doi: "10.5281/zenodo.25616980"
+doi: "10.5281/zenodo.25667836"
 url: "https://arecos-llc.github.io/spin4TransportLLM/"
 repository-code: "https://github.com/AReCoS-LLC/spin4TransportLLM"
 license: "AGPL-3.0-only"
@@ -35,6 +35,6 @@ preferred-citation:
       affiliation: "AReCoS LLC"
   year: 2026
   month: 12
-  doi: "10.5281/zenodo.25616980"
-  url: "https://doi.org/10.5281/zenodo.25616980"
+  doi: "10.5281/zenodo.25667836"
+  url: "https://doi.org/10.5281/zenodo.25667836"
   notes: "Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed December 26, 2026, Ahmed Hussein)."
