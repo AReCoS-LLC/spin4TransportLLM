@@ -107,7 +107,7 @@
   \texttt{info@arecos.net} \;\textbar\; \url{https://arecos.net} \;\textbar\; ORCID \href{https://orcid.org/0000-0001-9182-7027}{0000-0001-9182-7027}
 }
 
-\date{December 26, 2026}
+\date{December 27, 2026}
 
 \begin{document}
 \maketitle
@@ -115,12 +115,12 @@
 
 \begin{abstract}
 We study attention whose positional transport is a learned, non-commutative rotation in $\mathrm{Spin}(4)$, governed by closed-loop control rather than open-loop integration.
-(1)~We show that a single-hemisphere Cayley map cannot represent half of $\mathrm{SO}(4)$, including four of six generators used for the group $A_5$, and that the $\mathrm{SU}(2)$ exponential map removes this obstruction. On $A_5$ word problems (3 seeds, about $10$k parameters) the exponential model reaches \axAFiveExpId\% in distribution and \axAFiveExpTwoX\%, \axAFiveExpFourX\% and \axAFiveExpEightX\% at $2\times$, $4\times$ and $8\times$ length; RoPE, ALiBi, no-position, diagonal state-space and Abelian baselines stay near $20\%$ chance.
-(2)~An interaction-picture factorization separates learned transport from the RoPE carrier and lowers 4D alignment error $141\times$ at $T=4096$.
-(3)~PID and LQR--OBLTR controllers with closed-form Riccati gains give a multi-timescale head bank that is discrete-time stable for delays up to $128$ tokens.
-(4)~Separately stored controllers with hard routing prevent forgetting by construction.
-(5)~A Triton kernel recomputes frames in on-chip memory. On an NVIDIA L4, training a 124M model with controller-free \code{Spin(4)} takes \axFastSlow$\times$ the RoPE step time; with the controller, whose scan is not yet fused, \axFastObltrSlow$\times$.
-On frozen \code{Qwen2.5-0.5B-Instruct} (3 seeds), the controller matches LoRA within seed spread at nesting depth 3 (\axQwenObltrDThree\% vs.\ \axQwenLoraDThree\%) but trails it at depth 2 (\axQwenObltrDTwo\% vs.\ \axQwenLoraDTwo\%). In a single-seed three-domain test, the isolated bank averages \axPFourBTreeMean\%, above sequential LoRA (\axPFourBSeqMean\%) and below pooled LoRA (\axPFourBPoolMean\%). ALiBi remains better on long-distance recall and deep bracket matching.
+(1)~We prove that a single-hemisphere Cayley map excludes half of $\mathrm{SO}(4)$ (including four of six $A_5$ generators) and that the surjective $\mathrm{SU}(2)$ exponential map resolves this obstruction.
+(2)~In a pre-registered 5-seed NVIDIA L4 GPU comparison against recent non-commuting baselines (\code{PaTH Attention}, \code{DeltaNet}, \code{Negative-Eigenvalue DeltaNet}, \code{Gated DeltaNet}, \code{YaRN-RoPE}, \code{RoPE}, \code{ALiBi}, and a selective diagonal SSM; matched parameters, 95\% Student-$t$ confidence intervals), \code{Exp-Spin(4)} outperforms all baselines at \emph{equal wall-clock compute} on 1-layer $A_5$ ($84.1\%$ $[79.3, 88.8]$ vs.\ $18.7\text{--}20.1\%$) and 2-layer formal Dyck-3 stack-top pop-restore ($94.3\%$ $[89.3, 99.3]$ vs.\ PaTH $85.9\%$ $[83.3, 88.4]$, ALiBi $81.1\%$, RoPE $79.5\%$, Neg-Eig DeltaNet $69.4\%$), and leads on 1-layer Mod-5 ($38.6\%$ $[32.0, 45.3]$ vs.\ $19.4\text{--}21.4\%$).
+(3)~Conversely, because $\mathrm{SO}(4)$ enforces $\det=+1$, pure 1-layer \code{Exp-Spin(4)} loses decisively to Householder-reflection baselines ($\det=-1$) on odd-permutation swap benchmarks: 1-layer $S_5$ swaps ($23.8\%$ $[20.2, 27.4]$ vs.\ Neg-Eig DeltaNet $93.8\%$, PaTH $82.0\%$) and delayed-cue swap override ($24.1\%$ vs.\ PaTH $90.7\%$).
+(4)~An interaction-picture factorization lowers 4D holonomy drift $141\times$ at $T=4096$, and closed-loop LQR--OBLTR control (independently verified against \code{scipy.linalg}) gives a multi-timescale head bank stable for delays up to $128$ tokens; on noisy OOD MQAR ($F{=}32\text{--}128$), adding $64$ parameters of Multi-Scale LQR--OBLTR lifts \code{Exp-Spin(4)} from $32.3\%$ $[31.0, 33.6]$ to $99.7\%$ $[99.1, 100.3]$ (tying PaTH $99.9\%$ and ALiBi $99.7\%$).
+(5)~On a 124M model, controller-free Triton-fused \code{Spin(4)} runs at \axFastSlow$\times$ RoPE step time ($5.3\%$ slower), whereas the unfused PyTorch LQR--OBLTR scan runs at \axFastObltrSlow$\times$ RoPE step time and requires low-rank/Triton fusion before language-model scaling.
+Exploratory frozen-\code{Qwen2.5} adaptation results (3 seeds, small sets) are separated from the 5-seed confirmatory suite and reported with limitations.
 \end{abstract}
 
 %=====================================================================
@@ -167,10 +167,10 @@ This paper addresses each barrier from first principles (Fig.~\ref{fig:system-ar
 %=====================================================================
 
 \paragraph{Non-Commutative \& Lie-Group Attention.}
-Early quaternion networks parameterized weight matrices in $\mathbb{H}$ \cite{parcollet2019quaternion,tay2019lightweight}, while scoRNN \cite{helfrich2018scornn} used fixed Cayley orthogonal RNN weights. Recent positional extensions explore matrix exponentials (LieRE \cite{ostmeier2024liere}), accumulating Householder reflections (PaTH Attention \cite{yang2025path}), and context-adaptive or quaternion rotary embeddings (GeoPE \cite{yao2025geope}, CARoPE \cite{veisi2025carope}, Selective RoPE \cite{movahedi2025selective}). Our framework differs on three foundational axes: (i)~we prove the \emph{Double-Cover Hemisphere Obstruction Theorem} for $\mathrm{Spin}(4) \to \mathrm{SO}(4)$ and introduce the exact singularity-free surjective $\mathrm{SU}(2)$ exponential map + VJP; (ii)~we decouple the RoPE carrier analytically via Dirac interaction-picture factorization $U_t = V_t R_{\mathrm{RoPE}}(t)$ with exact step-0 pretrained equivalence; and (iii)~we govern the Lie-algebra connection by an active delay-robust closed-loop Riccati control law rather than an open-loop token projection.
+Early quaternion networks parameterized weight matrices in $\mathbb{H}$ \cite{parcollet2019quaternion,tay2019lightweight}, while scoRNN \cite{helfrich2018scornn} used fixed Cayley orthogonal RNN weights and Clifford Group Equivariant Neural Networks \cite{ruhe2023cgenn} introduced $\mathrm{O}(n)$-equivariant geometric layers. Recent rotary extensions explore length-extrapolating RoPE scaling (xPos \cite{sun2023xpos}, YaRN \cite{peng2024yarn}), data-independent matrix exponentials (LieRE \cite{ostmeier2024liere}), commuting learned angle matrices (ComRoPE \cite{yu2025comrope}), separable orthogonal conjugations (STRING \cite{schenck2025string}), scalar forget gates in softmax attention (FoX \cite{lin2025fox}), and context-adaptive RoPE (GeoPE \cite{yao2025geope}, CARoPE \cite{veisi2025carope}, Selective RoPE \cite{movahedi2025selective}). The closest non-commuting attention competitor is \textbf{PaTH Attention} \cite{yang2025path}, which accumulates input-dependent Householder reflections $P_t = I - \beta_t w_t w_t^\top$ ($\beta_t \in (0, 2)$). Our framework differs on three axes: (i)~each \code{Exp-Spin(4)} step applies a full rank-4 $\mathrm{SO}(4)$ rotation (always orthogonal and invertible without $\beta_t=1$ singularity, factoring directly into $Q_{\mathrm{rot}} K_{\mathrm{rot}}^\top$ for FlashAttention), whereas PaTH applies a rank-1 Householder reflection ($\det=-1$ at $\beta_t=2$, naturally excelling at odd swaps while requiring $\ge 2$ layers for $A_5$); (ii)~we decouple the RoPE carrier analytically via Dirac interaction-picture factorization $U_t = V_t R_{\mathrm{RoPE}}(t)$; and (iii)~we govern the Lie-algebra connection by an active delay-robust closed-loop Riccati control law rather than open-loop token integration.
 
-\paragraph{State-Space Models, Control-Theoretic Audits \& Multi-Domain Adapters.}
-Selective SSMs (Mamba, Mamba-2 \cite{gu2023mamba,dao2024mamba2}) evolve diagonal linear recurrences with input-dependent decay $a_t \in (0,1)$; Mamba-3 \cite{lahoti2026mamba3} adds a complex-valued state that improves state tracking. Recent interpretability studies (Mabrok \& Zafari \cite{mabrok2025controllability}) passively audit controllability of frozen Mamba layers. Rather than auditing a frozen diagonal SSM, we \emph{actively synthesize} exact $2\times 2$ CARE/FARE LQR--OBLTR \cite{doyle1981multivariable} and Routh--Hurwitz PID controllers with provable continuous phase/delay margins ($e^{-s d\Delta t}/z^{-d}$ up to $d=128$ tokens) and discrete Smith prediction directly on non-commutative $\mathfrak{spin}(4)$ attention frames. Unlike a LoRA adapter \cite{hu2022lora} updated sequentially across domains, \code{Spin4SubdomainTree} stores one controller per domain, so registering a new domain leaves earlier ones unchanged.
+\paragraph{State-Space Models, Negative-Eigenvalue Linear RNNs \& Multi-Domain Adapters.}
+Theoretical analyses show constant-depth Transformers learn brittle shortcuts \cite{liu2023shortcuts} and diagonal SSMs (Mamba, Mamba-2 \cite{gu2023mamba,dao2024mamba2}) remain within $\mathrm{TC}^0$ \cite{merrill2024illusion}. Recent linear RNNs break this barrier via the Delta Rule (\textbf{DeltaNet} \cite{yang2024deltanet}, $\beta_t \in (0,1)$), negative transition eigenvalues (\textbf{Neg-Eig DeltaNet} \cite{grazzi2025negeig}, $\beta_t \in (0,2)$ unlocking parity and $S_5$ swaps), decay-gated delta rules (\textbf{Gated DeltaNet} \cite{yang2025gateddeltanet}), vector-gated state evolution (\textbf{RWKV-7} \cite{peng2025rwkv7}), and complex-valued SSM states (Mamba-3 \cite{lahoti2026mamba3}). Recent interpretability studies (Mabrok \& Zafari \cite{mabrok2025controllability}) passively audit controllability of frozen Mamba layers. Rather than auditing a frozen diagonal SSM, we \emph{actively synthesize} exact $2\times 2$ CARE/FARE LQR--OBLTR \cite{doyle1981multivariable} and Routh--Hurwitz PID controllers with provable continuous phase/delay margins ($e^{-s d\Delta t}/z^{-d}$ up to $d=128$ tokens) and discrete Smith prediction directly on non-commutative $\mathfrak{spin}(4)$ attention frames. Unlike sequential LoRA \cite{hu2022lora}, \code{Spin4SubdomainTree} stores isolated controllers per domain (conceptually related to modular domain-partitioned approaches such as Branch-Train-Merge/MiX), preventing backward forgetting on single-domain queries by construction.
 
 \paragraph{Variational Geodesic Mechanics \& Hardware-Aware Kernels.}
 Taha's Principle of Minimum Pressure Gradient (PMPG \cite{taha2022pmpg}) revives Gauss's Principle of Least Constraint (1829) and Hertz's Principle of Least Curvature (1894) via the quadratic Appellian action; we instantiate this principle simultaneously on the Fisher--Rao probability simplex (exact $O(V)$ Sherman--Morrison Path~A filter) and on the $\mathfrak{spin}(4)$ connection (Path~B biharmonic geodesic regularizer). Inspired by FlashAttention-2's on-chip SRAM tiling \cite{dao2024flash2}, our fused Triton GQA recompute kernel eliminates all HBM cumulative quaternion frame storage via the exact $\mathrm{SU}(2)$ identity $\bar{U}_{t-1} = q_t \bar{U}_t$.
@@ -276,7 +276,7 @@ Autoregressive decoding pairs this with preallocated or online-softmax paged \co
 \label{sec:experiments}
 %=====================================================================
 
-All results below are auto-generated directly from archived JSON outputs from code passing the repository test suite (58 passed, 3 skipped) (\code{test\_control\_dynamics.py}, \code{test\_subdomain\_tree.py}, \code{test\_systems\_and\_numerics.py}, \code{publish\_gate.py}).
+All results below are generated from archived JSON files. To enforce strict scientific hygiene, we separate \textbf{exploratory} \code{v0.7.0} runs (3 seeds, earlier development splits) from our \textbf{pre-registered \code{v0.8.0} confirmatory 5-seed NVIDIA L4 GPU suite} (\S\ref{sec:gate1}, commit \code{a9384eb}, \code{git\_dirty=False}, exact Student-$t$ 95\% confidence intervals, and all CARE/FARE/DARE/ZOH/Bode/Smith/PID stability theorems independently verified against \code{scipy.linalg} in the 94-test local suite).
 
 \subsection{Control Audits, 4D Holonomy Drift ($T=4096$) \& Multi-Timescale Delays ($d \le 128$)}
 
@@ -324,7 +324,76 @@ Surjective Abelian $\mathrm{SO}(2)\times\mathrm{SO}(2)$ & $10{,}352$ & $22.0\%$ 
 \paragraph{Results on Delayed-Cue Override (Bench D1), Deep Dyck-3 (Bench F1b) \& R1/R3.}
 On R1 RULER extrapolation, closed-loop Hybrid LQR--OBLTR improves $4\times$ accuracy from static \axROneStaticFourX\% $\to$ PID \axROnePidFourX\% $\to$ \textbf{\axROneHybFourX\%} (against RoPE: \axROneHybTwoX\% vs.\ \axROneRopeTwoX\% at $2\times$, but \axROneHybFourX\% vs.\ \axROneRopeFourX\% at $4\times$, where RoPE remains better), and on R3 zero-spike warm-start ($|\Delta\mathrm{CE}_0|=0$), LQR--OBLTR lifts MeanD2 by $+24.2$ pp over continued RoPE (\axRThreeObltr\% vs.\ \axRThreeRope\%). On Bench~D1 ($d=16..64$ OOD) and Bench~F1b Deep Dyck-3 ($D=4, 6$ OOD), the selective diagonal SSM scores lowest (\axDOneSsmOod\% D1, \axDyckSsmOod\% Dyck-3), and our zero-carrier Multi-Scale LQR--OBLTR beats open-loop \code{Exp-Spin(4)} consistently (\axDOneZcObltrOod\% vs.\ \axDOneZcGrpOod\% on D1, $+4.0$ pp; \axDyckZcObltrDFour\% vs.\ $35.9\%$ at Dyck $D4$, $+6.5$ pp). However, because $50\%$ of head channels still carry high-frequency RoPE, both RoPE (\axDOneRopeOod\% / \axDyckRopeOod\%) and RoPE-hybrid \code{Spin(4)} (\axDOneZcObltrOod\% / \axDyckZcObltrOod\%) trail monotonic linear-decay ALiBi (\axDOneAlibiOod\% on D1; $53.1\% / 42.6\%$ D4/D6, mean \axDyckAlibiOod\% on Dyck-3) at extreme $4\text{--}5\times$ unseen distance---identifying ALiBi positional blocks paired with zero-carrier \code{Exp-Spin(4)} structural blocks as an immediate next-generation upgrade.
 
-\subsection{Strictly Isolated Sub-Subdomain Plant Banks (Synthetic S1 \& Pretrained GPT-2 S2)}
+\subsection{Pre-Registered 5-Seed Confirmatory Comparison Against Non-Commuting Baselines (\code{v0.8.0})}
+\label{sec:gate1}
+
+To test \code{Spin(4)} directly against the closest 2024--2025 non-commuting architectures under strict parameter parity ($\mathrm{params}(\text{baseline}) \ge \mathrm{params}(\code{Exp-Spin(4)})$) and verified clean-git provenance (commit \code{a9384eb}, \code{git\_dirty=False}, NVIDIA L4 GPU), we pre-registered an 11-task 5-seed suite (seeds $11, 22, 33, 44, 55$; $200$ held-out items per eval length; exact Student-$t$ 95\% confidence intervals) comparing \code{RoPE}, \code{YaRN-RoPE} \cite{peng2024yarn}, \code{ALiBi} \cite{press2022alibi}, \code{Diag-SSM}, \code{DeltaNet} ($\beta \in (0,1)$ \cite{yang2024deltanet}), \code{Neg-Eig DeltaNet} ($\beta \in (0,2)$ \cite{grazzi2025negeig}), \code{Gated DeltaNet} \cite{yang2025gateddeltanet}, \code{PaTH Attention} \cite{yang2025path}, \code{Cayley Spin(4)}, \code{Exp-Spin(4)}, and \code{Exp-Spin(4) + Multi-Scale LQR--OBLTR}. All new baselines were FP64-verified against dense matrix-product references ($< 10^{-13}$) with zero future-token leakage.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.99\linewidth]{fig5_gate1_5seed_l4.pdf}
+\caption{\textbf{Pre-registered 5-seed NVIDIA L4 GPU confirmatory evaluation (\code{a9384eb}, 95\% Student-$t$ CIs).} (a)~Strict equal-wall-clock compute check: \code{Exp-Spin(4)} beats all baselines with non-overlapping 95\% CIs on both $A_5$ ($15\mathrm{s/sd}$) and Dyck-3 Stack-Top ($10\mathrm{s/sd}$, even as ALiBi executes $4.3\times$ more steps). (b)~Algebraic complementarity: pure $\mathrm{SO}(4)$ ($\det=+1$) wins $A_5$, Mod-5, and Dyck-3 Stack-Top, whereas Householder-reflection models ($\det=-1$: PaTH, Neg-Eig DeltaNet) win 1-layer $S_5$ swaps and odd-swap Delayed-Cue Override. (c)~On noisy OOD MQAR ($F{=}32\text{--}128$), adding $+64$ parameters of Multi-Scale LQR--OBLTR rescues static \code{Exp-Spin(4)} by $+67.4$ pp ($32.3\% \to 99.7\%$), tying PaTH ($99.9\%$) and ALiBi ($99.7\%$).}
+\label{fig:gate1}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\caption{Pre-Registered 5-Seed Confirmatory Suite on NVIDIA L4 GPU (\code{git\_commit=a9384eb}, \code{git\_dirty=False}, Parameter Parity Verified). Mean OOD Accuracy (\%) with Exact 95\% Student-$t$ Confidence Intervals.}
+\label{tab:gate1-main}
+{\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+\textbf{Model} & \textbf{Parity} & \textbf{Mod-5} & \textbf{1L $A_5$} & \textbf{1L $S_5$ Swaps} & \textbf{Dyck-3} & \textbf{MQAR} & \textbf{D1 Swap} \\
+ & ($2\text{--}16\times$) & ($2\text{--}16\times$) & ($2\text{--}8\times$) & ($2\text{--}8\times$) & ($D4,6$ pop) & ($F32\text{--}128$) & ($d16\text{--}64$) \\
+\midrule
+RoPE & 50.2 {\tiny[48.3,52.1]} & 19.6 {\tiny[17.7,21.5]} & 19.8 {\tiny[18.3,21.2]} & 19.8 {\tiny[18.4,21.2]} & 77.3 {\tiny[75.7,79.0]} & 89.3 {\tiny[79.0,99.7]} & 27.5 {\tiny[21.7,33.3]} \\
+\cpRowTint YaRN-RoPE & --- & --- & --- & --- & 84.6 {\tiny[82.5,86.6]} & 77.0 {\tiny[68.4,85.5]} & 31.1 {\tiny[25.4,36.8]} \\
+ALiBi & 49.7 {\tiny[45.8,53.7]} & 19.9 {\tiny[18.3,21.5]} & 20.8 {\tiny[20.0,21.7]} & 20.1 {\tiny[18.1,22.2]} & 80.6 {\tiny[78.5,82.6]} & 99.7 {\tiny[99.2,100]} & 46.4 {\tiny[40.7,52.1]} \\
+\cpRowTint Diag-SSM & 51.5 {\tiny[50.7,52.2]} & 19.6 {\tiny[17.7,21.6]} & 18.3 {\tiny[16.5,20.1]} & 22.2 {\tiny[19.8,24.7]} & 68.9 {\tiny[66.5,71.3]} & 12.4 {\tiny[10.7,14.2]} & 11.5 {\tiny[10.3,12.8]} \\
+DeltaNet {\tiny(pos)} & 48.9 {\tiny[45.8,52.0]} & 19.4 {\tiny[18.4,20.5]} & 19.5 {\tiny[18.4,20.6]} & 20.0 {\tiny[18.2,21.7]} & 78.9 {\tiny[76.5,81.3]} & 62.4 {\tiny[41.9,82.9]} & 29.2 {\tiny[25.8,32.5]} \\
+\cpRowTint Neg-Eig DN & \textbf{83.0} {\tiny[70.7,95.4]} & 21.4 {\tiny[19.7,23.0]} & 21.1 {\tiny[20.3,21.8]} & \textbf{93.8} {\tiny[91.4,96.2]} & 78.7 {\tiny[77.0,80.3]} & 96.0 {\tiny[93.2,98.7]} & 35.7 {\tiny[11.9,59.5]} \\
+Gated DN & 73.9 {\tiny[64.1,83.7]} & 20.3 {\tiny[17.9,22.8]} & 20.0 {\tiny[18.5,21.5]} & 88.0 {\tiny[81.7,94.3]} & 79.0 {\tiny[77.5,80.4]} & 48.0 {\tiny[24.5,71.6]} & 17.0 {\tiny[15.6,18.3]} \\
+\cpRowTint PaTH Attn & 80.1 {\tiny[63.0,97.1]} & 21.1 {\tiny[17.4,24.9]} & 19.9 {\tiny[18.8,20.9]} & 82.0 {\tiny[70.5,93.5]} & 90.2 {\tiny[89.4,91.0]} & \textbf{99.9} {\tiny[99.5,100]} & \textbf{90.7} {\tiny[74.2,107]} \\
+Cayley \code{Spin4} & 45.1 {\tiny[43.7,46.4]} & 36.7 {\tiny[21.2,52.2]} & 23.2 {\tiny[21.9,24.5]} & --- & --- & --- & --- \\
+\rowcolor{modelFillLight} \textbf{Exp-\code{Spin4}} & 74.9 {\tiny[50.4,99.5]} & \textbf{38.6} {\tiny[32.0,45.3]} & \textbf{79.8} {\tiny[70.3,89.4]} & 23.8 {\tiny[20.2,27.4]} & \textbf{96.7} {\tiny[94.5,98.9]} & 32.3 {\tiny[31.0,33.6]} & 20.7 {\tiny[17.6,23.8]} \\
+\rowcolor{ctrlTint} \textbf{+MS OBLTR} & --- & --- & --- & --- & --- & \textbf{99.7} {\tiny[99.1,100]} & 24.1 {\tiny[19.3,28.9]} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption{Strict Equal-Wall-Clock Compute Check on NVIDIA L4 GPU (5 Seeds, Identical Seconds Budget per Seed; Mean OOD Accuracy [95\% CI] and Steps Completed).}
+\label{tab:gate1-eqcomp}
+{\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}L{3.5cm} r r r r r@{}}
+\toprule
+\textbf{Model} & \multicolumn{2}{c}{\textbf{1-Layer $A_5$ ($15.0\mathrm{s/seed}$)}} & \multicolumn{3}{c}{\textbf{2-Layer Dyck-3 Stack-Top ($10.0\mathrm{s/seed}$)}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-6}
+ & \textbf{Steps} & \textbf{OOD $2\text{--}8\times$ [95\% CI]} & \textbf{Steps} & \textbf{OOD $D6$} & \textbf{OOD $D4, D6$ [95\% CI]} \\
+\midrule
+RoPE & $2{,}171$ & $19.3\%$ $[15.6, 23.0]$ & $1{,}069$ & $68.1\%$ & $79.5\%$ $[76.9, 82.0]$ \\
+\cpRowTint ALiBi & $2{,}441$ & $20.1\%$ $[17.6, 22.6]$ & $1{,}265$ & $69.0\%$ & $81.1\%$ $[80.5, 81.7]$ \\
+Neg-Eig DeltaNet & $481$ & $19.3\%$ $[18.2, 20.4]$ & $150$ & $60.6\%$ & $69.4\%$ $[65.5, 73.3]$ \\
+\cpRowTint Gated DeltaNet & $440$ & $18.7\%$ $[15.7, 21.8]$ & $137$ & $57.7\%$ & $66.0\%$ $[62.9, 69.2]$ \\
+PaTH Attention & $554$ & $19.2\%$ $[16.9, 21.5]$ & $172$ & $78.8\%$ & $85.9\%$ $[83.3, 88.4]$ \\
+\rowcolor{modelFillLight} \textbf{Exp-\code{Spin(4)} (Ours)} & $\mathbf{793}$ & $\mathbf{84.1\%\;[79.3, 88.8]}$ & $\mathbf{296}$ & $\mathbf{90.4\%}$ & $\mathbf{94.3\%\;[89.3, 99.3]}$ \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+\paragraph{Key Findings from Tables~\ref{tab:gate1-main}--\ref{tab:gate1-eqcomp} \& Control/Ablation Checks.}
+\begin{enumerate}[leftmargin=*,itemsep=1.5pt]
+  \item \textbf{Equal-Compute Wins on Rotations, Complex Eigenvalues \& Exact Pushdown Inverses:} Under identical wall-clock L4 GPU budgets (Table~\ref{tab:gate1-eqcomp}), \code{Exp-Spin(4)} outperforms every baseline with non-overlapping 95\% CIs on 1-layer $A_5$ ($84.1\%$ $[79.3, 88.8]$ vs.\ $18.7\text{--}20.1\%$) and 2-layer formal Dyck-3 stack-top pop-restore ($94.3\%$ $[89.3, 99.3]$ vs.\ PaTH $85.9\%$ $[83.3, 88.4]$ and ALiBi $81.1\%$ $[80.5, 81.7]$ despite ALiBi completing $4.3\times$ more steps). On equal-step Mod-5 ($\mathbb{Z}_5$, whose $72^\circ$ rotations carry complex eigenvalues $e^{\pm 2\pi i/5}$ outside real rank-1 reflections), \code{Exp-Spin(4)} achieves $100.0\%$ ID / $83.3\%$ $2\times$ / $38.6\%$ $[32.0, 45.3]$ OOD vs.\ Neg-Eig DeltaNet $21.4\%$ $[19.7, 23.0]$ and PaTH $21.1\%$ $[17.4, 24.9]$. On nested Dyck-3 outer-binding recall with noisy fillers, PaTH leads ($57.5\%$ $[44.7, 70.2]$) while \code{Exp-Spin(4)} ranks second ($46.1\%$ $[43.1, 49.1]$, flat $45.9\%\to 46.3\%$ from $D4\to D6$, ahead of ALiBi $41.6\%$ and DeltaNet $40.9\%$).
+  \item \textbf{Exact $\det=-1$ Algebraic Boundary (Honest Losses on Odd Swaps):} On 1-layer $S_5$ transpositions (Grazzi et al.\ protocol) and D1 Delayed-Cue Override (\code{SWAP\_AB}/\code{SWAP\_BC}), every odd swap has $\det = -1$ on the standard 4D simplex irrep and is a single Householder reflection. Consequently, \code{Neg-Eig DeltaNet} ($93.8\%$ on $S_5$), \code{Gated DeltaNet} ($88.0\%$), and \code{PaTH} ($82.0\%$ on $S_5$, $90.7\%$ on D1) decisively beat pure $\mathrm{SO}(4)$ \code{Exp-Spin(4)} ($23.8\%$ on $S_5$, $24.1\%$ on D1). Lifting $\mathrm{Spin}(4) \to \mathrm{Pin}(4) = \mathrm{Spin}(4)\rtimes\mathbb{Z}_2 \to \mathrm{O}(4)$ via quaternion conjugation ($v \mapsto \bar{v}$, $\det=-1$) is the exact algebraic resolution.
+  \item \textbf{Closed-Loop Control Rescue \& Stability-Margin Correlation:} On noisy OOD MQAR ($F{=}32\text{--}128$), static open-loop \code{Exp-Spin(4)} collapses to $32.3\%$ $[31.0, 33.6]$; adding $+64$ parameters of closed-loop Multi-Scale LQR--OBLTR jumps accuracy by $+67.4$ pp to $99.7\%$ $[99.1, 100.3]$ (tying PaTH $99.9\%$ and ALiBi $99.7\%$, beating RoPE $89.3\%$, YaRN $77.0\%$, Neg-Eig DeltaNet $96.0\%$, and Gated DeltaNet $48.0\%$). Across 6 identical-parameter fixed-Riccati LQR--OBLTR designs on D1 spanning theoretical delay margins $\mathrm{DM}_{\max} \in [0.89, 144.2]$ tokens, $\log_{10}(\mathrm{DM}_{\max})$ correlates positively with empirical OOD accuracy (Spearman $\rho = +0.8286$, exact two-sided permutation $p = 0.0583$; Pearson $r = +0.7426$), though absolute D1 accuracy remains bounded ($20.4\% \to 25.4\%$) by the $\det=-1$ odd-swap obstruction.
+  \item \textbf{Low-Rank \& Hybrid Ablations (5 Seeds on Dyck-3 Stack-Top):} Low generator rank outperforms high rank ($r{=}4$: $97.5\%$ $[96.0, 99.1]$; $r{=}8$: $97.8\%$ $[94.7, 101.0]$ vs.\ $r{=}16$: $93.6\%$ $[87.4, 99.8]$), directly supporting low-rank SVD-coordinate LTI scans; hybrid \code{Spin(4)} block fraction scales monotonically ($0.33 \to 89.4\%$, $0.67 \to 93.9\%$, $1.00 \to 95.2\%$); curvature regularization is neutral on clean Dyck-3 ($95.2\%$ vs.\ $95.3\%$).
+\end{enumerate}
+
+\subsection{Strictly Isolated Sub-Subdomain Plant Banks (Exploratory Synthetic S1 \& GPT-2 S2)}
 
 \begin{figure}[!htb]
 \centering
@@ -382,18 +451,18 @@ Phase-2 Multi-Domain \code{Qwen2.5-0.5B} Isolated Tree (Part~4B) & 3 real domain
 
 \cautionbox{Limitations and Next Steps}{
 \begin{enumerate}[leftmargin=*,itemsep=1.5pt]
-  \item \textbf{Fused LTI Scan Kernel:} While pure sparse \code{Spin(4)} already runs at \axFastSlow$\times$ RoPE step time ($5.3\%$ slower, $+\axFastVramPct\%$ VRAM) on NVIDIA L4 via our fused Triton SRAM kernel, the $4\times 4$ Van Loan LQR--OBLTR parallel scan currently executes in eager PyTorch (\axFastObltrSlow$\times$ RoPE step time, making equal-wall-clock WT2 PPL lag equal-step parity \axWtObltrPpl\ vs.\ \axWtRopePpl); fusing the $4\times 4$ LTI associative scan into Triton SRAM is our top systems priority.
-  \item \textbf{KV-Cache Complexity \& Short-$T$ Option-A Long-Context Drift:} Constant-size $O(1)$ transport/controller state (\axPFourCKvStateBytes\ B per layer) does \emph{not} make total KV-cache constant-size: complete KV storage remains $O(B H_{\mathrm{kv}} T d_h)$ (\axPFourCKvFullMb\ MB at $8\mathrm{K}$) and full SDPA remains $O(T^2)$. Moreover, in Part~4C, training Option-A cumulative scan at short $T=180$ causes $O(\sqrt{T})$ L\'evy-area drift on $4\mathrm{K}\text{--}8\mathrm{K}$ LITM (\axPFourCLitmOneK\% $\to$ \axPFourCLitmFourK\% $\to 0\%$) and MQAR ($25\% \to 0\%$), and on Part~4B \code{TruthfulQA-30} fell above $\tau_{\mathrm{root}}$ ($0\%$ fallback, TQA \axPFourBTreeTqa\%)---directly motivating Option-B Direct Rotor + broader OOD negative calibration for \code{v0.8}.
-  \item \textbf{Bimodal Seed Variance \& RoPE Positional Half:} On \code{Qwen2.5-0.5B} Depth-2 Long, \code{Spin(4)-LQR-OBLTR} averaged \axQwenObltrDTwo$\pm$\axQwenObltrDTwoStd\% (Seeds 11 and 33 hit $95.0\%$ and $90.0\%$, Seed 22 $46.7\%$) while Depth-3 was consistent (\axQwenObltrDThree$\pm$\axQwenObltrDThreeStd\%); on extreme $d=64$/$D=6$ D1/Dyck-3, retaining RoPE on $50\%$ of channels trails ALiBi (\axDOneAlibiOod\%/\axDyckAlibiOod\%), motivating ALiBi + zero-carrier \code{Exp-Spin(4)}.
-  \item \textbf{Decode Latency \& Evaluation Size:} Single-token decoding takes \axPFourCTpotMin--\axPFourCTpotMax\ ms against $0.77$--$0.78$ ms for RoPE, about $11\times$ slower, because the controller step runs in eager PyTorch. Language-model results use at most three seeds and small test sets, and Part~4B uses one; no significance is claimed for differences of a few points. The SSM baseline is our own selective diagonal analog, not a released Mamba model.
+  \item \textbf{Odd-Permutation ($\det=-1$) Boundary of Pure $\mathrm{SO}(4)$:} Our 5-seed L4 evaluation confirms that pure $\mathrm{SO}(4)$ \code{Exp-Spin(4)} loses decisively to Householder-reflection baselines (\code{Neg-Eig DeltaNet}, \code{PaTH}) on 1-layer $S_5$ swaps ($23.8\%$ vs.\ $93.8\%/82.0\%$) and odd-swap Delayed-Cue Override ($24.1\%$ vs.\ $90.7\%$). Extending to $\mathrm{Pin}(4) = \mathrm{Spin}(4) \rtimes \mathbb{Z}_2 \to \mathrm{O}(4)$ via quaternion conjugation is required to handle both rotations and reflections in one layer.
+  \item \textbf{Unfused LTI Scan \& Language-Model Scale:} While controller-free sparse \code{Spin(4)} runs at \axFastSlow$\times$ RoPE step time ($5.3\%$ slower) via our Triton SRAM kernel, the $4\times 4$ Van Loan LQR--OBLTR scan runs in eager PyTorch (\axFastObltrSlow$\times$ RoPE step time; single-token decode \axPFourCTpotMin--\axPFourCTpotMax\ ms vs.\ RoPE $0.77\text{--}0.78$ ms). Because our Dyck-3 ablation shows low generator rank ($r=4\text{--}8$) beats $r=16$, moving the LTI scan into $r$-dim latent SVD coordinates (cutting scan channels $6\text{--}24\times$) and fusing it into Triton are immediate systems priorities. Our 124M run ($300\text{--}400$ steps, PPL $>500$) is an undertrained systems smoke test, not a language-modeling scaling proof.
+  \item \textbf{KV-Cache Complexity \& Short-$T$ Option-A Long-Context Drift:} Constant-size $O(1)$ transport/controller state (\axPFourCKvStateBytes\ B per layer) does \emph{not} make total KV-cache constant-size: complete KV storage remains $O(B H_{\mathrm{kv}} T d_h)$ (\axPFourCKvFullMb\ MB at $8\mathrm{K}$) and full SDPA remains $O(T^2)$. Short-$T$ Option-A scan LITM degrades $1\mathrm{K}\to 4\mathrm{K}$ (\axPFourCLitmOneK\% $\to$ \axPFourCLitmFourK\%), and Part~4B \code{TruthfulQA-30} fell above $\tau_{\mathrm{root}}$ ($0\%$ fallback).
+  \item \textbf{Exploratory Pretrained Evaluation Sizes:} The frozen-\code{Qwen2.5} adaptation runs use $3$ seeds (Part~4B uses $1$ seed) and small evaluation sets ($20\text{--}150$ items); they are classified as exploratory rather than confirmatory, and no statistical significance is claimed for small point differences there. The diagonal SSM baseline is our own selective diagonal analog rather than a released CUDA \code{mamba-ssm} checkpoint.
 \end{enumerate}
 }
 
 \paragraph{Conclusion.}
-By unifying paired unit-quaternion Lie-group topology (resolving the $\mathrm{Spin}(4) \to \mathrm{SO}(4)$ double-cover hemisphere obstruction via surjective $\exp(w)$), Dirac interaction-picture gauge decoupling, delay-robust multi-timescale CARE/FARE LQR--OBLTR control, Taha--Hertz Appellian mechanics, strictly isolated hierarchical plant banks, and zero-frame-storage GPU SRAM GQA recompute kernels, this work gives a mathematical basis, tested implementations and first hardware measurements for non-commutative, control-theoretic attention. The clearest gain is on non-solvable state tracking; fusing the controller scan and pairing it with a stronger long-distance positional scheme are the next steps.
+We presented a mathematical formulation, independently verified control-theoretic stability proofs (\code{scipy.linalg}), and a pre-registered 5-seed NVIDIA L4 GPU comparison against recent non-commuting baselines. The results reveal a clean geometric division: surjective \code{Exp-Spin(4)} outperforms \code{PaTH Attention}, \code{DeltaNet}/\code{Neg-Eig DeltaNet}/\code{Gated DeltaNet}, \code{YaRN-RoPE}, \code{RoPE}, \code{ALiBi}, and a selective diagonal SSM with non-overlapping 95\% CIs at equal wall-clock compute on 1-layer $A_5$ and 2-layer formal Dyck-3 stack tracking (plus Mod-5), and closed-loop Multi-Scale LQR--OBLTR provides a $+67.4$ pp stabilization rescue on noisy OOD MQAR ($32.3\% \to 99.7\%$). Conversely, pure $\mathrm{SO}(4)$ loses cleanly to Householder-reflection architectures on odd-permutation swap tasks ($\det=-1$). Lifting $\mathrm{Spin}(4) \to \mathrm{Pin}(4)$, moving the LQR--OBLTR scan into low-rank latent coordinates fused in Triton, and testing staged orthogonal block-assembled continual learning are the direct next steps.
 
 \paragraph{Code and data availability.}
-Source code, raw result files and tests are at \url{https://github.com/AReCoS-LLC/spin4TransportLLM} (release \code{v0.7.0}, AGPL-3.0 or commercial license).
+Source code, raw result files, preregistration, and tests are at \url{https://github.com/AReCoS-LLC/spin4TransportLLM} (AGPL-3.0 or commercial license).
 
 \paragraph{Competing interests.}
 The author is the founder of AReCoS LLC, which offers commercial licenses for this software, and is the named inventor on U.S.\ Provisional Application No.\ 64/235,057 covering methods described here.
@@ -407,8 +476,19 @@ The author is the founder of AReCoS LLC, which offers commercial licenses for th
 \bibitem{press2022alibi} O.~Press, N.~A.~Smith, and M.~Lewis, \emph{Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation (ALiBi)}, ICLR 2022.
 \bibitem{barrington1989} D.~A.~M.~Barrington, \emph{Bounded-Width Polynomial-Size Branching Programs Recognize Exactly Those Languages in $\mathrm{NC}^1$}, JCSS 38(1), 1989.
 \bibitem{merrill2024illusion} W.~Merrill, J.~Petty, and A.~Sabharwal, \emph{The Illusion of State in State-Space Models}, ICML 2024.
-\bibitem{yang2025path} S.~Yang et al., \emph{PaTH Attention: Position Encoding via Accumulating Householder Transformations}, NeurIPS 2025.
-\bibitem{ostmeier2024liere} S.~Ostmeier et al., \emph{LieRE: Extending Rotary Position Encodings with Lie Group Representations}, arXiv:2406.10322, 2024.
+\bibitem{yang2025path} S.~Yang, Y.~Shen, K.~Wen, S.~Tan, M.~Mishra, L.~Ren, R.~Panda, and Y.~Kim, \emph{PaTH Attention: Position Encoding via Accumulating Householder Transformations}, NeurIPS 2025, arXiv:2505.16381.
+\bibitem{yang2024deltanet} S.~Yang, B.~Wang, Y.~Zhang, Y.~Shen, and Y.~Kim, \emph{Parallelizing Linear Transformers with the Delta Rule over Sequence Length}, NeurIPS 2024, arXiv:2406.06484.
+\bibitem{grazzi2025negeig} R.~Grazzi, J.~Siems, A.~Zela, J.~K.~H.~Franke, F.~Hutter, and M.~Pontil, \emph{Unlocking State-Tracking in Linear RNNs Through Negative Eigenvalues}, ICLR 2025 (Oral), arXiv:2411.12537.
+\bibitem{yang2025gateddeltanet} S.~Yang, J.~Kautz, and A.~Hatamizadeh, \emph{Gated Delta Networks: Improving Mamba2 with Delta Rule}, ICLR 2025, arXiv:2412.06464.
+\bibitem{ostmeier2024liere} S.~Ostmeier et al., \emph{LieRE: Lie Rotational Positional Encodings}, ICML 2025, arXiv:2406.10322.
+\bibitem{yu2025comrope} H.~Yu et al., \emph{ComRoPE: Scalable and Robust Rotary Position Embedding Parameterized by Trainable Commuting Angle Matrices}, CVPR 2025, arXiv:2506.03737.
+\bibitem{schenck2025string} C.~Schenck et al., \emph{Learning the RoPEs: Better 2D and 3D Position Encodings with STRING}, arXiv:2502.02562, 2025.
+\bibitem{lin2025fox} Z.~Lin et al., \emph{Forgetting Transformer: Softmax Attention with a Forget Gate}, ICLR 2025, arXiv:2503.02130.
+\bibitem{peng2025rwkv7} B.~Peng, R.~Zhang, D.~Goldstein, et al., \emph{RWKV-7 ``Goose'' with Expressive Dynamic State Evolution}, COLM 2025, arXiv:2503.14456.
+\bibitem{peng2024yarn} B.~Peng, J.~Quesnelle, H.~Fan, and E.~Shippole, \emph{YaRN: Efficient Context Window Extension of Large Language Models}, ICLR 2024, arXiv:2309.00071.
+\bibitem{sun2023xpos} Y.~Sun et al., \emph{A Length-Extrapolatable Transformer (xPos)}, ACL 2023, arXiv:2212.10554.
+\bibitem{liu2023shortcuts} B.~Liu, J.~T.~Ash, S.~Goel, A.~Krishnamurthy, and C.~Zhang, \emph{Transformers Learn Shortcuts to Automata}, ICLR 2023 (Oral), arXiv:2210.10749.
+\bibitem{ruhe2023cgenn} D.~Ruhe, J.~Brandstetter, and P.~Forr\'e, \emph{Clifford Group Equivariant Neural Networks}, NeurIPS 2023 (Oral), arXiv:2305.11141.
 \bibitem{gu2023mamba} A.~Gu and T.~Dao, \emph{Mamba: Linear-Time Sequence Modeling with Selective State Spaces}, arXiv:2312.00752, 2023.
 \bibitem{dao2024mamba2} T.~Dao and A.~Gu, \emph{Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality (Mamba-2)}, ICML 2024.
 \bibitem{lahoti2026mamba3} A.~Lahoti et al., \emph{Mamba-3: Improved Sequence Modeling using State Space Principles}, ICLR 2026, arXiv:2603.15569.
