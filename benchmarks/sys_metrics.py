@@ -492,7 +492,24 @@ def collect_environment_disclosure(
             ).strip()
             git_dirty = bool(st)
         except Exception:
-            pass
+            # Support cryptographically verified exported bundles (e.g., Colab GPU zip)
+            prov_path = root_p / "PROVENANCE.json"
+            if prov_path.exists():
+                prov = json.loads(prov_path.read_text(encoding="utf-8"))
+                hashes = prov.get("file_sha256", {})
+                all_match = bool(hashes)
+                for rel, expected in hashes.items():
+                    fp = root_p / rel
+                    if not fp.exists():
+                        all_match = False
+                        break
+                    actual = hashlib.sha256(fp.read_bytes()).hexdigest()
+                    if actual != expected:
+                        all_match = False
+                        break
+                if all_match and len(str(prov.get("git_commit", ""))) >= 7:
+                    git_sha = str(prov["git_commit"])
+                    git_dirty = bool(prov.get("git_dirty", False))
 
     if git_sha == "unknown" or len(git_sha) < 7:
         if repo_root is not None or require_clean_git:
