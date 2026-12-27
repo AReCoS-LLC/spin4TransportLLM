@@ -21,6 +21,7 @@ from .spin4 import (
     spin4_apply,
 )
 from .control_dynamics import (
+    LieAlgebraExpDecayFilter,
     LieAlgebraLQROBLTRController,
     LieAlgebraPIDController,
 )
@@ -518,8 +519,10 @@ class Spin4FrameTransportAttention(nn.Module):
         self.n_rope_blocks = self.n_blocks - self.n_spin4_blocks
         self.boundary_gate = bool(boundary_gate)
         self.boundary_gate_bias = float(boundary_gate_bias)
-        if dynamics_mode not in ("static", "pid", "lqr_obltr"):
-            raise ValueError(f"Unsupported dynamics_mode '{dynamics_mode}'; use 'static', 'pid', or 'lqr_obltr'")
+        if dynamics_mode not in ("static", "pid", "lqr_obltr", "exp_decay"):
+            raise ValueError(
+                f"Unsupported dynamics_mode '{dynamics_mode}'; use 'static', 'pid', 'lqr_obltr', or 'exp_decay'"
+            )
         self.dynamics_mode = str(dynamics_mode)
         if structural_map not in ("group_scan", "direct_rotor"):
             raise ValueError(f"Unsupported structural_map '{structural_map}'; use 'group_scan' or 'direct_rotor'")
@@ -583,6 +586,12 @@ class Spin4FrameTransportAttention(nn.Module):
                 self.n_spin4_heads,
                 multiscale_delay=self.multiscale_delay,
                 max_delay_scale=self.max_delay_scale,
+                **factory,
+            )
+        elif self.dynamics_mode == "exp_decay":
+            self.dynamics_ctrl = LieAlgebraExpDecayFilter(
+                self.n_spin4_heads,
+                multiscale_init=self.multiscale_delay,
                 **factory,
             )
         else:

@@ -35,10 +35,23 @@ Verified citations (checked against published arXiv / conference records):
   4. Gated DeltaNet (ICLR 2025):
      Songlin Yang, Jan Kautz, Ali Hatamizadeh. "Gated Delta Networks: Improving
      Mamba2 with Delta Rule." ICLR 2025, arXiv:2412.06464.
-     - Adds scalar decay gate alpha_t = sigmoid(w_alpha^T x_t + b_alpha) in (0, 1):
-         S_t = alpha_t * S_{t-1} (I - beta_t k_t k_t^T) + beta_t v_t k_t^T.
+     - Faithful paper parameterization (matching fla/layers/gated_deltanet.py):
+         beta_t = sigmoid(w_beta^T x_t + b_beta) in (0, 1),
+         alpha_t = exp(-exp(A_log) * softplus(a_proj(x_t) + dt_bias)) in (0, 1),
+         S_t = alpha_t * S_{t-1} (I - beta_t k_t k_t^T) + beta_t v_t k_t^T,
+       with FLA short causal depthwise Conv1d (kernel_size=4, SiLU) on Q, K, V.
 
-  5. Additional related positional encodings (for literature context; commuting/static):
+  5. DeltaProduct (NeurIPS 2025):
+     Julien Siems, Timur Carstensen, Arber Zela, Frank Hutter, Massimiliano Pontil,
+     Riccardo Grazzi. "DeltaProduct: Improving State-Tracking in Linear RNNs via
+     Householder Products." NeurIPS 2025, arXiv:2502.10297.
+     - Generalizes DeltaNet from 1 to n_h generalized Householder steps per token:
+         S_t^{(0)} = alpha_t * S_{t-1},
+         S_t^{(j)} = S_t^{(j-1)} (I - beta_{t,j} k_{t,j} k_{t,j}^T) + beta_{t,j} v_{t,j} k_{t,j}^T,
+       for j = 1..n_h with ||k_{t,j}||_2 = 1 and beta_{t,j} in (0, 2) (allow_neg_eigval=True),
+       giving a rank-n_h Householder product transition per token (unlocking A_5 at 1 layer).
+
+  6. Additional related positional encodings (for literature context; commuting/static):
      - LieRE (ICML 2025): Ostmeier et al., "LieRE: Lie Rotational Positional Encodings",
        arXiv:2406.10322 (data-independent position-indexed matrix exponential).
      - ComRoPE (CVPR 2025): Yu et al., "ComRoPE: Scalable and Robust Rotary Position
@@ -115,10 +128,12 @@ def estimate_block_flops_per_token_seq(
     *,
     bivector_rank: int = 16,
     d_state: int = 16,
+    use_short_conv: bool = False,
+    num_householder: int = 2,
 ) -> int:
     """Analytical forward MACs*2 (FLOPs) per sequence of length T for a single block.
 
-    Used alongside wall-clock seconds to document compute parity transparently.
+    Used alongside wall-clock seconds to enforce hardware-independent FLOP-matched compute budgets.
     """
     T, D, H = int(seq_len), int(d_model), int(n_heads)
     dh = D // H
@@ -129,19 +144,30 @@ def estimate_block_flops_per_token_seq(
         return proj + attn + ffn
     if variant == "path_attn":
         proj = 2 * T * (5 * D * D + D * H)
+        conv = (2 * T * D * 3) if use_short_conv else 0
         # Path key transport: sum_{i=1}^{T-1} i * 4 * H * dh ~= 2 * H * T^2 * dh + SDPA 4*H*T^2*dh
         attn = 6 * H * T * T * dh
-        return proj + attn + ffn
-    if variant in ("deltanet_pos", "deltanet_negeig", "gated_deltanet"):
-        proj = 2 * T * (5 * D * D + D * H * (2 if variant == "gated_deltanet" else 1))
+        return proj + conv + attn + ffn
+    if variant in ("deltanet_pos", "deltanet_negeig", "gated_deltanet", "gated_deltanet_paper"):
+        is_gated = "gated" in variant
+        proj = 2 * T * (5 * D * D + D * H * (2 if is_gated else 1))
+        conv = (2 * T * 3 * D * 4) if use_short_conv else 0
         # Per-step S @ k (2 dh^2), outer product (2 dh^2), S @ q (2 dh^2) -> 6 H T dh^2
         rec = 6 * H * T * dh * dh
-        return proj + rec + ffn
+        return proj + conv + rec + ffn
+    if variant.startswith("deltaproduct"):
+        nh = 3 if variant.endswith("h3") else (2 if variant.endswith("h2") else int(num_householder))
+        # Q, G, O (3*D^2) + nh*(K, V) (2*nh*D^2) + nh*beta (nh*D*H) + alpha (D*H)
+        proj = 2 * T * ((3 + 2 * nh) * D * D + (nh + 1) * D * H)
+        conv = (2 * T * (1 + 2 * nh) * D * 4) if use_short_conv else 0
+        # nh Householder updates (4*nh*H*T*dh^2) + readout S@q (2*H*T*dh^2)
+        rec = (4 * nh + 2) * H * T * dh * dh
+        return proj + conv + rec + ffn
     if variant == "diag_ssm":
         proj = 2 * T * (4 * D * D + 2 * D * d_state)
         rec = 6 * T * D * d_state
         return proj + rec + ffn
-    # Spin(4) variants: QKVO + bivector generator + prefix scan + optional 4x4 LQR-OBLTR scan
+    # Spin(4) variants: QKVO + bivector generator + prefix scan + optional controller scan
     n_blocks = max(1, dh // 4)
     n_gen = H * n_blocks * 6
     proj = 2 * T * (4 * D * D + D * bivector_rank + bivector_rank * n_gen)
@@ -152,6 +178,8 @@ def estimate_block_flops_per_token_seq(
         ctrl = int(math.ceil(math.log2(max(T, 2)))) * n_gen * T * 32
     elif "pid" in variant:
         ctrl = int(math.ceil(math.log2(max(T, 2)))) * n_gen * T * 18
+    elif "exp_decay" in variant:
+        ctrl = int(math.ceil(math.log2(max(T, 2)))) * n_gen * T * 2
     return proj + attn + scan + ctrl + ffn
 
 
@@ -232,6 +260,7 @@ class PaTHAttentionBlock(nn.Module):
         d_ff: int,
         *,
         use_short_conv: bool = False,
+        conv_size: int = 3,
         beta_init_bias: float = 0.0,
     ) -> None:
         super().__init__()
@@ -241,6 +270,7 @@ class PaTHAttentionBlock(nn.Module):
         self.n_heads = n_heads
         self.dh = d_model // n_heads
         self.use_short_conv = use_short_conv
+        self.conv_size = int(conv_size)
 
         self.ln1 = nn.LayerNorm(d_model)
         self.q_proj = nn.Linear(d_model, d_model, bias=False)
@@ -251,7 +281,15 @@ class PaTHAttentionBlock(nn.Module):
         nn.init.constant_(self.beta_proj.bias, beta_init_bias)
 
         if use_short_conv:
-            self.w_conv = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model, padding=3)
+            # Matches fla/layers/path_attn.py: use_w_shortconv=True, conv_size=3, conv_bias=False
+            self.w_conv = nn.Conv1d(
+                d_model,
+                d_model,
+                kernel_size=self.conv_size,
+                groups=d_model,
+                padding=self.conv_size - 1,
+                bias=False,
+            )
         else:
             self.w_conv = None
 
@@ -337,7 +375,8 @@ class DeltaNetBlock(nn.Module):
     """Pre-Norm causal DeltaNet block supporting:
       - Standard DeltaNet (beta_scale=1.0, use_decay_gate=False) — Yang et al., NeurIPS 2024
       - Negative-Eigenvalue DeltaNet (beta_scale=2.0, use_decay_gate=False) — Grazzi et al., ICLR 2025 Oral
-      - Gated DeltaNet (beta_scale=2.0, use_decay_gate=True) — Yang et al., ICLR 2025
+      - Faithful Paper Gated DeltaNet (beta_scale=1.0, use_decay_gate=True, decay_mode="mamba2") —
+        Yang, Kautz, Hatamizadeh, ICLR 2025, arXiv:2412.06464 (fla/layers/gated_deltanet.py)
     """
 
     def __init__(
@@ -348,7 +387,9 @@ class DeltaNetBlock(nn.Module):
         *,
         beta_scale: float = 1.0,
         use_decay_gate: bool = False,
+        decay_mode: str = "mamba2",
         use_short_conv: bool = False,
+        conv_size: int = 4,
         beta_init_bias: float = 0.0,
     ) -> None:
         super().__init__()
@@ -356,12 +397,16 @@ class DeltaNetBlock(nn.Module):
             raise ValueError(f"d_model ({d_model}) must be divisible by n_heads ({n_heads})")
         if beta_scale <= 0.0 or beta_scale > 2.0:
             raise ValueError(f"beta_scale must lie in (0, 2], got {beta_scale}")
+        if decay_mode not in ("mamba2", "sigmoid"):
+            raise ValueError(f"decay_mode must be 'mamba2' or 'sigmoid', got {decay_mode}")
         self.d_model = d_model
         self.n_heads = n_heads
         self.dh = d_model // n_heads
         self.beta_scale = float(beta_scale)
         self.use_decay_gate = use_decay_gate
+        self.decay_mode = decay_mode
         self.use_short_conv = use_short_conv
+        self.conv_size = int(conv_size)
 
         self.ln1 = nn.LayerNorm(d_model)
         self.q_proj = nn.Linear(d_model, d_model, bias=False)
@@ -372,15 +417,45 @@ class DeltaNetBlock(nn.Module):
         nn.init.constant_(self.beta_proj.bias, beta_init_bias)
 
         if use_decay_gate:
-            self.alpha_proj = nn.Linear(d_model, n_heads, bias=True)
-            nn.init.constant_(self.alpha_proj.bias, 2.0)  # start near alpha ~ 0.88 (gentle retention)
+            if decay_mode == "mamba2":
+                # Exact fla/layers/gated_deltanet.py Mamba2-style decay:
+                #   g = -exp(A_log) * softplus(a_proj(h) + dt_bias),  alpha = exp(g) in (0, 1)
+                self.a_proj = nn.Linear(d_model, n_heads, bias=False)
+                A_init = torch.empty(n_heads, dtype=torch.float32).uniform_(0.0, 16.0).clamp_min(1e-2)
+                self.A_log = nn.Parameter(torch.log(A_init))
+                self.A_log._no_weight_decay = True  # type: ignore[attr-defined]
+                dt_min, dt_max = 0.001, 0.1
+                dt = torch.exp(
+                    torch.rand(n_heads, dtype=torch.float32) * (math.log(dt_max) - math.log(dt_min))
+                    + math.log(dt_min)
+                ).clamp_min(1e-4)
+                inv_dt = dt + torch.log(-torch.expm1(-dt))
+                self.dt_bias = nn.Parameter(inv_dt)
+                self.dt_bias._no_weight_decay = True  # type: ignore[attr-defined]
+                self.alpha_proj = None
+            else:
+                self.alpha_proj = nn.Linear(d_model, n_heads, bias=True)
+                nn.init.constant_(self.alpha_proj.bias, 2.0)
+                self.a_proj = None
+                self.A_log = None
+                self.dt_bias = None
         else:
             self.alpha_proj = None
+            self.a_proj = None
+            self.A_log = None
+            self.dt_bias = None
 
         if use_short_conv:
-            self.q_conv = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model, padding=3)
-            self.k_conv = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model, padding=3)
-            self.v_conv = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model, padding=3)
+            # Matches fla/layers/gated_deltanet.py: ShortConvolution(kernel_size=4, bias=False, activation="silu")
+            self.q_conv = nn.Conv1d(
+                d_model, d_model, kernel_size=self.conv_size, groups=d_model, padding=self.conv_size - 1, bias=False
+            )
+            self.k_conv = nn.Conv1d(
+                d_model, d_model, kernel_size=self.conv_size, groups=d_model, padding=self.conv_size - 1, bias=False
+            )
+            self.v_conv = nn.Conv1d(
+                d_model, d_model, kernel_size=self.conv_size, groups=d_model, padding=self.conv_size - 1, bias=False
+            )
         else:
             self.q_conv = self.k_conv = self.v_conv = None
 
@@ -405,13 +480,188 @@ class DeltaNetBlock(nn.Module):
         v = v_raw.reshape(B, T, self.n_heads, self.dh).transpose(1, 2)
 
         beta = self.beta_scale * torch.sigmoid(self.beta_proj(h)).transpose(1, 2).unsqueeze(-1)
-        alpha = (
-            torch.sigmoid(self.alpha_proj(h)).transpose(1, 2).unsqueeze(-1)
-            if self.alpha_proj is not None
-            else None
-        )
+        if self.use_decay_gate:
+            if self.decay_mode == "mamba2":
+                assert self.a_proj is not None and self.A_log is not None and self.dt_bias is not None
+                g_log = -self.A_log.to(dtype=torch.float32).exp() * F.softplus(
+                    self.a_proj(h).to(dtype=torch.float32) + self.dt_bias.to(dtype=torch.float32)
+                )
+                alpha = torch.exp(g_log).to(dtype=q.dtype).transpose(1, 2).unsqueeze(-1)
+            else:
+                assert self.alpha_proj is not None
+                alpha = torch.sigmoid(self.alpha_proj(h)).transpose(1, 2).unsqueeze(-1)
+        else:
+            alpha = None
 
         y = deltanet_recurrence_exact(q, k, v, beta, alpha)
+        y = self.head_norm(y).transpose(1, 2).reshape(B, T, D)
+        y = y * F.silu(self.g_proj(h))
+        x = x + self.out_proj(y)
+        x = x + self.ff(self.ln2(x))
+        return x
+
+
+def deltaproduct_recurrence_exact(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    beta: torch.Tensor,
+    alpha: Optional[torch.Tensor] = None,
+) -> torch.Tensor:
+    """Exact sequential DeltaProduct recurrence (Siems et al., NeurIPS 2025, arXiv:2502.10297).
+
+    Applies n_h sequential generalized Householder delta-rule updates per token t:
+        S_t^{(0)} = alpha_t * S_{t-1}   (if alpha is given, else S_{t-1})
+        For j = 0 .. n_h - 1:
+            S_t^{(j+1)} = S_t^{(j)} (I - beta_{t,j} k_hat_{t,j} k_hat_{t,j}^T) + beta_{t,j} v_{t,j} k_hat_{t,j}^T
+        S_t = S_t^{(n_h)},   y_t = S_t q_hat_t.
+
+    Equivalently, S_t has transition matrix alpha_t * prod_{j=1}^{n_h} (I - beta_{t,j} k_hat_{t,j} k_hat_{t,j}^T),
+    allowing products of n_h reflections per token (so n_h >= 2 can represent any SO(4)/A_5 rotation
+    in a single layer!).
+
+    Args:
+        q: (B, H, T, d_h)
+        k: (B, H, T, n_h, d_h)
+        v: (B, H, T, n_h, d_h)
+        beta: (B, H, T, n_h, 1) in (0, 2)
+        alpha: optional (B, H, T, 1) in (0, 1)
+    Returns:
+        y: (B, H, T, d_h)
+    """
+    B, H, T, n_h, dh = k.shape
+    k_hat = F.normalize(k, p=2, dim=-1, eps=1e-12)
+    q_hat = F.normalize(q, p=2, dim=-1, eps=1e-12)
+
+    S = torch.zeros((B, H, dh, dh), dtype=q.dtype, device=q.device)
+    ys = []
+    for t in range(T):
+        if alpha is not None:
+            S = alpha[:, :, t, :].unsqueeze(-1) * S
+        for j in range(n_h):
+            k_tj = k_hat[:, :, t, j, :]      # (B, H, dh)
+            v_tj = v[:, :, t, j, :]          # (B, H, dh)
+            b_tj = beta[:, :, t, j, :]       # (B, H, 1)
+            m_tj = torch.einsum("bhij,bhj->bhi", S, k_tj)
+            delta_tj = b_tj * (v_tj - m_tj)
+            S = S + torch.einsum("bhi,bhj->bhij", delta_tj, k_tj)
+        q_t = q_hat[:, :, t, :]
+        y_t = torch.einsum("bhij,bhj->bhi", S, q_t)
+        ys.append(y_t.unsqueeze(2))
+
+    return torch.cat(ys, dim=2)
+
+
+class DeltaProductBlock(nn.Module):
+    """Pre-Norm causal DeltaProduct block (Siems et al., NeurIPS 2025, arXiv:2502.10297;
+    matches fla/layers/gated_deltaproduct.py).
+
+    Applies `num_householder` (n_h >= 2) sequential generalized Householder updates per token
+    with allow_neg_eigval=True (beta in (0, 2)), optional Mamba2-style forget gate, and
+    optional FLA short causal depthwise Conv1d (kernel_size=4, SiLU) on Q, K, V.
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        n_heads: int,
+        d_ff: int,
+        *,
+        num_householder: int = 2,
+        allow_neg_eigval: bool = True,
+        use_forget_gate: bool = True,
+        use_short_conv: bool = True,
+        conv_size: int = 4,
+        beta_init_bias: float = 0.0,
+    ) -> None:
+        super().__init__()
+        if d_model % n_heads != 0:
+            raise ValueError(f"d_model ({d_model}) must be divisible by n_heads ({n_heads})")
+        if num_householder < 1:
+            raise ValueError(f"num_householder must be >= 1, got {num_householder}")
+        self.d_model = d_model
+        self.n_heads = n_heads
+        self.dh = d_model // n_heads
+        self.num_householder = int(num_householder)
+        self.beta_scale = 2.0 if allow_neg_eigval else 1.0
+        self.use_forget_gate = bool(use_forget_gate)
+        self.use_short_conv = bool(use_short_conv)
+        self.conv_size = int(conv_size)
+
+        self.ln1 = nn.LayerNorm(d_model)
+        self.q_proj = nn.Linear(d_model, d_model, bias=False)
+        self.k_proj = nn.Linear(d_model, d_model * self.num_householder, bias=False)
+        self.v_proj = nn.Linear(d_model, d_model * self.num_householder, bias=False)
+        self.g_proj = nn.Linear(d_model, d_model, bias=False)
+        self.beta_proj = nn.Linear(d_model, n_heads * self.num_householder, bias=True)
+        nn.init.constant_(self.beta_proj.bias, beta_init_bias)
+
+        if self.use_forget_gate:
+            self.a_proj = nn.Linear(d_model, n_heads, bias=False)
+            A_init = torch.empty(n_heads, dtype=torch.float32).uniform_(0.0, 16.0).clamp_min(1e-2)
+            self.A_log = nn.Parameter(torch.log(A_init))
+            self.A_log._no_weight_decay = True  # type: ignore[attr-defined]
+            dt_min, dt_max = 0.001, 0.1
+            dt = torch.exp(
+                torch.rand(n_heads, dtype=torch.float32) * (math.log(dt_max) - math.log(dt_min))
+                + math.log(dt_min)
+            ).clamp_min(1e-4)
+            inv_dt = dt + torch.log(-torch.expm1(-dt))
+            self.dt_bias = nn.Parameter(inv_dt)
+            self.dt_bias._no_weight_decay = True  # type: ignore[attr-defined]
+        else:
+            self.a_proj = None
+            self.A_log = None
+            self.dt_bias = None
+
+        if self.use_short_conv:
+            kv_dim = d_model * self.num_householder
+            self.q_conv = nn.Conv1d(
+                d_model, d_model, kernel_size=self.conv_size, groups=d_model, padding=self.conv_size - 1, bias=False
+            )
+            self.k_conv = nn.Conv1d(
+                kv_dim, kv_dim, kernel_size=self.conv_size, groups=kv_dim, padding=self.conv_size - 1, bias=False
+            )
+            self.v_conv = nn.Conv1d(
+                kv_dim, kv_dim, kernel_size=self.conv_size, groups=kv_dim, padding=self.conv_size - 1, bias=False
+            )
+        else:
+            self.q_conv = self.k_conv = self.v_conv = None
+
+        self.head_norm = _RMSNorm(self.dh)
+        self.out_proj = nn.Linear(d_model, d_model, bias=False)
+        self.ln2 = nn.LayerNorm(d_model)
+        self.ff = nn.Sequential(nn.Linear(d_model, d_ff), nn.GELU(), nn.Linear(d_ff, d_model))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, D = x.shape
+        h = self.ln1(x)
+        q_raw = self.q_proj(h)
+        k_raw = self.k_proj(h)
+        v_raw = self.v_proj(h)
+        if self.q_conv is not None:
+            q_raw = F.silu(self.q_conv(q_raw.transpose(1, 2))[..., :T].transpose(1, 2))
+            k_raw = F.silu(self.k_conv(k_raw.transpose(1, 2))[..., :T].transpose(1, 2))
+            v_raw = F.silu(self.v_conv(v_raw.transpose(1, 2))[..., :T].transpose(1, 2))
+
+        q = q_raw.reshape(B, T, self.n_heads, self.dh).transpose(1, 2)
+        k = k_raw.reshape(B, T, self.num_householder, self.n_heads, self.dh).permute(0, 3, 1, 2, 4)
+        v = v_raw.reshape(B, T, self.num_householder, self.n_heads, self.dh).permute(0, 3, 1, 2, 4)
+        beta = (
+            self.beta_scale
+            * torch.sigmoid(self.beta_proj(h)).reshape(B, T, self.num_householder, self.n_heads, 1).permute(0, 3, 1, 2, 4)
+        )
+
+        if self.use_forget_gate:
+            assert self.a_proj is not None and self.A_log is not None and self.dt_bias is not None
+            g_log = -self.A_log.to(dtype=torch.float32).exp() * F.softplus(
+                self.a_proj(h).to(dtype=torch.float32) + self.dt_bias.to(dtype=torch.float32)
+            )
+            alpha = torch.exp(g_log).to(dtype=q.dtype).transpose(1, 2).unsqueeze(-1)
+        else:
+            alpha = None
+
+        y = deltaproduct_recurrence_exact(q, k, v, beta, alpha)
         y = self.head_norm(y).transpose(1, 2).reshape(B, T, D)
         y = y * F.silu(self.g_proj(h))
         x = x + self.out_proj(y)

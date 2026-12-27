@@ -20,12 +20,21 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 
 from baselines_frontier import (
     DeltaNetBlock,
+    DeltaProductBlock,
     PaTHAttentionBlock,
     StandardCausalAttentionBlock,
     deltanet_recurrence_exact,
+    deltaproduct_recurrence_exact,
+    estimate_block_flops_per_token_seq,
     path_attention_exact,
 )
-from stats_ci import seed_summary_with_ci, wilson_ci
+from stats_ci import (
+    holm_bonferroni_adjust,
+    paired_seed_test,
+    seed_summary_with_ci,
+    wilson_ci,
+)
+from spin4_transport import LieAlgebraExpDecayFilter, LieAlgebraLQROBLTRController, Spin4TransformerBlock
 from sys_metrics import collect_environment_disclosure
 
 
@@ -148,13 +157,17 @@ def test_deltanet_eigenvalue_spectrum_positive_vs_negeig() -> None:
     "block_factory",
     [
         lambda: PaTHAttentionBlock(32, 2, 64),
-        lambda: PaTHAttentionBlock(32, 2, 64, use_short_conv=True),
+        lambda: PaTHAttentionBlock(32, 2, 64, use_short_conv=True, conv_size=3),
         lambda: DeltaNetBlock(32, 2, 64, beta_scale=1.0),
-        lambda: DeltaNetBlock(32, 2, 64, beta_scale=2.0),
-        lambda: DeltaNetBlock(32, 2, 64, beta_scale=2.0, use_decay_gate=True),
+        lambda: DeltaNetBlock(32, 2, 64, beta_scale=2.0, use_short_conv=True),
+        lambda: DeltaNetBlock(32, 2, 64, beta_scale=1.0, use_decay_gate=True, decay_mode="mamba2", use_short_conv=True),
+        lambda: DeltaProductBlock(32, 2, 64, num_householder=2, allow_neg_eigval=True, use_short_conv=True),
+        lambda: DeltaProductBlock(32, 2, 64, num_householder=3, allow_neg_eigval=True, use_short_conv=True),
         lambda: StandardCausalAttentionBlock(32, 2, 64, mode="rope"),
+        lambda: StandardCausalAttentionBlock(32, 2, 64, mode="yarn_rope", train_max_len=16),
         lambda: StandardCausalAttentionBlock(32, 2, 64, mode="alibi"),
         lambda: StandardCausalAttentionBlock(32, 2, 64, mode="nope"),
+        lambda: Spin4TransformerBlock(32, 2, 64, causal=True, dynamics_mode="exp_decay", map_type="exp"),
     ],
 )
 def test_strict_causality_zero_future_leak(block_factory) -> None:
@@ -218,3 +231,75 @@ def test_wilson_and_seed_ci_and_git_guard() -> None:
 
     env = collect_environment_disclosure(ROOT)
     assert env["git_commit"] != "unknown" and len(env["git_commit"]) == 40
+
+
+def test_deltaproduct_exact_fp64_parity_against_dense_householder_product() -> None:
+    """Verify DeltaProduct n_h=2,3 recurrence matches explicit dense matrix-product
+    reference S_t = alpha_t * S_{t-1} prod_j (I - beta_{t,j} k k^T) + ... to < 1e-13 FP64."""
+    torch.manual_seed(123)
+    B, H, T, dh = 2, 2, 6, 4
+    for n_h in (2, 3):
+        q = torch.randn(B, H, T, dh, dtype=torch.float64)
+        k = torch.randn(B, H, T, n_h, dh, dtype=torch.float64)
+        v = torch.randn(B, H, T, n_h, dh, dtype=torch.float64)
+        beta = 2.0 * torch.sigmoid(torch.randn(B, H, T, n_h, 1, dtype=torch.float64))
+        alpha = torch.sigmoid(torch.randn(B, H, T, 1, dtype=torch.float64))
+
+        y_impl = deltaproduct_recurrence_exact(q, k, v, beta, alpha)
+
+        # Explicit dense matrix-product reference
+        k_hat = torch.nn.functional.normalize(k, p=2, dim=-1, eps=1e-12)
+        q_hat = torch.nn.functional.normalize(q, p=2, dim=-1, eps=1e-12)
+        I = torch.eye(dh, dtype=torch.float64)
+        S = torch.zeros(B, H, dh, dh, dtype=torch.float64)
+        ys_ref = []
+        for t in range(T):
+            S = alpha[:, :, t, :, None] * S
+            for j in range(n_h):
+                kj = k_hat[:, :, t, j, :]
+                vj = v[:, :, t, j, :]
+                bj = beta[:, :, t, j, :, None]
+                P = I - bj * (kj.unsqueeze(-1) @ kj.unsqueeze(-2))
+                S = S @ P + bj * (vj.unsqueeze(-1) @ kj.unsqueeze(-2))
+            ys_ref.append((S @ q_hat[:, :, t, :].unsqueeze(-1)).squeeze(-1))
+        y_ref = torch.stack(ys_ref, dim=2)
+        assert float((y_impl - y_ref).abs().max()) < 1e-13
+
+
+def test_non_control_exp_decay_exact_param_parity_and_step0() -> None:
+    """Verify LieAlgebraExpDecayFilter has EXACT same param count as LieAlgebraLQROBLTRController
+    (8 * n_heads per layer = +64 across 2 layers for n_heads=4) and exact step-0 zero output."""
+    n_heads = 4
+    ctrl_lqr = LieAlgebraLQROBLTRController(n_heads, multiscale_delay=True)
+    ctrl_ema = LieAlgebraExpDecayFilter(n_heads, multiscale_init=True)
+    p_lqr = sum(p.numel() for p in ctrl_lqr.parameters())
+    p_ema = sum(p.numel() for p in ctrl_ema.parameters())
+    assert p_lqr == 32 and p_ema == 32
+
+    r_zero = torch.zeros(2, n_heads, 1, 10, 6, dtype=torch.float64)
+    du, st = ctrl_ema(r_zero)
+    assert float(du.detach().abs().max()) == 0.0 and float(st.detach().abs().max()) == 0.0
+
+
+def test_ci_clipping_paired_test_and_holm_bonferroni() -> None:
+    """Verify [0, 100] CI clipping, exact paired permutation p-value, and Holm-Bonferroni."""
+    # Never print CI > 100 or < 0
+    s_hi = seed_summary_with_ci([99.5, 100.0, 99.0, 100.0, 98.5])
+    assert 0.0 <= s_hi["t_ci95_low"] <= s_hi["mean"] <= s_hi["t_ci95_high"] <= 100.0
+    s_lo = seed_summary_with_ci([0.5, 0.0, 2.0, 0.0, 1.0])
+    assert 0.0 <= s_lo["t_ci95_low"] <= s_lo["mean"] <= s_lo["t_ci95_high"] <= 100.0
+
+    # Paired test on 5 seeds where A consistently beats B
+    pt = paired_seed_test([95.0, 96.0, 97.0, 98.0, 96.5], [88.0, 89.0, 90.0, 89.5, 90.0])
+    assert pt["wins_a_gt_b"] == 5 and pt["mean_diff"] > 6.0
+    assert pt["p_paired_t"] < 0.001
+    assert abs(pt["p_paired_perm_exact"] - (2.0 / 32.0)) < 1e-6
+
+    # Holm-Bonferroni exact step-down check: raw [0.001, 0.01, 0.04, 0.20] -> [0.004, 0.03, 0.08, 0.20]
+    adj = holm_bonferroni_adjust([0.04, 0.001, 0.20, 0.01])
+    assert adj == [0.08, 0.004, 0.2, 0.03]
+
+    # FLOPs estimator covers DeltaProduct and exp_decay cleanly
+    f_dp2 = estimate_block_flops_per_token_seq("deltaproduct_h2", 48, 4, 96, 17, use_short_conv=True)
+    f_dp3 = estimate_block_flops_per_token_seq("deltaproduct_h3", 48, 4, 96, 17, use_short_conv=True)
+    assert f_dp3 > f_dp2 > 0

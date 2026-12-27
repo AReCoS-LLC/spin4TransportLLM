@@ -28,6 +28,7 @@ from .attention import (
     convert_split_half_rope_qk_to_interleaved,
 )
 from .control_dynamics import (
+    LieAlgebraExpDecayFilter,
     LieAlgebraLQROBLTRController,
     LieAlgebraPIDController,
     build_zero_wd_param_groups,
@@ -107,6 +108,7 @@ __all__ = [
     "SubdomainLeafController",
     "attach_spin4_adapter",
     "attach_spin4_subdomain_tree",
+    "LieAlgebraExpDecayFilter",
     "LieAlgebraLQROBLTRController",
     "LieAlgebraPIDController",
     "build_zero_wd_param_groups",
