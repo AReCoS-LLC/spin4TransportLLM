@@ -26,7 +26,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-torch.set_num_threads(1)
+if not torch.cuda.is_available():
+    torch.set_num_threads(1)
+
+
+def _sync(dev: torch.device) -> None:
+    if dev.type == "cuda":
+        torch.cuda.synchronize(dev)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
@@ -300,6 +306,7 @@ class GeneralExtrapLM(nn.Module):
 # Task 2.2a: MQAR Context-Length Extrapolation
 # ===========================================================================
 def run_mqar_extrap(seeds: Tuple[int, ...], *, steps: int = 360, eval_n: int = 200) -> Dict[str, Any]:
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t0 = time.perf_counter()
     variants = (
         "rope_tx",
@@ -319,11 +326,11 @@ def run_mqar_extrap(seeds: Tuple[int, ...], *, steps: int = 360, eval_n: int = 2
         if not v.startswith("spin4"):
             assert param_counts[v] >= s4_max, f"MQAR parity failed: {v}={param_counts[v]} < {s4_max}"
 
-    print(f"\n=== [2.2a MQAR Extrap] Train filler=8..16 -> OOD filler=32, 64, 128 (steps={steps}, seeds={list(seeds)}) ===", flush=True)
+    print(f"\n=== [2.2a MQAR Extrap] dev={dev.type} Train filler=8..16 -> OOD filler=32, 64, 128 (steps={steps}, seeds={list(seeds)}) ===", flush=True)
     print(f"  Strict Parameter Parity: {param_counts}", flush=True)
     eval_spans = (12, 32, 64, 128)
     ev_rng = random.Random(96001)
-    eval_sets = {sp: _sample_mqar_batch(ev_rng, eval_n, min_filler=sp, max_filler=sp) for sp in eval_spans}
+    eval_sets = {sp: tuple(t.to(dev) for t in _sample_mqar_batch(ev_rng, eval_n, min_filler=sp, max_filler=sp)) for sp in eval_spans}
 
     out_variants: Dict[str, Any] = {}
     for v in variants:
@@ -331,22 +338,25 @@ def run_mqar_extrap(seeds: Tuple[int, ...], *, steps: int = 360, eval_n: int = 2
         for sd in seeds:
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
-            mdl = GeneralExtrapLM(v, MQAR_VOCAB_SIZE, 8, train_max_len=36)
+            mdl = GeneralExtrapLM(v, MQAR_VOCAB_SIZE, 8, train_max_len=36).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=4.0e-3, weight_decay=0.01))
             sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.0e-4)
             rng = random.Random(6000 + sd)
+            _sync(dev)
             ts = time.perf_counter()
             mdl.train()
             for st in range(1, steps + 1):
                 if (st % 150) == 1:
                     _wait_for_ram_floor(1.15)
                 x, y = _sample_mqar_batch(rng, 48, min_filler=8, max_filler=16)
+                x, y = x.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 loss = F.cross_entropy(mdl(x).reshape(-1, 8), y.reshape(-1), ignore_index=-100)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
                 opt.step()
                 sched.step()
+            _sync(dev)
             mdl.eval()
             ev_rec: Dict[str, Any] = {}
             with torch.no_grad():
@@ -383,6 +393,7 @@ def run_mqar_extrap(seeds: Tuple[int, ...], *, steps: int = 360, eval_n: int = 2
 # Task 2.2b: Delayed-Cue Non-Commutative Register Override (Full Baselines)
 # ===========================================================================
 def run_delayed_override_full(seeds: Tuple[int, ...], *, steps: int = 300, eval_n: int = 200) -> Dict[str, Any]:
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t0 = time.perf_counter()
     variants = (
         "rope_tx",
@@ -404,10 +415,10 @@ def run_delayed_override_full(seeds: Tuple[int, ...], *, steps: int = 300, eval_
         if not v.startswith("spin4"):
             assert param_counts[v] >= s4_max, f"D1 parity failed: {v}={param_counts[v]} < {s4_max}"
 
-    print(f"\n=== [2.2b Delayed-Cue Override] Train d=2..8 -> OOD d=16, 32, 64 (steps={steps}, seeds={list(seeds)}) ===", flush=True)
+    print(f"\n=== [2.2b Delayed-Cue Override] dev={dev.type} Train d=2..8 -> OOD d=16, 32, 64 (steps={steps}, seeds={list(seeds)}) ===", flush=True)
     print(f"  Strict Parameter Parity: {param_counts}", flush=True)
     eval_delays = (4, 8, 16, 32, 64)
-    eval_sets = {d: _collate_last_token(_make_d1_dataset(eval_n, (d,), seed=97100 + d)) for d in eval_delays}
+    eval_sets = {d: tuple(t.to(dev) for t in _collate_last_token(_make_d1_dataset(eval_n, (d,), seed=97100 + d))) for d in eval_delays}
 
     out_variants: Dict[str, Any] = {}
     for v in variants:
@@ -416,10 +427,11 @@ def run_delayed_override_full(seeds: Tuple[int, ...], *, steps: int = 300, eval_
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
             tr_data = _make_d1_dataset(1400, (2, 4, 6, 8), seed=97000 + sd)
-            mdl = GeneralExtrapLM(v, len(D1_VOCAB), 8, train_max_len=32)
+            mdl = GeneralExtrapLM(v, len(D1_VOCAB), 8, train_max_len=32).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=3.5e-3, weight_decay=0.01))
             sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.0e-4)
             rng = random.Random(7700 + sd)
+            _sync(dev)
             ts = time.perf_counter()
             mdl.train()
             use_curv = v.startswith("spin4")
@@ -428,23 +440,25 @@ def run_delayed_override_full(seeds: Tuple[int, ...], *, steps: int = 300, eval_
                     _wait_for_ram_floor(1.15)
                 batch = [tr_data[rng.randrange(len(tr_data))] for _ in range(48)]
                 x, lens, y = _collate_last_token(batch)
+                x, lens, y = x.to(dev), lens.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 if use_curv:
                     logits, curv = mdl(x, return_curvature=True)
-                    loss = F.cross_entropy(logits[torch.arange(len(batch)), lens], y) + 0.005 * curv
+                    loss = F.cross_entropy(logits[torch.arange(len(batch), device=dev), lens], y) + 0.005 * curv
                 else:
                     logits = mdl(x)
-                    loss = F.cross_entropy(logits[torch.arange(len(batch)), lens], y)
+                    loss = F.cross_entropy(logits[torch.arange(len(batch), device=dev), lens], y)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
                 opt.step()
                 sched.step()
+            _sync(dev)
             mdl.eval()
             ev_rec: Dict[str, Any] = {}
             with torch.no_grad():
                 for d in eval_delays:
                     ex, lens, ey = eval_sets[d]
-                    pred = mdl(ex)[torch.arange(len(ey)), lens].argmax(dim=-1)
+                    pred = mdl(ex)[torch.arange(len(ey), device=dev), lens].argmax(dim=-1)
                     ok = int((pred == ey).sum().item())
                     tot = int(len(ey))
                     ev_rec[f"d{d}"] = {"ok": ok, "n": tot, "acc": round(100.0 * ok / tot, 3)}
@@ -517,6 +531,7 @@ def run_control_margin_correlation(seeds: Tuple[int, ...], *, steps: int = 300, 
     """H3: Test whether theoretical LQR-OBLTR delay margin (DM_max) predicts empirical OOD
     delayed-cue extrapolation across 6 fixed-Riccati-gain configs with IDENTICAL parameters!
     """
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t0 = time.perf_counter()
     configs: List[Tuple[str, Dict[str, Any]]] = [
         ("c1_aggressive_lowDM", dict(q1=0.80, q2=0.10, zeta=0.25, v_noise=0.5, q_ltr=10.0, multiscale_delay=False, max_delay_scale=1.0, freeze_gains=True)),
@@ -527,9 +542,9 @@ def run_control_margin_correlation(seeds: Tuple[int, ...], *, steps: int = 300, 
         ("c6_multiscale_S40", dict(q1=0.16, q2=0.20, zeta=0.60, v_noise=2.0, q_ltr=1.5, multiscale_delay=True, max_delay_scale=40.0, freeze_gains=True)),
     ]
 
-    print(f"\n=== [2.5 H3 Control-Margin Correlation] 6 Fixed-Margin LQR-OBLTR Configs (steps={steps}, seeds={list(seeds)}) ===", flush=True)
+    print(f"\n=== [2.5 H3 Control-Margin Correlation] dev={dev.type} 6 Fixed-Margin LQR-OBLTR Configs (steps={steps}, seeds={list(seeds)}) ===", flush=True)
     eval_delays = (4, 8, 16, 32, 64)
-    eval_sets = {d: _collate_last_token(_make_d1_dataset(eval_n, (d,), seed=98100 + d)) for d in eval_delays}
+    eval_sets = {d: tuple(t.to(dev) for t in _collate_last_token(_make_d1_dataset(eval_n, (d,), seed=98100 + d))) for d in eval_delays}
 
     rows: List[Dict[str, Any]] = []
     for cname, cfg in configs:
@@ -545,10 +560,11 @@ def run_control_margin_correlation(seeds: Tuple[int, ...], *, steps: int = 300, 
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
             tr_data = _make_d1_dataset(1400, (2, 4, 6, 8), seed=98000 + sd)
-            mdl = GeneralExtrapLM("spin4_custom_obltr", len(D1_VOCAB), 8, train_max_len=32, custom_obltr_cfg=cfg)
+            mdl = GeneralExtrapLM("spin4_custom_obltr", len(D1_VOCAB), 8, train_max_len=32, custom_obltr_cfg=cfg).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=3.5e-3, weight_decay=0.01))
             sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.0e-4)
             rng = random.Random(8800 + sd)
+            _sync(dev)
             ts = time.perf_counter()
             mdl.train()
             for st in range(1, steps + 1):
@@ -556,19 +572,21 @@ def run_control_margin_correlation(seeds: Tuple[int, ...], *, steps: int = 300, 
                     _wait_for_ram_floor(1.15)
                 batch = [tr_data[rng.randrange(len(tr_data))] for _ in range(48)]
                 x, lens, y = _collate_last_token(batch)
+                x, lens, y = x.to(dev), lens.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 logits, curv = mdl(x, return_curvature=True)
-                loss = F.cross_entropy(logits[torch.arange(len(batch)), lens], y) + 0.005 * curv
+                loss = F.cross_entropy(logits[torch.arange(len(batch), device=dev), lens], y) + 0.005 * curv
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
                 opt.step()
                 sched.step()
+            _sync(dev)
             mdl.eval()
             ev_rec = {}
             with torch.no_grad():
                 for d in eval_delays:
                     ex, lens, ey = eval_sets[d]
-                    pred = mdl(ex)[torch.arange(len(ey)), lens].argmax(dim=-1)
+                    pred = mdl(ex)[torch.arange(len(ey), device=dev), lens].argmax(dim=-1)
                     ok = int((pred == ey).sum().item())
                     ev_rec[f"d{d}"] = {"ok": ok, "n": int(len(ey)), "acc": round(100.0 * ok / len(ey), 3)}
             per_seed.append({"seed": sd, "wall_s": round(time.perf_counter() - ts, 2), "eval": ev_rec})
@@ -624,22 +642,24 @@ def run_equal_compute_gate1(
     eval_n: int = 200,
 ) -> Dict[str, Any]:
     """Strict equal-wall-clock compute verification on A_5 1-layer and Dyck-3 stack-top."""
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t0 = time.perf_counter()
     variants = ("rope_tx", "alibi_tx", "deltanet_negeig", "gated_deltanet", "path_attn", "spin4_exp")
-    print(f"\n=== [2.3 Equal-Compute GATE 1] A_5 ({a5_budget_s:.0f}s/sd) & Dyck-3 ({dyck_budget_s:.0f}s/sd), seeds={list(seeds)} ===", flush=True)
+    print(f"\n=== [2.3 Equal-Compute GATE 1] dev={dev.type} A_5 ({a5_budget_s:.0f}s/sd) & Dyck-3 ({dyck_budget_s:.0f}s/sd), seeds={list(seeds)} ===", flush=True)
 
     # 1. Equal-compute A_5 1-layer
     ev_a5_rng = random.Random(99101)
-    a5_eval = {L: _collate_dense(_sample_a5_1layer_gens(ev_a5_rng, eval_n, L, L)) for L in (12, 24, 48, 96)}
+    a5_eval = {L: tuple(t.to(dev) for t in _collate_dense(_sample_a5_1layer_gens(ev_a5_rng, eval_n, L, L))) for L in (12, 24, 48, 96)}
     a5_out: Dict[str, Any] = {}
     for v in variants:
         per_seed = []
         for sd in seeds:
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
-            mdl = UnifiedStateTrackingLM(v, len(A5_VOCAB), 5, d_model=32, n_heads=2, n_layers=1, d_ff_spin4=64, bivector_rank=16, zero_carrier=True)
+            mdl = UnifiedStateTrackingLM(v, len(A5_VOCAB), 5, d_model=32, n_heads=2, n_layers=1, d_ff_spin4=64, bivector_rank=16, zero_carrier=True).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=8.0e-3, weight_decay=0.0))
             rng = random.Random(3100 + sd)
+            _sync(dev)
             ts = time.perf_counter()
             mdl.train()
             st = 0
@@ -652,11 +672,13 @@ def run_equal_compute_gate1(
                     pg["lr"] = lr_now
                 max_L = 4 if frac <= 0.15 else (8 if frac <= 0.35 else 12)
                 x, y, _ = _collate_dense(_sample_a5_1layer_gens(rng, 64, 1, max_L))
+                x, y = x.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 loss = F.cross_entropy(mdl(x).reshape(-1, 5), y.reshape(-1), ignore_index=-100)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
                 opt.step()
+            _sync(dev)
             elapsed = time.perf_counter() - ts
             mdl.eval()
             ev_rec = {}
@@ -664,7 +686,7 @@ def run_equal_compute_gate1(
                 for L in (12, 24, 48, 96):
                     ex, ey, lp = a5_eval[L]
                     pr = mdl(ex).argmax(dim=-1)
-                    idx = torch.arange(len(lp))
+                    idx = torch.arange(len(lp), device=dev)
                     ok = int((pr[idx, lp] == ey[idx, lp]).sum().item())
                     ev_rec[f"L{L}"] = {"ok": ok, "n": int(len(lp)), "acc": round(100.0 * ok / len(lp), 3)}
             per_seed.append({"seed": sd, "steps_completed": st, "wall_s": round(elapsed, 2), "eval": ev_rec})
@@ -685,8 +707,8 @@ def run_equal_compute_gate1(
     # 2. Equal-compute Dyck-3 Stack-Top
     ev_dy_rng = random.Random(99201)
     dy_eval = {
-        "OOD_D4": _collate_dyck_stack(_sample_dyck3_stack_top(ev_dy_rng, eval_n, min_depth=4, max_depth=4, seq_len=32)),
-        "OOD_D6": _collate_dyck_stack(_sample_dyck3_stack_top(ev_dy_rng, eval_n, min_depth=6, max_depth=6, seq_len=48)),
+        "OOD_D4": tuple(t.to(dev) for t in _collate_dyck_stack(_sample_dyck3_stack_top(ev_dy_rng, eval_n, min_depth=4, max_depth=4, seq_len=32))),
+        "OOD_D6": tuple(t.to(dev) for t in _collate_dyck_stack(_sample_dyck3_stack_top(ev_dy_rng, eval_n, min_depth=6, max_depth=6, seq_len=48))),
     }
     dy_out: Dict[str, Any] = {}
     for v in variants:
@@ -694,9 +716,10 @@ def run_equal_compute_gate1(
         for sd in seeds:
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
-            mdl = UnifiedStateTrackingLM(v, len(DYCK_STACK_VOCAB), 4, d_model=48, n_heads=4, n_layers=2, d_ff_spin4=96, bivector_rank=12, zero_carrier=True)
+            mdl = UnifiedStateTrackingLM(v, len(DYCK_STACK_VOCAB), 4, d_model=48, n_heads=4, n_layers=2, d_ff_spin4=96, bivector_rank=12, zero_carrier=True).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=4.0e-3, weight_decay=0.0))
             rng = random.Random(4200 + sd)
+            _sync(dev)
             ts = time.perf_counter()
             mdl.train()
             st = 0
@@ -707,11 +730,13 @@ def run_equal_compute_gate1(
                 for pg in opt.param_groups:
                     pg["lr"] = lr_now
                 x, y, _ = _collate_dyck_stack(_sample_dyck3_stack_top(rng, 48, min_depth=1, max_depth=3, seq_len=16))
+                x, y = x.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 loss = F.cross_entropy(mdl(x).reshape(-1, 4), y.reshape(-1), ignore_index=-100)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
                 opt.step()
+            _sync(dev)
             elapsed = time.perf_counter() - ts
             mdl.eval()
             ev_rec = {}
@@ -761,6 +786,7 @@ def run_ablations_gate1(seeds: Tuple[int, ...], *, steps: int = 350, eval_n: int
       (Cayley vs Exp map is ablated in a5_1layer_gens; static vs PID vs LQR-OBLTR vs MS-OBLTR
        is ablated in delayed_override.)
     """
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t0 = time.perf_counter()
     specs = [
         ("rank_4", dict(bivector_rank=4, spin4_block_fraction=1.0, lam_curv=0.0)),
@@ -771,11 +797,11 @@ def run_ablations_gate1(seeds: Tuple[int, ...], *, steps: int = 350, eval_n: int
         ("frac_1.00_curv0", dict(bivector_rank=12, spin4_block_fraction=1.0, lam_curv=0.0)),
         ("frac_1.00_curv0.005", dict(bivector_rank=12, spin4_block_fraction=1.0, lam_curv=0.005)),
     ]
-    print(f"\n=== [2.4 Spin(4) Ablations on Dyck-3 Stack-Top] steps={steps}, seeds={list(seeds)} ===", flush=True)
+    print(f"\n=== [2.4 Spin(4) Ablations on Dyck-3 Stack-Top] dev={dev.type} steps={steps}, seeds={list(seeds)} ===", flush=True)
     ev_rng = random.Random(99401)
     dy_eval = {
-        "OOD_D4": _collate_dyck_stack(_sample_dyck3_stack_top(ev_rng, eval_n, min_depth=4, max_depth=4, seq_len=32)),
-        "OOD_D6": _collate_dyck_stack(_sample_dyck3_stack_top(ev_rng, eval_n, min_depth=6, max_depth=6, seq_len=48)),
+        "OOD_D4": tuple(t.to(dev) for t in _collate_dyck_stack(_sample_dyck3_stack_top(ev_rng, eval_n, min_depth=4, max_depth=4, seq_len=32))),
+        "OOD_D6": tuple(t.to(dev) for t in _collate_dyck_stack(_sample_dyck3_stack_top(ev_rng, eval_n, min_depth=6, max_depth=6, seq_len=48))),
     }
     out: Dict[str, Any] = {}
     for name, sp in specs:
@@ -795,11 +821,12 @@ def run_ablations_gate1(seeds: Tuple[int, ...], *, steps: int = 350, eval_n: int
                 bivector_rank=int(sp["bivector_rank"]),
                 spin4_block_fraction=float(sp["spin4_block_fraction"]),
                 train_max_len=16,
-            )
+            ).to(dev)
             p_cnt = sum(p.numel() for p in mdl.parameters())
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=4.0e-3, weight_decay=0.0))
             sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.5e-4)
             rng = random.Random(4900 + sd)
+            _sync(dev)
             ts = time.perf_counter()
             mdl.train()
             lam_c = float(sp["lam_curv"])
@@ -807,6 +834,7 @@ def run_ablations_gate1(seeds: Tuple[int, ...], *, steps: int = 350, eval_n: int
                 if (st % 150) == 1:
                     _wait_for_ram_floor(1.15)
                 x, y, _ = _collate_dyck_stack(_sample_dyck3_stack_top(rng, 48, min_depth=1, max_depth=3, seq_len=16))
+                x, y = x.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 if lam_c > 0.0:
                     logits, curv = mdl(x, return_curvature=True)
@@ -817,6 +845,7 @@ def run_ablations_gate1(seeds: Tuple[int, ...], *, steps: int = 350, eval_n: int
                 torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
                 opt.step()
                 sched.step()
+            _sync(dev)
             mdl.eval()
             ev_rec = {}
             with torch.no_grad():
@@ -890,8 +919,11 @@ def main() -> int:
         elif t == "control_margin_correlation":
             payload["tasks"][t] = run_control_margin_correlation(seeds, steps=_s(300), eval_n=eval_n)
         elif t == "equal_compute_gate1":
+            is_gpu = torch.cuda.is_available()
+            a5_b = 15.0 if is_gpu else 100.0
+            dy_b = 10.0 if is_gpu else 45.0
             payload["tasks"][t] = run_equal_compute_gate1(
-                seeds, a5_budget_s=max(5.0, 100.0 * scale), dyck_budget_s=max(5.0, 45.0 * scale), eval_n=eval_n
+                seeds, a5_budget_s=max(5.0, a5_b * scale), dyck_budget_s=max(5.0, dy_b * scale), eval_n=eval_n
             )
         elif t == "ablations_gate1":
             payload["tasks"][t] = run_ablations_gate1(seeds, steps=_s(350), eval_n=eval_n)

@@ -55,7 +55,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-torch.set_num_threads(1)
+if not torch.cuda.is_available():
+    torch.set_num_threads(1)
+
+
+def _sync(device: torch.device) -> None:
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
@@ -131,6 +137,8 @@ def _set_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 
 # ===========================================================================
@@ -504,7 +512,9 @@ def run_dense_group_task(
     sampler_fn,
     coord0_lookup: Optional[Tuple[int, ...]] = None,
     parity_lookup: Optional[Tuple[int, ...]] = None,
+    device: Optional[torch.device] = None,
 ) -> Dict[str, Any]:
+    dev = device if device is not None else torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t_task = time.perf_counter()
     mdl_kw = dict(
         d_model=d_model,
@@ -515,14 +525,16 @@ def run_dense_group_task(
         zero_carrier=True,
     )
     param_counts = _verify_strict_parity(variants, vocab_size, num_classes, **mdl_kw)
-    print(f"\n=== [{task_name}] L={n_layers}, d={d_model}, H={n_heads}, steps={steps}, seeds={list(seeds)} ===", flush=True)
+    print(f"\n=== [{task_name}] dev={dev.type} L={n_layers}, d={d_model}, H={n_heads}, steps={steps}, seeds={list(seeds)} ===", flush=True)
     print(f"  Strict Parameter Parity: {param_counts}", flush=True)
 
     ev_rng = random.Random(90001 + sum(ord(c) for c in task_name))
-    eval_sets = {L: _collate_dense(sampler_fn(ev_rng, eval_n, L, L)) for L in eval_lens}
+    eval_sets = {
+        L: tuple(t.to(dev) for t in _collate_dense(sampler_fn(ev_rng, eval_n, L, L))) for L in eval_lens
+    }
 
-    c0_t = torch.tensor(coord0_lookup, dtype=torch.long) if coord0_lookup is not None else None
-    par_t = torch.tensor(parity_lookup, dtype=torch.long) if parity_lookup is not None else None
+    c0_t = torch.tensor(coord0_lookup, dtype=torch.long, device=dev) if coord0_lookup is not None else None
+    par_t = torch.tensor(parity_lookup, dtype=torch.long, device=dev) if parity_lookup is not None else None
 
     metric_names = ["final", "all_step", "seq_exact"]
     if c0_t is not None:
@@ -536,10 +548,11 @@ def run_dense_group_task(
         for sd in seeds:
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
-            mdl = UnifiedStateTrackingLM(v, vocab_size, num_classes, **mdl_kw)
+            mdl = UnifiedStateTrackingLM(v, vocab_size, num_classes, **mdl_kw).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=lr, weight_decay=0.0))
             sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=lr * 0.06)
             rng = random.Random(2000 + sd)
+            _sync(dev)
             t0 = time.perf_counter()
             mdl.train()
             final_loss = 0.0
@@ -550,6 +563,7 @@ def run_dense_group_task(
                     _wait_for_ram_floor(1.15)
                 max_L = 4 if st <= s1 else (8 if st <= s2 else 12)
                 x, y, _ = _collate_dense(sampler_fn(rng, batch_size, 1, max_L))
+                x, y = x.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 loss = F.cross_entropy(mdl(x).reshape(-1, num_classes), y.reshape(-1), ignore_index=-100)
                 loss.backward()
@@ -558,13 +572,14 @@ def run_dense_group_task(
                 sched.step()
                 final_loss = float(loss.item())
 
+            _sync(dev)
             mdl.eval()
             ev_out: Dict[str, Any] = {}
             with torch.no_grad():
                 for L in eval_lens:
                     ex, ey, lp = eval_sets[L]
                     preds = mdl(ex).argmax(dim=-1)
-                    idx = torch.arange(len(lp))
+                    idx = torch.arange(len(lp), device=dev)
                     p_fin = preds[idx, lp]
                     y_fin = ey[idx, lp]
                     fin_ok = int((p_fin == y_fin).sum().item())
@@ -666,7 +681,9 @@ def run_dyck3_stack_top_task(
     batch_size: int,
     eval_n: int,
     seeds: Tuple[int, ...],
+    device: Optional[torch.device] = None,
 ) -> Dict[str, Any]:
+    dev = device if device is not None else torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t_task = time.perf_counter()
     mdl_kw = dict(
         d_model=48,
@@ -677,7 +694,7 @@ def run_dyck3_stack_top_task(
         zero_carrier=True,
     )
     param_counts = _verify_strict_parity(variants, len(DYCK_STACK_VOCAB), 4, **mdl_kw)
-    print(f"\n=== [dyck3_stack_top] L=2, d=48, H=4, steps={steps}, seeds={list(seeds)} ===", flush=True)
+    print(f"\n=== [dyck3_stack_top] dev={dev.type} L=2, d=48, H=4, steps={steps}, seeds={list(seeds)} ===", flush=True)
     print(f"  Strict Parameter Parity: {param_counts}", flush=True)
 
     # Eval specs: (key, min_depth, max_depth, seq_len)
@@ -688,7 +705,7 @@ def run_dyck3_stack_top_task(
     )
     ev_rng = random.Random(94001)
     eval_sets = {
-        k: _collate_dyck_stack(_sample_dyck3_stack_top(ev_rng, eval_n, min_depth=dmin, max_depth=dmax, seq_len=sl))
+        k: tuple(t.to(dev) for t in _collate_dyck_stack(_sample_dyck3_stack_top(ev_rng, eval_n, min_depth=dmin, max_depth=dmax, seq_len=sl)))
         for k, dmin, dmax, sl in eval_specs
     }
 
@@ -698,10 +715,11 @@ def run_dyck3_stack_top_task(
         for sd in seeds:
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
-            mdl = UnifiedStateTrackingLM(v, len(DYCK_STACK_VOCAB), 4, **mdl_kw)
+            mdl = UnifiedStateTrackingLM(v, len(DYCK_STACK_VOCAB), 4, **mdl_kw).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=4.0e-3, weight_decay=0.0))
             sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.5e-4)
             rng = random.Random(4000 + sd)
+            _sync(dev)
             t0 = time.perf_counter()
             mdl.train()
             final_loss = 0.0
@@ -711,6 +729,7 @@ def run_dyck3_stack_top_task(
                 x, y, _ = _collate_dyck_stack(
                     _sample_dyck3_stack_top(rng, batch_size, min_depth=1, max_depth=3, seq_len=16)
                 )
+                x, y = x.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 loss = F.cross_entropy(mdl(x).reshape(-1, 4), y.reshape(-1), ignore_index=-100)
                 loss.backward()
@@ -718,6 +737,7 @@ def run_dyck3_stack_top_task(
                 opt.step()
                 sched.step()
                 final_loss = float(loss.item())
+            _sync(dev)
 
             mdl.eval()
             ev_out: Dict[str, Any] = {}
@@ -804,10 +824,12 @@ def run_dyck3_outer_bind_task(
     batch_size: int,
     eval_n: int,
     seeds: Tuple[int, ...],
+    device: Optional[torch.device] = None,
 ) -> Dict[str, Any]:
     """5-seed rerun of nested Dyck-3 outer-binding recall (train D=1..2 -> OOD D=4, 6)
     adding PaTH Attention, DeltaNet, and Neg-Eig DeltaNet under strict parameter parity.
     """
+    dev = device if device is not None else torch.device("cuda" if torch.cuda.is_available() else "cpu")
     t_task = time.perf_counter()
     mdl_kw = dict(
         d_model=48,
@@ -818,11 +840,14 @@ def run_dyck3_outer_bind_task(
         zero_carrier=True,
     )
     param_counts = _verify_strict_parity(variants, len(DYCK_VOCAB), 8, **mdl_kw)
-    print(f"\n=== [dyck3_outer_bind] L=2, d=48, H=4, steps={steps}, seeds={list(seeds)} ===", flush=True)
+    print(f"\n=== [dyck3_outer_bind] dev={dev.type} L=2, d=48, H=4, steps={steps}, seeds={list(seeds)} ===", flush=True)
     print(f"  Strict Parameter Parity: {param_counts}", flush=True)
 
     eval_depths = (2, 4, 6)
-    eval_sets = {D: _collate_last_token(_make_dyck_dataset(eval_n, (D,), seed=95100 + D)) for D in eval_depths}
+    eval_sets = {
+        D: tuple(t.to(dev) for t in _collate_last_token(_make_dyck_dataset(eval_n, (D,), seed=95100 + D)))
+        for D in eval_depths
+    }
 
     variant_results: Dict[str, Any] = {}
     for v in variants:
@@ -831,10 +856,11 @@ def run_dyck3_outer_bind_task(
             _wait_for_ram_floor(1.15)
             _set_seed(sd)
             tr_data = _make_dyck_dataset(1600, (1, 2), seed=95000 + sd)
-            mdl = UnifiedStateTrackingLM(v, len(DYCK_VOCAB), 8, **mdl_kw)
+            mdl = UnifiedStateTrackingLM(v, len(DYCK_VOCAB), 8, **mdl_kw).to(dev)
             opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=3.5e-3, weight_decay=0.01))
             sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.0e-4)
             rng = random.Random(5500 + sd)
+            _sync(dev)
             t0 = time.perf_counter()
             mdl.train()
             final_loss = 0.0
@@ -843,21 +869,23 @@ def run_dyck3_outer_bind_task(
                     _wait_for_ram_floor(1.15)
                 batch = [tr_data[rng.randrange(len(tr_data))] for _ in range(batch_size)]
                 x, lens, y = _collate_last_token(batch)
+                x, lens, y = x.to(dev), lens.to(dev), y.to(dev)
                 opt.zero_grad(set_to_none=True)
                 logits = mdl(x)
-                loss = F.cross_entropy(logits[torch.arange(len(batch)), lens], y)
+                loss = F.cross_entropy(logits[torch.arange(len(batch), device=dev), lens], y)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
                 opt.step()
                 sched.step()
                 final_loss = float(loss.item())
 
+            _sync(dev)
             mdl.eval()
             ev_out: Dict[str, Any] = {}
             with torch.no_grad():
                 for D in eval_depths:
                     ex, lens, ey = eval_sets[D]
-                    pred = mdl(ex)[torch.arange(len(ey)), lens].argmax(dim=-1)
+                    pred = mdl(ex)[torch.arange(len(ey), device=dev), lens].argmax(dim=-1)
                     ok = int((pred == ey).sum().item())
                     n_tot = int(len(ey))
                     ev_out[f"D{D}"] = {
