@@ -384,7 +384,7 @@ def run_benchmark(
             "Single-Hemisphere Cayley Spin(4), and Surjective SU(2) Exponential Spin(4) under strict "
             "parameter parity and identical short-to-long curriculum."
         ),
-        "environment": collect_environment_disclosure(torch.device("cpu")),
+        "environment": collect_environment_disclosure(ROOT),
         "config": {
             "seeds": list(SEEDS),
             "steps": steps,

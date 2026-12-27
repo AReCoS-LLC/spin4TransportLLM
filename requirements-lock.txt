@@ -1,0 +1,8 @@
+# Pinned reproducibility lockfile (Phase 0.2)
+torch==2.16.0+cpu
+numpy==2.5.1
+scipy==1.18.1
+pytest==9.2.0
+onnxruntime==1.30.0
+pyarrow==27.0.0
+tokenizers==0.23.2
