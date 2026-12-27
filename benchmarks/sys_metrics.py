@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wintypes
+import hashlib
+import json
 import os
 import platform
 import subprocess
@@ -453,35 +455,66 @@ def deployment_cost_metrics(
     }
 
 
-def collect_environment_disclosure(repo_root: Optional[Path] = None) -> Dict[str, Any]:
-    """Capture complete software, hardware, git commit, and attention-backend disclosure."""
+def compute_config_hash(config: Dict[str, Any]) -> str:
+    """Deterministic SHA-256 hash of a canonical JSON benchmark configuration."""
+    canonical = json.dumps(config, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def collect_environment_disclosure(
+    repo_root: Optional[Path] = None,
+    *,
+    require_clean_git: bool = False,
+    config: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Capture complete software, hardware, git commit, config hash, and attention-backend disclosure.
+
+    Always fails if ``repo_root`` is provided and ``git_commit`` resolves to ``"unknown"`` when
+    ``require_clean_git=True`` (or if the working tree has uncommitted changes).
+    """
     git_sha = "unknown"
     git_dirty = None
     if repo_root is not None:
+        if not isinstance(repo_root, (Path, str)):
+            raise TypeError(
+                f"repo_root must be a pathlib.Path or str, got {type(repo_root).__name__}"
+            )
+        root_p = Path(repo_root)
         try:
             git_sha = subprocess.check_output(
-                ["git", "rev-parse", "HEAD"], cwd=str(repo_root), text=True, stderr=subprocess.DEVNULL
+                ["git", "rev-parse", "HEAD"], cwd=str(root_p), text=True, stderr=subprocess.DEVNULL
             ).strip()
             st = subprocess.check_output(
-                ["git", "status", "--short"], cwd=str(repo_root), text=True, stderr=subprocess.DEVNULL
+                ["git", "status", "--porcelain"],
+                cwd=str(root_p),
+                text=True,
+                stderr=subprocess.DEVNULL,
             ).strip()
             git_dirty = bool(st)
         except Exception:
             pass
 
-    triton_ver = None
-    try:
-        import triton
-        triton_ver = getattr(triton, "__version__", "installed")
-    except Exception:
-        triton_ver = None
+    if git_sha == "unknown" or len(git_sha) < 7:
+        if repo_root is not None or require_clean_git:
+            raise RuntimeError("Reproducibility check failed: git_commit is 'unknown'.")
+    if require_clean_git and git_dirty:
+        raise RuntimeError(
+            f"Reproducibility check failed: git working tree is dirty at commit {git_sha}."
+        )
 
-    ort_ver = None
-    try:
-        import onnxruntime
-        ort_ver = getattr(onnxruntime, "__version__", "installed")
-    except Exception:
-        ort_ver = None
+    def _pkg_ver(name: str) -> Optional[str]:
+        try:
+            mod = __import__(name)
+            return str(getattr(mod, "__version__", "installed"))
+        except Exception:
+            return None
+
+    triton_ver = _pkg_ver("triton")
+    ort_ver = _pkg_ver("onnxruntime")
+    scipy_ver = _pkg_ver("scipy")
+    transformers_ver = _pkg_ver("transformers")
+    datasets_ver = _pkg_ver("datasets")
+    pytest_ver = _pkg_ver("pytest")
 
     cuda_avail = torch.cuda.is_available()
     sdpa_flags = {}
@@ -498,6 +531,7 @@ def collect_environment_disclosure(repo_root: Optional[Path] = None) -> Dict[str
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "git_commit": git_sha,
         "git_dirty": git_dirty,
+        "config_hash_sha256": compute_config_hash(config) if config is not None else None,
         "os": platform.platform(),
         "python": platform.python_version(),
         "cpu_processor": platform.processor() or platform.machine(),
@@ -505,6 +539,10 @@ def collect_environment_disclosure(repo_root: Optional[Path] = None) -> Dict[str
         "torch_num_threads": torch.get_num_threads(),
         "torch_version": torch.__version__,
         "numpy_version": np.__version__,
+        "scipy_version": scipy_ver,
+        "transformers_version": transformers_ver,
+        "datasets_version": datasets_ver,
+        "pytest_version": pytest_ver,
         "triton_version": triton_ver,
         "onnxruntime_version": ort_ver,
         "cuda_available": cuda_avail,
