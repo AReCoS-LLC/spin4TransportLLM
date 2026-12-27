@@ -78,7 +78,7 @@ def run_a5_demo(theta_l: float, theta_r: float) -> Tuple[plt.Figure, str]:
         x = np.arange(len(Ls))
         for lbl, k, col, ls, mk in (
             ("RoPE (11.1k p)", "rope_tx", "#64748B", ":", "x"),
-            ("Diag-SSM / Mamba (10.8k p)", "diag_ssm_mamba_analog", OI_PURPLE, ":", "v"),
+            ("Diag-SSM, Mamba-style (10.8k p)", "diag_ssm_mamba_analog", OI_PURPLE, ":", "v"),
             ("Abelian SO(2) (10.4k p)", "abelian_so2_exp", OI_BLUE, "-.", "^"),
             ("Blocked Cayley Spin(4)", "spin4_cayley_hemisphere", OI_ORANGE, "--", "D"),
             ("Surjective Exp-Spin(4) (10.4k p)", "spin4_exp_surjective", OI_GREEN, "-", "s"),
@@ -184,7 +184,7 @@ def run_forgetting_demo(alpha_blend: float) -> Tuple[plt.Figure, str]:
         f"- **Plant 1 (`A_1`, e.g., Fighter) eigenvalues:** `[-1.0, -1.0]` (Hurwitz stable)\n"
         f"- **Plant 2 (`A_2`, e.g., Airliner) eigenvalues:** `[-1.0, -1.0]` (Hurwitz stable)\n"
         f"- **Convex Blend `alpha={alpha_blend:.2f}` max Re(lambda):** **`{max_re:+.3f}`** — {status}\n"
-        f"- **NVIDIA L4 `Qwen2.5-0.5B` Part 4B:** `Spin4SubdomainTree` achieves **`100%` router domain & neutral WT2 fallback**, **`60.0%` PubMedQA** (vs. Seq. LoRA `15.0%`), **exact `0.0` forgetting drift**, and **stock `20.09` WT2 PPL** (vs. Seq. LoRA `23.31`)."
+        f"- **NVIDIA L4 `Qwen2.5-0.5B` Part 4B:** `Spin4SubdomainTree` achieves **`100%` router domain & neutral WT2 fallback**, a **`51.7%` three-domain mean** (Pooled LoRA `55.0%` is best, Seq. LoRA `45.0%`; one seed), **no forgetting by construction**, and **stock `20.09` WT2 PPL** (vs. Seq. LoRA `23.31`)."
     )
     return fig, summary
 
