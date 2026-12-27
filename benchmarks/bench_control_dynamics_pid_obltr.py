@@ -75,7 +75,7 @@ def run_c1_control_and_4d_holonomy_audit() -> Dict[str, Any]:
             flush=True,
         )
 
-    # 1b. Physical Pure Time-Delay Margin Erosion (e^{-s theta} / discrete z^{-d}, VCPM D4 vs D4b analog!)
+    # 1b. Physical Pure Time-Delay Margin Erosion (e^{-s theta} / discrete z^{-d}, high-bandwidth vs Nyquist-calibrated)
     print("\n=== [Bench C1b] Physical Time-Delay Margin Erosion (e^{-s*theta} & Exact Discrete z^{-d}) ===", flush=True)
     delay_audit = discrete_delayed_closed_loop_audit(delay_steps=(0, 1, 2, 3))
     for grp_name, rows in delay_audit.items():

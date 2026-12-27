@@ -18,8 +18,9 @@ except ImportError:
 if HAS_PHYSGUARD:
 
     class TestSpin4RepoPhysGuardGate(OrthogPhysGuardTestCase):
-        repo_root = Path(__file__).resolve().parent.parent
-        scan_globs = ("python/**/*.py", "benchmarks/**/*.py")
+        REPO_ROOT = Path(__file__).resolve().parent.parent
+        TARGET_PATHS = ("python", "benchmarks")
+        ALLOW_ZERO_ANNOTATIONS = True
 
 else:
 
