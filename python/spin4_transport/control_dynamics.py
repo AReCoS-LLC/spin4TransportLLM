@@ -362,12 +362,12 @@ def discrete_delayed_closed_loop_audit(
 ) -> Dict[str, object]:
     """Exact discrete-time z^{-d} physical delay stability & Bode margin-erosion audit.
 
-    Demonstrates the exact VCPM controlPrimer.pdf D4 vs. D4b bandwidth-vs-delay trade-off
+    Demonstrates the classic high-bandwidth vs. Nyquist-calibrated bandwidth-vs-delay trade-off
     on the Spin(4) Lie-algebra plant (including sampled-data ZOH + observer ~1.0-token digital lag):
-      - Aggressive high-bandwidth LQR-OBLTR D4 analog (q1=0.50, zeta=0.45, q_LTR=5.0; wc=0.64 rad/tok):
+      - Aggressive high-bandwidth LQR-OBLTR design (q1=0.50, zeta=0.45, q_LTR=5.0; wc=0.64 rad/tok):
         Schur-stable at d=0 (rho=0.956, PM=55.2 deg), but loses margin rapidly and goes
         Schur-UNSTABLE immediately on d=1..2 token lag (rho=1.067..1.108, PM=-18.2 deg at d=2)!
-      - Nyquist-calibrated LQR-OBLTR D4b analog (q1=0.16, q2=0.20, zeta=0.60, V=2.0, q_LTR=1.5; wc=0.32 rad/tok):
+      - Nyquist-calibrated LQR-OBLTR design (q1=0.16, q2=0.20, zeta=0.60, V=2.0, q_LTR=1.5; wc=0.32 rad/tok):
         stays strictly Schur-stable across d=0, 1, 2 tokens (rho=0.822, 0.928, 0.984 < 1, DM=3.60 tok)!
       - Realizable Hurwitz PID (kp=0.45, ki=0.12, kd=0.15, nd=1.20; wc=0.53 rad/tok):
         strictly Schur-stable across d=0, 1, 2 tokens (rho=0.832, 0.826, 0.979 < 1, DM=2.40 tok)!

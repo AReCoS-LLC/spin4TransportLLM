@@ -245,7 +245,7 @@ def p4_claims_and_plugin_manifest() -> None:
             raise RuntimeError(f"P4 FAILED: MCP server '{srv}' must start with plugin name '{pj['name']}'")
     if not (ROOT / "docs" / "spin4-transport-plugin.zip").exists():
         raise RuntimeError("P4 FAILED: Missing downloadable docs/spin4-transport-plugin.zip")
-    # Firewall check: ensure local internal trade-secret onboarding PDFs (docs_local/) are NEVER tracked in git!
+    # Firewall check: ensure local-only draft/private folders (docs_local/) are NEVER tracked in git!
     tracked_local = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "docs_local"],
         capture_output=True,
@@ -253,7 +253,30 @@ def p4_claims_and_plugin_manifest() -> None:
     )
     if tracked_local.returncode == 0 and tracked_local.stdout.strip():
         raise RuntimeError(f"P4 FAILED: Local-only docs_local/ files tracked in public git: {tracked_local.stdout.strip()}")
-    print("[P4 PASS] Claim discipline, plugin manifest, downloadable zip, and docs_local/ firewall verified.")
+    # Internal-repo / decoupling leak scan across all tracked source/doc files (excluding this gate itself)
+    leak_re = re.compile(
+        r"\b(?:VCPM|vaporCompressionPhysicsModels|arecosWebsite|arecosOps|premAnalysis|heatPumpControlSuite|controlPrimer)\b"
+        r"|repos_Thermal|vortex[- ]lattice|rotorcraft/aeroelasticity|Authorship\s*&\s*Implementation\s+Disclosure",
+        re.I,
+    )
+    tracked_all = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    ).stdout.splitlines()
+    for rel in tracked_all:
+        if rel.replace("\\", "/") == "checks/publish_gate.py":
+            continue
+        if not rel.lower().endswith((".py", ".tex", ".md", ".html")):
+            continue
+        fp = ROOT / rel
+        if fp.is_file():
+            m = leak_re.search(fp.read_text(encoding="utf-8", errors="replace"))
+            if m:
+                raise RuntimeError(f"P4 FAILED: Internal/decoupling term '{m.group(0)}' leaked in tracked public file {rel}")
+    print("[P4 PASS] Claim discipline, plugin manifest, downloadable zip, internal-leak scan, and docs_local/ firewall verified.")
 
 
 def main() -> int:
