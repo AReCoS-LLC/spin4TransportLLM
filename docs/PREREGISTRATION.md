@@ -54,3 +54,36 @@
 3. The control-theoretic stability-margin correlation test (H3) is measured and reported honestly (pass or falsified).
 
 **IF GATE 1 FAILS:** Stop scaling (do NOT proceed to Phase 4 / 1.3B runs or non-provisional patent spend), report the negative/comparative findings transparently, and pivot to an honest analysis paper or redirect effort.
+
+---
+
+# Part 2: Confirmatory Fair-Baseline Rerun (`v0.8.1`) — Registered Before Execution
+
+- **Date Registered:** 2026-12-27 (committed **before** running any Part 2 experiment)
+- **Trigger:** Independent adversarial audit of `v0.8.0` returned `CHANGES_REQUESTED`, identifying: (i) structural Cartan–Dieudonné rank-1 handicap of 1-layer PaTH/DeltaNet on $A_5$; (ii) un-tuned fixed LR, omitted short convolutions, legacy sigmoid Gated DeltaNet, and mismatched YaRN `train_max_len`; (iii) sequential reference loops in wall-clock equal-compute timings; (iv) missing non-control matched-parameter damping ablation on MQAR; and (v) H3 falsified/unsupported on D1 (`p = 0.0583 > 0.05`, overlapping static baseline, noisy-filler test omitted).
+
+## 4. Part 2 Hypotheses & Baselines (Locked Before Execution)
+
+1. **P2-H1 (Fair Geometry — Dyck-3 Stack-Top & $A_5$ / $S_5$):**
+   - Compare `Exp-Spin(4)` against **DeltaProduct** (Siems et al., NeurIPS 2025, arXiv:2502.10297; `n_h = 2, 3` Householder reflections/token, `allow_neg_eigval=True`, `use_short_conv=True`), **2-layer PaTH** (`use_short_conv=True, conv_size=3`, plus `no_conv` variant on Dyck-3), **faithful paper Gated DeltaNet** (Yang et al., ICLR 2025, `beta in (0, 1)`, Mamba2-style `alpha = exp(-exp(A_log) * softplus(a_proj + dt_bias))`, `use_short_conv=True, conv_size=4`), **Neg-Eig DeltaNet** (`beta in (0, 2)`, `use_short_conv=True, conv_size=4`), **YaRN-RoPE** (with exact per-task `train_max_len`: `16` for Dyck-3, `17` for A5/S5, `36` for MQAR), **ALiBi**, and **RoPE**.
+   - **Per-Model LR Tuning:** Every model (including `Spin(4)`) sweeps `LR in {1e-3, 2e-3, 4e-3, 8e-3}` on a dedicated held-out in-distribution validation split (`seed = 999`, strictly disjoint from OOD test sets), selects its best validation LR, and then runs **5 confirmatory seeds `(11, 22, 33, 44, 55)`** at that LR.
+   - **Equal Compute:** Reported via **exact analytical FLOP-matched step budgets** (`estimate_block_flops_per_token_seq`, hardware/loop-independent) alongside FLA Triton kernel timing if `flash-linear-attention` is available on L4.
+2. **P2-H2 (MQAR Matched-Parameter Control Ablation):**
+   - On `mqar_extrap` (`F12 ID`, `F32, F64, F128 OOD`, 5 seeds, per-model tuned LR), compare 5 `Spin(4)` variants: (a) `spin4_exp_zc` (static), (b) `spin4_lqr_obltr_zc` (single-scale LQR-OBLTR, `+64` params), (c) `spin4_pid_zc` (PID), (d) `spin4_ms_obltr_zc` (multi-scale LQR-OBLTR, `+64` params), and (e) `spin4_exp_decay_zc` (**non-control** learned per-head 1-pole EMA + channel gain, **exact `+64` params** matching `spin4_ms_obltr_zc`, zero Riccati/observer/feedback structure).
+   - **Falsification Criterion:** If `spin4_ms_obltr_zc` does NOT outperform `spin4_exp_decay_zc` (non-overlapping 95% CIs and Holm-adjusted paired $p < 0.05$), the MQAR gain is attributed to simple exponential smoothing/differencing rather than closed-loop control.
+3. **P2-H3 (H3 Control-Margin Retest Without $\det = -1$ Obstruction + Noisy-Filler Test):**
+   - Sweep **8** identical-parameter fixed-Riccati LQR-OBLTR configs spanning $\mathrm{DM}_{\max} \in [0.89, 144.2]$ tokens on: (a) **MQAR** (`F32, F64, F128` OOD) and (b) **Noisy-Filler Dyck-3 Stack-Top** (random noise tokens `NOISE_0..7` inserted between brackets: train `0..2`/gap $\to$ OOD `4, 8, 16`/gap at `D4, D6`).
+   - Require Spearman $\rho > 0$ with exact two-sided permutation $p < 0.05$ **AND** best stability-tuned config beating both aggressive low-DM config AND static / non-control decay baselines outside 95% CIs.
+4. **Statistical Reporting Standard (Part 3):**
+   - Exact Student-$t$ 95% CIs (`df = 4`) clipped cleanly to `[0, 100]` (never printing `> 100%`) plus 10,000-resample bootstrap 95% CIs. Pooled Wilson CIs are NOT headlined.
+   - Paired per-seed tests (`Spin(4)` vs. each baseline across matched seeds `11..55`) with **Holm–Bonferroni multiplicity adjustment** across all `task x baseline` comparisons.
+   - All 5 per-seed scores and every loss reported transparently.
+
+## 5. Locked Part 4 Decision Table (Applied Honestly After Part 2)
+
+| Outcome after Part 2 | Meaning | Next step |
+|---|---|---|
+| **Row 1:** Dyck-3 still wins vs tuned `DeltaProduct`/`PaTH` (non-overlapping 95% CIs, Holm-significant) **AND** the MQAR gain survives the controller ablation (beats the `+64`-param non-control damping variant) | Real geometric + control contribution | Focused write-up / product proof; then Triton-fuse the LQR scan; then design ~125M LM run (plan only, require explicit approval before any spend) |
+| **Row 2:** Dyck-3 holds, **but** MQAR gain does NOT survive the non-control damping ablation | Geometry yes, control angle no | Narrow to $\mathrm{SO}(4)$ vs. reflections geometry only; stop investing in the control layer |
+| **Row 3:** Dyck-3 advantage disappears against tuned baselines (`DeltaProduct`/`PaTH`/faithful `Gated DeltaNet`) | No advantage over existing free Apache methods | Write an honest negative/analysis note and **STOP** scaling; zero non-provisional patent spend |
+

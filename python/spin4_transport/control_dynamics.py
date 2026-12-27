@@ -789,6 +789,11 @@ def build_zero_wd_param_groups(
         "ln",
         "norm",
         "dynamics_ctrl",
+        "A_log",
+        "dt_bias",
+        "raw_alpha",
+        "raw_gain",
+        "ch_scale",
         "raw_kp",
         "raw_ki",
         "raw_kd",
@@ -813,7 +818,11 @@ def build_zero_wd_param_groups(
             if prefix in name:
                 p_lr = float(ov_lr)
                 break
-        is_no_decay = (p.ndim <= 1) or any(tok in name for tok in no_decay_tokens)
+        is_no_decay = (
+            (p.ndim <= 1)
+            or bool(getattr(p, "_no_weight_decay", False))
+            or any(tok in name for tok in no_decay_tokens)
+        )
         p_wd = 0.0 if is_no_decay else float(weight_decay)
         buckets.setdefault((p_lr, p_wd), []).append(p)
     return [
@@ -946,6 +955,87 @@ class LieAlgebraPIDController(nn.Module):
         return delta_u, last_state
 
 
+class LieAlgebraExpDecayFilter(nn.Module):
+    """Non-control learned per-head exponential decay (1-pole EMA) baseline matched
+    to the exact parameter count of LieAlgebraLQROBLTRController (8 * n_heads per layer).
+
+    Contains ZERO control theory (no 2nd-order attitude plant, no CARE, no FARE,
+    no Kalman/OBLTR observer, no feedback loop). Purely computes a bounded 1-pole EMA
+    per head and 6D bivector channel:
+        theta_t = alpha_h * theta_{t-1} + (1 - alpha_h) * g_h * c_{h,m} * r_t,
+        delta_u_t = theta_t - theta_{t-1},
+    where alpha_h = sigmoid(raw_alpha_h) in (0, 1), g_h = softplus(raw_gain_h) > 0,
+    and c_{h,m} (6 scalars/head) are per-channel gains (total = 1 + 1 + 6 = 8 params/head).
+    Used as the decisive matched-parameter ablation to test whether closed-loop
+    LQR-OBLTR control outperforms simple exponential damping.
+    """
+
+    def __init__(
+        self,
+        n_heads: int,
+        *,
+        multiscale_init: bool = True,
+        dtype: Optional[torch.dtype] = None,
+        device: Optional[torch.device] = None,
+    ) -> None:
+        super().__init__()
+        self.n_heads = int(n_heads)
+        self.state_dim = 1
+        factory = {"dtype": dtype, "device": device}
+
+        if multiscale_init and self.n_heads > 1:
+            # Spread initial decay rates geometrically from fast (alpha~0.5) to slow (alpha~0.97)
+            alphas = [
+                1.0 - (0.5 * ((0.03 / 0.5) ** (i / float(self.n_heads - 1))))
+                for i in range(self.n_heads)
+            ]
+            logits = [math.log(a / (1.0 - a)) for a in alphas]
+            init_alpha = torch.tensor(logits, **factory)
+        else:
+            init_alpha = torch.full((self.n_heads,), 1.5, **factory)  # sigmoid(1.5) ~= 0.82
+
+        self.raw_alpha = nn.Parameter(init_alpha)                             # (H,)
+        self.raw_gain = nn.Parameter(torch.full((self.n_heads,), math.log(math.expm1(1.0)), **factory))  # (H,)
+        self.ch_scale = nn.Parameter(torch.ones((self.n_heads, 6), **factory))  # (H, 6)
+
+    def forward(
+        self,
+        r: torch.Tensor,
+        prev_state: Optional[torch.Tensor] = None,
+        *,
+        return_theta: bool = False,
+    ):
+        work_dtype = torch.float64 if r.dtype == torch.float64 else torch.float32
+        r_w = r.to(dtype=work_dtype)  # (B, H, NB, T, 6)
+        alpha = torch.sigmoid(self.raw_alpha.to(dtype=work_dtype, device=r.device))  # (H,)
+        gain = F.softplus(self.raw_gain.to(dtype=work_dtype, device=r.device))       # (H,)
+        cscale = self.ch_scale.to(dtype=work_dtype, device=r.device)                 # (H, 6)
+
+        r_scaled = r_w * (gain[:, None] * cscale)[None, :, None, None, :]
+        r_ch = r_scaled.permute(0, 1, 2, 4, 3)  # (B, H, NB, 6, T)
+        A_b = alpha[None, :, None, None, None, None]              # (1, H, 1, 1, 1, 1)
+        B_b = (1.0 - alpha)[None, :, None, None, None, None]      # (1, H, 1, 1, 1, 1)
+        init_w = prev_state.to(dtype=work_dtype) if prev_state is not None else None
+
+        z_traj = linear_lti_parallel_scan(A_b, B_b, r_ch, init_state=init_w)  # (B, H, NB, 6, T, 1)
+        theta_traj = z_traj[..., 0]  # (B, H, NB, 6, T)
+        theta_prev0 = (
+            init_w[..., 0:1]
+            if init_w is not None
+            else torch.zeros_like(theta_traj[..., :1])
+        )
+        T = r.shape[-2]
+        if T > 1:
+            theta_prev = torch.cat((theta_prev0, theta_traj[..., :-1]), dim=-1)
+        else:
+            theta_prev = theta_prev0
+        delta_u = (theta_traj - theta_prev).permute(0, 1, 2, 4, 3).to(dtype=r.dtype)
+        last_state = z_traj[..., -1, :].detach() if not self.training else z_traj[..., -1, :]
+        if return_theta:
+            return delta_u, last_state, theta_traj.permute(0, 1, 2, 4, 3).to(dtype=r.dtype)
+        return delta_u, last_state
+
+
 class LieAlgebraLQROBLTRController(nn.Module):
     """Exact Continuous-Time LQR + Doyle-Stein OBLTR State-Space Controller on Spin(4).
 
@@ -1063,6 +1153,87 @@ class LieAlgebraLQROBLTRController(nn.Module):
         init_w = prev_state.to(dtype=work_dtype) if prev_state is not None else None
 
         z_traj = linear_lti_parallel_scan(A_b, B_b, r_ch, init_state=init_w)  # (B, H, NB, 6, T, 4)
+        theta_traj = z_traj[..., 0]  # (B, H, NB, 6, T)
+        theta_prev0 = (
+            init_w[..., 0:1]
+            if init_w is not None
+            else torch.zeros_like(theta_traj[..., :1])
+        )
+        T = r.shape[-2]
+        if T > 1:
+            theta_prev = torch.cat((theta_prev0, theta_traj[..., :-1]), dim=-1)
+        else:
+            theta_prev = theta_prev0
+        delta_u = (theta_traj - theta_prev).permute(0, 1, 2, 4, 3).to(dtype=r.dtype)
+        last_state = z_traj[..., -1, :].detach() if not self.training else z_traj[..., -1, :]
+        if return_theta:
+            return delta_u, last_state, theta_traj.permute(0, 1, 2, 4, 3).to(dtype=r.dtype)
+        return delta_u, last_state
+
+
+class LieAlgebraExpDecayFilter(nn.Module):
+    """Non-control learned per-head exponential decay (1-pole EMA) baseline matched
+    to the exact parameter count of LieAlgebraLQROBLTRController (8 * n_heads per layer).
+
+    Contains ZERO control theory (no 2nd-order attitude plant, no CARE, no FARE,
+    no Kalman/OBLTR observer, no feedback loop). Purely computes a bounded 1-pole EMA
+    per head and 6D bivector channel:
+        theta_t = alpha_h * theta_{t-1} + (1 - alpha_h) * g_h * c_{h,m} * r_t,
+        delta_u_t = theta_t - theta_{t-1},
+    where alpha_h = sigmoid(raw_alpha_h) in (0, 1), g_h = softplus(raw_gain_h) > 0,
+    and c_{h,m} (6 scalars/head) are per-channel gains (total = 1 + 1 + 6 = 8 params/head).
+    Used as the decisive matched-parameter ablation to test whether closed-loop
+    LQR-OBLTR control outperforms simple exponential damping.
+    """
+
+    def __init__(
+        self,
+        n_heads: int,
+        *,
+        multiscale_init: bool = True,
+        dtype: Optional[torch.dtype] = None,
+        device: Optional[torch.device] = None,
+    ) -> None:
+        super().__init__()
+        self.n_heads = int(n_heads)
+        self.state_dim = 1
+        factory = {"dtype": dtype, "device": device}
+
+        if multiscale_init and self.n_heads > 1:
+            # Spread initial decay rates geometrically from fast (alpha~0.5) to slow (alpha~0.97)
+            alphas = [
+                1.0 - (0.5 * ((0.03 / 0.5) ** (i / float(self.n_heads - 1))))
+                for i in range(self.n_heads)
+            ]
+            logits = [math.log(a / (1.0 - a)) for a in alphas]
+            init_alpha = torch.tensor(logits, **factory)
+        else:
+            init_alpha = torch.full((self.n_heads,), 1.5, **factory)  # sigmoid(1.5) ~= 0.82
+
+        self.raw_alpha = nn.Parameter(init_alpha)                             # (H,)
+        self.raw_gain = nn.Parameter(torch.full((self.n_heads,), math.log(math.expm1(1.0)), **factory))  # (H,)
+        self.ch_scale = nn.Parameter(torch.ones((self.n_heads, 6), **factory))  # (H, 6)
+
+    def forward(
+        self,
+        r: torch.Tensor,
+        prev_state: Optional[torch.Tensor] = None,
+        *,
+        return_theta: bool = False,
+    ):
+        work_dtype = torch.float64 if r.dtype == torch.float64 else torch.float32
+        r_w = r.to(dtype=work_dtype)  # (B, H, NB, T, 6)
+        alpha = torch.sigmoid(self.raw_alpha.to(dtype=work_dtype, device=r.device))  # (H,)
+        gain = F.softplus(self.raw_gain.to(dtype=work_dtype, device=r.device))       # (H,)
+        cscale = self.ch_scale.to(dtype=work_dtype, device=r.device)                 # (H, 6)
+
+        r_scaled = r_w * (gain[:, None] * cscale)[None, :, None, None, :]
+        r_ch = r_scaled.permute(0, 1, 2, 4, 3)  # (B, H, NB, 6, T)
+        A_b = alpha[None, :, None, None, None, None]              # (1, H, 1, 1, 1, 1)
+        B_b = (1.0 - alpha)[None, :, None, None, None, None]      # (1, H, 1, 1, 1, 1)
+        init_w = prev_state.to(dtype=work_dtype) if prev_state is not None else None
+
+        z_traj = linear_lti_parallel_scan(A_b, B_b, r_ch, init_state=init_w)  # (B, H, NB, 6, T, 1)
         theta_traj = z_traj[..., 0]  # (B, H, NB, 6, T)
         theta_prev0 = (
             init_w[..., 0:1]
