@@ -157,10 +157,10 @@ def _box(
             zorder=4,
         )
     if tag:
-        bw = max(len(tag) * 0.50 + 2.0, 9.2)
-        bh = 1.62
+        bw = max(len(tag) * 0.54 + 2.2, 9.6)
+        bh = 1.72
         bx = x + (w - bw) / 2
-        by = y + 0.48
+        by = y + 0.44
         ax.add_patch(
             FancyBboxPatch(
                 (bx, by),
@@ -178,7 +178,7 @@ def _box(
             tag,
             ha="center",
             va="center",
-            fontsize=6.4,
+            fontsize=6.9,
             fontweight="bold",
             color="white",
             family="DejaVu Sans",
@@ -214,11 +214,11 @@ def build_fig6(out_paths: list[Path]) -> None:
             text,
             ha="center",
             va="center",
-            fontsize=6.4,
+            fontsize=6.9,
             fontweight="bold",
             color=RES_TEXT,
             family="DejaVu Sans",
-            linespacing=1.20,
+            linespacing=1.18,
             zorder=6,
         )
 
@@ -940,21 +940,21 @@ def build_fig7(out_paths: list[Path]) -> None:
 
 def main() -> int:
     fig6_targets = [
-        ROOT / "paper" / "fig6_closed_loop_and_research_map.png",
+        ROOT / "paper" / "fig6_closed_loop_and_research_map.pdf",
         ROOT / "docs" / "assets" / "fig6_closed_loop_and_research_map.png",
     ]
     fig7_targets = [
-        ROOT / "paper" / "fig7_staged_learning_roadmap.png",
+        ROOT / "paper" / "fig7_staged_learning_roadmap.pdf",
         ROOT / "docs" / "assets" / "fig7_staged_learning_roadmap.png",
     ]
     local_src = ROOT / "docs_local" / "source"
     if local_src.exists():
-        fig6_targets.append(local_src / "fig6_closed_loop_and_research_map.png")
-        fig7_targets.append(local_src / "fig7_staged_learning_roadmap.png")
+        fig6_targets.append(local_src / "fig6_closed_loop_and_research_map.pdf")
+        fig7_targets.append(local_src / "fig7_staged_learning_roadmap.pdf")
 
     build_fig6(fig6_targets)
     build_fig7(fig7_targets)
-    print("Generated fig6 & fig7:")
+    print("Generated vector PDFs & PNGs for fig6 & fig7:")
     for p in fig6_targets + fig7_targets:
         print(f"  - {p.relative_to(ROOT)} ({p.stat().st_size:,} bytes)")
     return 0
