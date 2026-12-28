@@ -224,6 +224,9 @@
     .metric-card.teal .metric-val { color: var(--teal); }
     .metric-title { font-size: 0.93rem; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
     .metric-cond { font-size: 0.82rem; color: var(--slate); line-height: 1.5; }
+    .metric-card, .tool-card { min-width: 0; }
+    .tool-card h3 code { font-size: 0.9rem; overflow-wrap: break-word; }
+    .metric-val { overflow-wrap: anywhere; }
 
     /* Tabs & Code */
     .tab-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -659,19 +662,19 @@
 
           <div class="grid-4" style="margin-top:20px;">
             <div class="tool-card">
-              <h3><code>verify_spin4_invariants</code></h3>
+              <h3><code>verify_<wbr>spin4_<wbr>invariants</code></h3>
               <p class="metric-cond">Runs live FP64 checks with strict pass/fail thresholds (<code>&le; 1e-11</code>) for SO(4) isometry, det=+1, cancellation &amp; RoPE match.</p>
             </div>
             <div class="tool-card">
-              <h3><code>audit_rope_to_spin4</code></h3>
+              <h3><code>audit_<wbr>rope_<wbr>to_<wbr>spin4</code></h3>
               <p class="metric-cond">Computes exact parameter overhead % and zero-shrinkage migration plan for any Transformer config.</p>
             </div>
             <div class="tool-card">
-              <h3><code>simulate_clause_transport</code></h3>
+              <h3><code>simulate_<wbr>clause_<wbr>transport</code></h3>
               <p class="metric-cond">Mathematical mechanism demonstration contrasting Abelian SO(2) RoPE vs. Spin(4) with explicit clause open/close boundaries.</p>
             </div>
             <div class="tool-card">
-              <h3><code>reorganize_scrambled_sentence</code></h3>
+              <h3><code>reorganize_<wbr>scrambled_<wbr>sentence</code></h3>
               <p class="metric-cond">Checks Clifford Cl(N,0) structure; reorganizes scrambled prompts via min-swap search or flags ambiguity/garbage (plus <code>generate_dropin_snippet</code>).</p>
             </div>
           </div>
