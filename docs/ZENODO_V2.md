@@ -1,22 +1,22 @@
-# Zenodo v2 Metadata Drafts (Prepare Only — DO NOT UPLOAD UNTIL OWNER APPROVAL)
+# Zenodo v2 Metadata Records
 
-Publish Record 25667836 v2 FIRST to obtain/confirm its concept DOI, then replace `{{SPIN4_CONCEPT_DOI}}` in `paper/notice/Record3_Superseded_Notice.tex` (rebuild PDF) and in Record 25616980 v2 below before uploading Record 25616980 v2.
+Record 25667836 v2 is **published** (2026-12-27) as version DOI `10.5281/zenodo.25703677` (Concept DOI `10.5281/zenodo.25667835`). Record 25616980 v2 (supersession notice) is prepared locally for Ahmed's review — **do NOT upload** until owner approval.
 
 Both descriptions below are plain text (zero LaTeX markup) ready to paste directly into Zenodo.
 
 ---
 
-## Record 25667836 v2
+## Record 25667836 v2 (Published as Record 25703677)
 
-- Target Zenodo Record: https://zenodo.org/records/25667836 (New version v2 superseding v1 published Dec 26, 2026)
-- File to Upload (ONE file ONLY): paper/Spin4ControlLLM_ArXiv_2026.pdf (same file as v1; do NOT upload paper/Spin4TransportLLM_Preprint_2026.pdf)
+- Published Zenodo Record (v2): https://zenodo.org/records/25703677 (Version DOI: `10.5281/zenodo.25703677`; Concept DOI: `10.5281/zenodo.25667835`; supersedes v1 `10.5281/zenodo.25667836` published Dec 26, 2026)
+- File Uploaded (ONE file ONLY): `paper/Spin4ControlLLM_ArXiv_2026.pdf` — v1 held an older pre-v0.8.0 PDF under the same filename (`759,204` bytes, md5 `e2e2b02e...`); v2 holds the new v0.8.3 PDF (`1,031,751` bytes, md5 `fbf54cb49c6769ebd77f89e266154ef2`). Do NOT upload `paper/Spin4TransportLLM_Preprint_2026.pdf`.
 - Version: v0.8.3
 - Changelog: v2 supersedes v1: v1 contains claims withdrawn here (control-layer necessity, A5 superiority over weak baselines).
-- Status: Draft prepared locally for Ahmed's review — not uploaded
+- Status: Published 2026-12-27 as 10.5281/zenodo.25703677
 
 ### Title
 
-Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: Preregistered Baseline Comparisons and a Falsified Control Layer
+Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations
 
 ### Description (Plain Text for Zenodo)
 
@@ -45,7 +45,7 @@ Code, raw JSON benchmarks, preregistration, and unit tests: https://github.com/A
 
 ## Record 25616980 v2
 
-- Target Zenodo Record: https://zenodo.org/records/25616980 (Predecessor record, v1 published Dec 24, 2026; upload AFTER Record 25667836 v2 is published and {{SPIN4_CONCEPT_DOI}} is filled in)
+- Target Zenodo Record: https://zenodo.org/records/25616980 (Predecessor record, v1 published Dec 24, 2026; superseded by Concept DOI `10.5281/zenodo.25667835`, v2 `10.5281/zenodo.25703677`)
 - File to Upload (ONE file ONLY): paper/notice/Record3_Superseded_Notice.pdf
 - Version: v2-superseded
 - Status: Draft prepared locally for Ahmed's review — not uploaded
@@ -56,7 +56,7 @@ Orthogonal Subspace Wrappers and Non-Commutative Spin(4) Frame-Transport Attenti
 
 ### Description (Plain Text for Zenodo)
 
-SUPERSEDED: The Spin(4) frame-transport results in this record are superseded by the preregistered evaluation in "Surjective Spin(4) Frame-Transport Attention for Formal State Tracking" (DOI: {{SPIN4_CONCEPT_DOI}}). Specifically, the v1 "lower-hallucination language models" title claim is withdrawn because synthetic distractor testing showed no reduction (Spin(4) 54.5% OOD distractor error vs. Abelian SO(2) 48.1% and RoPE 56.1%), early Path A reorganizer baseline comparisons are withdrawn and GPT-2 subspace filter claims remain unvalidated/unpreregistered, and early Path B OOD and curvature step-count numbers are superseded while the control-theoretic attention framing is not supported after a matched-parameter 1-pole EMA matched or beat the LQR-OBLTR control layer on MQAR and static transport beat all tested controllers on noisy-filler Dyck-3. Core double-precision mathematical identities verified by the repository unit tests (step-0 RoPE warm-start inclusion and the exact SU(2) reverse-cumsum adjoint backward pass) remain valid.
+SUPERSEDED: The Spin(4) frame-transport results in this record are superseded by the preregistered evaluation in "Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations" (Concept DOI: 10.5281/zenodo.25667835; v2 version DOI: 10.5281/zenodo.25703677). Specifically, the v1 "lower-hallucination language models" title claim is withdrawn because synthetic distractor testing showed no reduction (Spin(4) 54.5% OOD distractor error vs. Abelian SO(2) 48.1% and RoPE 56.1%), early Path A reorganizer baseline comparisons are withdrawn and GPT-2 subspace filter claims remain unvalidated/unpreregistered, and early Path B OOD and curvature step-count numbers are superseded while the control-theoretic attention framing is not supported after a matched-parameter 1-pole EMA matched or beat the LQR-OBLTR control layer on MQAR and static transport beat all tested controllers on noisy-filler Dyck-3. Core double-precision mathematical identities verified by the repository unit tests (step-0 RoPE warm-start inclusion and the exact SU(2) reverse-cumsum adjoint backward pass) remain valid.
 
 The original v1 description and file remain available as version 1.
 

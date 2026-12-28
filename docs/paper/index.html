@@ -11,7 +11,7 @@
   <meta name="citation_author_orcid" content="https://orcid.org/0000-0001-9182-7027" />
   <meta name="citation_publication_date" content="2026/12/27" />
   <meta name="citation_publisher" content="AReCoS LLC" />
-  <meta name="citation_doi" content="10.5281/zenodo.25667835" />
+  <meta name="citation_doi" content="10.5281/zenodo.25703677" />
   <meta name="citation_language" content="en" />
   <meta name="citation_abstract_html_url" content="https://arecos-llc.github.io/spin4TransportLLM/paper/" />
   <meta name="citation_pdf_url" content="https://arecos-llc.github.io/spin4TransportLLM/paper/Spin4ControlLLM_ArXiv_2026.pdf" />
@@ -34,9 +34,10 @@
   <header><a href="../">Project home</a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">Source code on GitHub</a></header>
   <h1>Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations</h1>
   <p class="meta"><strong>Ahmed Hussein</strong> (<a href="https://orcid.org/0000-0001-9182-7027">ORCID 0000-0001-9182-7027</a>), AReCoS LLC</p>
-  <p class="meta">Current paper (v0.8.3), December 27, 2026 &middot; <strong>Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)</strong> &middot; <strong>Zenodo DOI: <a href="https://doi.org/10.5281/zenodo.25667835">10.5281/zenodo.25667835</a></strong></p>
+  <p class="meta">Current paper (v0.8.3), December 27, 2026 &middot; <strong>Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)</strong> &middot; <strong>This version (v2) DOI: <a href="https://doi.org/10.5281/zenodo.25703677">10.5281/zenodo.25703677</a></strong> &middot; Concept DOI: <a href="https://doi.org/10.5281/zenodo.25667835">10.5281/zenodo.25667835</a></p>
   <a class="pdf" href="Spin4ControlLLM_ArXiv_2026.pdf">Download Current Paper PDF</a>
-  <a class="pdf secondary" href="https://doi.org/10.5281/zenodo.25667835">Zenodo Record, all versions (DOI 10.5281/zenodo.25667835)</a>
+  <a class="pdf secondary" href="https://doi.org/10.5281/zenodo.25703677">Zenodo v0.8.3 (DOI 10.5281/zenodo.25703677)</a>
+  <a class="pdf secondary" href="https://doi.org/10.5281/zenodo.25667835">All versions (Concept DOI 25667835)</a>
   <h2>Abstract (v0.8.3)</h2>
   <p>We study causal attention whose positional transport is a learned, non-commutative rotation in Spin(4) &rarr; SO(4), and test whether continuous-time closed-loop control improves sequence extrapolation over simpler damping or static transport. A single-hemisphere Cayley map excludes half of SO(4); the surjective SU(2) exponential map removes this obstruction. In a preregistered 5-seed comparison (v0.8.1) against nine reimplemented baselines with per-model learning-rate tuning, parameter parity, FLOP matching and 53-test Holm correction, the preregistered outcome was Row&nbsp;3: on 2-layer Dyck-3 stack tracking, Exp-Spin(4) (94.7%) beat PaTH without convolution (86.8%) before, but not after, multiplicity correction (p<sub>Holm,53</sub> = 0.704). A single preregistered 20-seed tiebreaker (v0.8.3, m = 1) then found Exp-Spin(4) ahead of PaTH on 19 of 20 seeds: 96.68% [94.78, 98.58] vs. 85.11% [84.01, 86.21] out-of-distribution (paired t = 9.59, p = 1.0&times;10<sup>&minus;8</sup>; exact permutation p = 5.7&times;10<sup>&minus;6</sup>), confirming Row&nbsp;2 on 2-layer Dyck-3 at about 41k parameters. The 4-state Riccati LQR&ndash;OBLTR control layer is falsified: a matched-parameter 1-pole exponential decay reaches 100.0% on out-of-distribution multi-query associative recall, and static transport beats every controller on noisy-filler Dyck-3. Pure SO(4) cannot represent odd permutations (S<sub>5</sub> swaps, about 22% out-of-distribution). Part&nbsp;2 A<sub>5</sub>/S<sub>5</sub> baseline comparisons are withdrawn because the baselines did not fit in-distribution. All baselines are our own PyTorch reimplementations, and these results do not imply language-modelling superiority.</p>
   <h2>Cite this paper</h2>
@@ -45,11 +46,12 @@
   title     = {{Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations}},
   year      = {2026},
   month     = dec,
-  doi       = {10.5281/zenodo.25667835},
-  url       = {https://doi.org/10.5281/zenodo.25667835},
-  note      = {Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
+  version   = {v0.8.3},
+  doi       = {10.5281/zenodo.25703677},
+  url       = {https://doi.org/10.5281/zenodo.25703677},
+  note      = {Concept DOI (all versions): 10.5281/zenodo.25667835. Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
 }</pre>
-  <p class="meta">Zenodo concept DOI (always resolves to the latest version): <a href="https://doi.org/10.5281/zenodo.25667835">https://doi.org/10.5281/zenodo.25667835</a>. Source code is dual-licensed (AGPL-3.0-only OR Commercial); see the <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">repository</a>.</p>
+  <p class="meta">This version (v0.8.3 / v2): <a href="https://doi.org/10.5281/zenodo.25703677">https://doi.org/10.5281/zenodo.25703677</a> &middot; Zenodo concept DOI (always resolves to the latest version): <a href="https://doi.org/10.5281/zenodo.25667835">https://doi.org/10.5281/zenodo.25667835</a>. Source code is dual-licensed (AGPL-3.0-only OR Commercial); see the <a href="https://github.com/AReCoS-LLC/spin4TransportLLM">repository</a>.</p>
 </main>
 </body>
 </html>
