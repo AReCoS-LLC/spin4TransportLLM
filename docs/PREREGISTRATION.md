@@ -87,3 +87,39 @@
 | **Row 2:** Dyck-3 holds, **but** MQAR gain does NOT survive the non-control damping ablation | Geometry yes, control angle no | Narrow to $\mathrm{SO}(4)$ vs. reflections geometry only; stop investing in the control layer |
 | **Row 3:** Dyck-3 advantage disappears against tuned baselines (`DeltaProduct`/`PaTH`/faithful `Gated DeltaNet`) | No advantage over existing free Apache methods | Write an honest negative/analysis note and **STOP** scaling; zero non-provisional patent spend |
 
+---
+
+# Part 3: Decisive 20-Seed Dyck-3 Tiebreaker & $A_5$/$S_5$ Sanity Reproduction (`v0.8.3`) — Registered Before Execution
+
+- **Date Registered:** 2026-12-27 (committed **before** executing any `v0.8.3` run)
+- **Trigger:** Independent second read-only audit of `v0.8.1` returned `CHANGES_REQUESTED` with two decisive findings:
+  1. Under the locked 53-test global Holm rule, `v0.8.1` landed in **Row 3** because the decisive Dyck-3 comparison (`Exp-Spin(4)` `94.7%` vs. `PaTH (no conv)` `86.8%`, `p_raw = 0.0393`, `4/5` seeds) adjusted to `p_Holm,53 = 0.7041` (and at `n = 5` seeds, an exact sign-flip permutation test cannot go below `p = 2/2^5 = 0.0625`, while `Exp-Spin(4)` hit the top `8e-3` ceiling of the LR grid).
+  2. All Part 2 reflection/Householder baselines failed to fit $A_5$ and $S_5$ in-distribution (`~18–21%` at `L=12`), and the Part 2 pipeline lost `v0.8.0`'s `Neg-Eig DeltaNet` $S_5$ convergence (`93.8%` at 1,200 steps without short conv). All Part 2 $A_5$/$S_5$ baseline comparisons were therefore withdrawn pending sanity reproduction.
+
+## 6. Locked `v0.8.3` Protocol
+
+### 6.1 Primary Confirmatory Tiebreaker (`D20`): `Exp-Spin(4)` vs. `PaTH (no conv)` on 2-Layer Dyck-3 Stack-Top
+- **Models (EXACTLY TWO — single comparison, `m = 1`, zero multiplicity inflation):**
+  1. `spin4_exp` (2-layer, `d=48, H=4, d_ff=96, bivector_rank=12, zero_carrier=True`, `41,232` params)
+  2. `path_attn_noconv` (2-layer, `d=48, H=4, use_short_conv=False`, parity-matched `d_ff` giving `41,656 >= 41,232` params)
+- **Wider LR Grid (Re-Swept for BOTH on Disjoint Held-Out Validation Split `seed = 9999`, ID `D3_L16` ONLY, never touches OOD test sets):**
+  `LR_GRID = (1e-3, 2e-3, 4e-3, 8e-3, 1.2e-2, 1.6e-2)` at full `steps = 450` (not truncated), selecting LR maximizing validation `ID_D3_L16` pop-restore accuracy (tie-broken by lower validation CE loss).
+- **Confirmatory Seeds:** **20 brand-new disjoint seeds** `101..120` (strictly disjoint from Part 2 seeds `11..55`).
+- **Evaluation Set Size:** **`eval_n = 500` sequences per length** (`ID_D3_L16`, `OOD_D4_L32`, `OOD_D6_L48`) drawn from a fresh disjoint RNG seed.
+- **Primary Endpoint:** Per-seed OOD pop-restore mean `0.5 * (OOD_D4_L32 + OOD_D6_L48)` at equal steps (`450` steps), with analytical FLOP-matched steps reported alongside if step counts differ.
+- **Statistical Tests (`m = 1` single primary comparison):**
+  - Clipped `[0, 100]` exact 95% Student-$t$ CIs (`df = 19`) + 10,000-resample bootstrap 95% CIs.
+  - Two-sided paired Student-$t$ test (`df = 19`) **AND** exact two-sided paired sign-flip permutation test over all $2^{20} = 1{,}048{,}576$ sign vectors (minimum attainable $p = 2/2^{20} = 1.91 \times 10^{-6}$).
+- **Locked Decision Rule:**
+  - **`ROW_2_DYCK3_GEOMETRY_CONFIRMED`:** `Exp-Spin(4)` mean $>$ `PaTH (no conv)` mean, **95% Student-$t$ CIs are non-overlapping**, **paired $t$-test $p < 0.05$**, **AND exact paired sign-flip permutation $p < 0.05$** (and directionally consistent on FLOP-matched budget).
+  - **`ROW_3_STANDS_PERMANENTLY`:** Otherwise, Row 3 stands permanently — stop all Path B attention scaling and zero non-provisional patent spend on Path B.
+
+### 6.2 Mandatory $A_5$ / $S_5$ Sanity Reproduction (`S0`)
+1. **`S0-1` Reproduce `v0.8.0` 1-Layer `Neg-Eig DeltaNet` $S_5 \approx 94\%$ & Isolate the Part 2 Drop:**
+   - Run a controlled $2 \times 2$ factorial using `Part2LM` (`d=32, H=2, d_ff=64, lr=4e-3`, 3 seeds `11, 22, 33`): `use_short_conv in {False, True}` $\times$ `steps in {500, 1200}`.
+   - Verifies whether `Part2LM` reproduces `~94%` at `(no_conv, 1200 steps)` and isolates causally whether short-conv, step count, or a pipeline bug caused the Part 2 `21.0%` collapse.
+2. **`S0-2` Reproduce Siems et al. (NeurIPS 2025, `arXiv:2502.10297v2` §5.1 / App. C.1) `DeltaProduct` ($n_h = 2$) on $A_5$ & Check Fair Longer-Step Comparison:**
+   - **Faithful Siems et al. sanity check:** Single-layer `DeltaProduct` (`n_h = 2`, `allow_neg_eigval = True`, **`use_forget_gate = False`**, **`use_short_conv = False`**, `n_heads = 12, head_dim = 32` $\to$ `d_model = 384`, `weight_decay = 1e-6`, `lr = 1e-3`, cosine annealing, `bs = 256`, `steps = 2000`, 1 seed) on $A_5$ word tracking (`L=12 -> 24, 48, 96`) to verify our `DeltaProductBlock` implementation is bug-free and solves $A_5$ when configured per Siems et al.
+   - **Controlled `d=32` diagnostic (3 seeds `11, 22, 33`, `steps = 2000`):** Test `DeltaProduct (n_h=2, no_conv, no_fg)`, `DeltaProduct (n_h=3, no_conv, no_fg)`, `2-layer PaTH (no_conv)`, and `Exp-Spin(4)` on $A_5$ (with per-model val-tuned LR) to check whether baselines fit ID at `2,000` steps without forget gate / short conv, reporting all ID and OOD results honestly either way.
+
+
