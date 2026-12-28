@@ -22,14 +22,15 @@ Pre-registered in docs/PREREGISTRATION.md (Part 3, Section 6) BEFORE execution:
   Task 2 (S0 — Mandatory A5 / S5 Sanity Reproduction & Root-Cause Isolation):
     - S0-1: Controlled 2x2 factorial on 1-layer Neg-Eig DeltaNet S_5 using Part2LM:
         use_short_conv in {False, True} x steps in {500, 1200} (3 seeds: 11, 22, 33).
-        Reproduces v0.8.0 ~94% at (no_conv, 1200) and causally isolates the Part 2 collapse.
-    - S0-2a: Faithful Siems et al. (NeurIPS 2025, arXiv:2502.10297v2 Sec. 5.1 / C.1)
+        Checks whether (no_conv, 1200) re-fits S_5 ID and descriptively isolates the Part 2 drop.
+    - S0-2a: Faithful Siems et al. (NeurIPS 2025, arXiv:2502.10297v2 Sec. 5.1 / App. C.1)
         DeltaProduct (n_h=2, allow_neg_eigval=True, use_forget_gate=False, use_short_conv=False,
-        1 layer, 12 heads x head_dim=32 -> d_model=384, wd=1e-6, lr=1e-3, bs=256, 2000 steps)
-        on A_5 to verify our DeltaProductBlock implementation is bug-free.
-    - S0-2b: Longer-step fair d=32 diagnostic on A_5 (2000 steps, no_conv, no_forget_gate,
-        3 seeds: 11, 22, 33) comparing DeltaProduct (n_h=2, 3), 2L PaTH (no_conv), and Exp-Spin(4)
-        to report honestly whether baselines fit ID at 2000 steps without conv/forget-gate.
+        1 layer, 12 heads x head_dim=32 -> d_model=384, wd=1e-6, lr=1e-3, bs=128, 2000 steps)
+        on A_5 to verify our DeltaProductBlock learns A_5 in-distribution.
+    - S0-2b (Exploratory): Longer-step compact d=32 diagnostic on A_5 (2000 steps, fixed lr=4e-3
+        for all four models, no_conv, no_forget_gate, 3 seeds: 11, 22, 33) comparing DeltaProduct
+        (n_h=2, 3), 2L PaTH (no_conv), and Exp-Spin(4) to report honestly whether baselines fit
+        ID at 2000 steps without conv/forget-gate.
 """
 
 from __future__ import annotations
