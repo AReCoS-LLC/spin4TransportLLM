@@ -336,11 +336,12 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.7.0 &middot; Patent Pending (U.S. Prov. 64/235,057) &middot; <a href="https://doi.org/10.5281/zenodo.25667836" style="color:inherit;text-decoration:underline;">DOI 10.5281/zenodo.25667836</a> &middot; Surjective Exp-Spin(4) &middot; Multi-Scale LQR&ndash;OBLTR</div>
-        <h1>Control-Theoretic Non-Commutative Spin(4) Attention &amp; Zero-Retraining Orthogonal LLM Wrappers.</h1>
+        <div class="eyebrow">v0.8.3 &middot; Patent Pending (U.S. Prov. 64/235,057) &middot; <a href="https://doi.org/10.5281/zenodo.25667835" style="color:inherit;text-decoration:underline;">DOI 10.5281/zenodo.25667835</a> &middot; Surjective Exp-Spin(4) &middot; Preregistered Evaluation</div>
+        <h1>Surjective Spin(4) Frame-Transport Attention for Formal State Tracking.</h1>
         <p class="hero-sub">
-          <strong>Path A (Deploy Today, Zero Retraining):</strong> Clean closed-vocabulary structured records (<code>248.6 &mu;s</code>) and apply Fisher&ndash;Rao PMPG orthogonal filtering around frozen LLMs &mdash; lifts <code>Qwen2.5-1.5B-Instruct</code> <code>SciQ-150</code> <code>86.67% &rarr; 88.00%</code> (2 more questions right) and <code>TruthfulQA-80</code> <code>26.25% &rarr; 27.50%</code> (1 more), so no accuracy regression on either question set (<code>&minus;96.0%</code> neutral WT2 KL).<br/>
-          <strong>Path B (Model-Training &amp; Frozen-Base Adaptation):</strong> Surjective <code>Exp-Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> (distinct from SE(3) dual quaternions) with Dirac interaction-picture decoupling <code>U<sub>t</sub> = V<sub>t</sub> R<sub>RoPE</sub>(t)</code>, delay-robust multi-timescale LQR&ndash;OBLTR (<code>d &le; 128</code>), strictly isolated sub-subdomain plant banks (no forgetting, by construction), and zero-frame-storage fused GPU SRAM GQA kernels (<code>9.19&times;</code> MHA / <code>8.35&times;</code> GQA faster than our own earlier frame-storing version on NVIDIA L4; full 124M training is still <code>5.3%</code> slower than RoPE).
+          A drop-in positional transport that starts exactly as RoPE and learns non-commutative 4D rotations, <code>Exp-Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code>.<br/>
+          <strong>Confirmed (v0.8.3, preregistered, 20 seeds):</strong> on 2-layer Dyck-3 stack tracking (~41k parameters), Exp-Spin(4) reaches <code>96.68%</code> out-of-distribution vs. <code>85.11%</code> for a tuned PaTH baseline, winning 19 of 20 seeds (exact permutation <code>p = 5.7&times;10<sup>&minus;6</sup></code>).<br/>
+          <strong>Rejected:</strong> the 4-state LQR&ndash;OBLTR control layer &mdash; a matched-parameter 1-pole decay matches or beats it. <strong>Scope:</strong> formal tasks at small scale with reimplemented baselines; no language-modelling claim yet.
         </p>
 
         <!-- Animated Workflow SVG -->
@@ -406,7 +407,7 @@
 
         <div class="cta-row">
           <a class="btn btn-teal" href="#paths">Compare Both Paths</a>
-          <a class="btn btn-primary" href="paper/Spin4ControlLLM_ArXiv_2026.pdf">v0.7.0 arXiv Paper PDF</a>
+          <a class="btn btn-primary" href="paper/Spin4ControlLLM_ArXiv_2026.pdf">v0.8.3 Paper PDF</a>
           <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v070_qwen_and_control_colab.ipynb">Colab v0.7.0 L4 GPU Suite</a>
           <a class="btn btn-outline" href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md">Reproducibility Protocol</a>
           <a class="btn btn-outline" href="#plugin">Free 7-Tool MCP</a>
@@ -431,6 +432,7 @@
           <p class="lead">
             Teams deploying existing pretrained models do <strong>not</strong> need to replace attention weights or retrain. Choose the path that matches your stack.
           </p>
+          <p class="lead"><strong>Evidence status (v0.8.3):</strong> Path B's geometry result is confirmed only on formal Dyck-3 stack tracking at small scale. Path A wrapper results come from small, unpreregistered tests and have not been independently validated; treat them as exploratory.</p>
         </div>
 
         <div class="compare-grid" style="margin-bottom:0;">
@@ -683,38 +685,38 @@
           <div class="section-kicker">Verified Reproducible Benchmarks</div>
           <h2>Measured Results &mdash; Including Honest Scope and Tradeoffs</h2>
           <p class="lead">
-            v0.7.0 figures come from the raw JSONs linked in the first section below. The v0.2.0 figures (Benchmarks 1&ndash;3) match <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json" style="color:var(--blue);font-weight:600;"><code>benchmarks/results/spin4_benchmarks.json</code></a> verbatim (3 random seeds, CPU single-thread, zero oracle, strictly controlled FFN width).
+            The v0.8.3 cards and first drawer are the current, preregistered results (<a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v083_dyck3_20seed_and_sanity.json" style="color:var(--blue);font-weight:600;"><code>v083_dyck3_20seed_and_sanity.json</code></a>, <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v081_part2_fair_baselines_5seed.json" style="color:var(--blue);font-weight:600;"><code>v081_part2_fair_baselines_5seed.json</code></a>). Older drawers are historical and exploratory; their control-layer, Path A and A<sub>5</sub> claims are superseded. Historical v0.7.0 figures come from the raw JSONs linked in the first section below. The v0.2.0 figures (Benchmarks 1&ndash;3) match <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json" style="color:var(--blue);font-weight:600;"><code>benchmarks/results/spin4_benchmarks.json</code></a> verbatim (3 random seeds, CPU single-thread, zero oracle, strictly controlled FFN width).
           </p>
         </div>
 
         <!-- BENCHMARK_CARDS_START -->
         <div class="metric-grid" id="benchMetricCards">
           <div class="metric-card teal">
-            <div class="metric-val">100 / 99.7 / 89.7%</div>
-            <div class="metric-title">Online Non-Solvable A<sub>5</sub> (Exp-Spin4)</div>
-            <div class="metric-cond"><code>10,352</code> params (fewest of 7 models!): <code>100.0%</code> ID, <code>99.7%</code> 2&times;, <code>89.7%</code> 4&times;, <code>54.0%</code> 8&times; OOD (<code>81.1%</code> OOD mean) vs. <code>~20%</code> chance for RoPE, ALiBi, NoPE, our own Mamba-style diagonal SSM (not a released Mamba model) &amp; Abelian.</div>
+            <div class="metric-val">96.68% vs. 85.11%</div>
+            <div class="metric-title">Dyck-3 Tiebreaker vs. Tuned PaTH (v0.8.3)</div>
+            <div class="metric-cond">Preregistered single comparison, 20 new seeds, 500 items/length, both models at an interior LR (<code>1.2e-2</code>): Exp-Spin(4) <code>[94.78, 98.58]</code> vs. PaTH (no conv) <code>[84.01, 86.21]</code> out-of-distribution, 19/20 seeds, paired <code>t = 9.59</code>. 2-layer, ~41k parameters.</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">9.19&times; / 8.35&times; L4</div>
-            <div class="metric-title">Zero-Frame Fused Triton SRAM</div>
-            <div class="metric-cond">Speedup over our own earlier frame-storing version (unfused backward pass), <strong>not over RoPE</strong>. Omits cumulative <code>(U<sub>L</sub>, U<sub>R</sub>)</code> from HBM via <code>U&#772;<sub>t-1</sub> = q<sub>t</sub> U&#772;<sub>t</sub></code>: <code>&minus;55.6%</code> MHA &amp; <code>&minus;47.8%</code> GQA <code>G=7</code> VRAM. 124M sparse runs at <code>1.053&times;</code> RoPE step time (<code>5.3%</code> slower, <code>+1.27%</code> VRAM).</div>
+            <div class="metric-val">Row 3 &rarr; Row 2</div>
+            <div class="metric-title">Preregistered Decision Table</div>
+            <div class="metric-cond">The 5-seed, 53-test v0.8.1 comparison landed in Row 3 (PaTH lead not significant after Holm, <code>p = 0.704</code>); the preregistered 20-seed tiebreaker confirmed Row 2: geometry advantage on Dyck-3, control layer rejected.</div>
           </div>
           <div class="metric-card teal">
-            <div class="metric-val">51.7% vs. 55.0%</div>
-            <div class="metric-title">Isolated Tree vs. Pooled LoRA, 3-Domain Mean</div>
-            <div class="metric-cond">Pooled LoRA has the best average; Seq. LoRA <code>45.0%</code> (<code>Qwen2.5-0.5B</code>, one seed, small test sets). The tree leads on PubMedQA (<code>60.0%</code> vs. Pooled <code>47.5%</code>, Seq. <code>15.0%</code>), does not forget by construction and keeps stock <code>20.09</code> WT2 PPL, but trails the unadapted model on SciQ (<code>60.0%</code> vs. <code>65.0%</code>).</div>
+            <div class="metric-val">100.0% (no controller)</div>
+            <div class="metric-title">Control Layer Falsified (v0.8.1)</div>
+            <div class="metric-cond">On MQAR a matched-parameter 1-pole exponential decay reaches <code>100.0%</code>, matching 1-scale LQR&ndash;OBLTR (<code>99.9%</code>); on noisy-filler Dyck-3 static transport (<code>73.9%</code>) beats every fixed-Riccati controller (<code>63.9&ndash;71.0%</code>).</div>
           </div>
           <div class="metric-card">
-            <div class="metric-val">D3 tie &middot; D2 LoRA leads</div>
-            <div class="metric-title">Pretrained Qwen2.5-0.5B &amp; 1.5B (L4)</div>
-            <div class="metric-cond"><code>Spin(4)-LQR-OBLTR</code> (<code>95.3k</code> p) and LoRA are within seed-to-seed spread at Depth-3 (<code>98.89&plusmn;0.79%</code> vs. <code>97.22&plusmn;3.93%</code>, 3 seeds); LoRA is better at Depth-2 (<code>100.0%</code> vs. <code>77.2&plusmn;21.7%</code>). Path A lifts <code>Qwen2.5-1.5B</code> <code>SciQ-150</code> <code>86.67% &rarr; 88.00%</code> (2 more questions right) with no accuracy regression on either question set.</div>
+            <div class="metric-val">~22% on S<sub>5</sub> swaps</div>
+            <div class="metric-title">Known Boundary: Odd Permutations</div>
+            <div class="metric-cond">Pure SO(4) has determinant +1 and cannot represent odd permutations (<code>21.5&ndash;22.8%</code> out-of-distribution). All baselines are our own PyTorch reimplementations; results cover formal tasks at small scale only.</div>
           </div>
         </div>
         <!-- BENCHMARK_CARDS_END -->
 
         <!-- BENCHMARK_DRAWERS_START -->
-        <details class="tech-drawer" open>
-          <summary>v0.7.0 Flagship Verification &mdash; Surjective A<sub>5</sub>, Multi-Scale Delay d&le;128 &amp; Live NVIDIA L4 Qwen2.5 Suite (Patent Pending 64/235,057)</summary>
+        <details class="tech-drawer">
+          <summary>Historical (exploratory, superseded) &mdash; v0.7.0 Verification &mdash; Surjective A<sub>5</sub>, Multi-Scale Delay d&le;128 &amp; Live NVIDIA L4 Qwen2.5 Suite (Patent Pending 64/235,057)</summary>
           <div class="drawer-body">
             <table>
               <thead>
@@ -1048,7 +1050,7 @@
     <div class="wrap">
       &copy; 2026 Ahmed Hussein &middot;
       <strong>Patent Pending: U.S. Provisional App. No. 64/235,057 (Filed Dec. 26, 2026)</strong> &middot;
-      <a href="https://doi.org/10.5281/zenodo.25667836">DOI 10.5281/zenodo.25667836</a> &middot;
+      <a href="https://doi.org/10.5281/zenodo.25667835">DOI 10.5281/zenodo.25667835</a> &middot;
       <a href="https://arecos.net">AReCoS LLC</a> &middot;
       <a href="mailto:info@arecos.net">info@arecos.net</a> &middot;
       <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/COMMERCIAL_LICENSE.md">Commercial Terms</a> &middot;
