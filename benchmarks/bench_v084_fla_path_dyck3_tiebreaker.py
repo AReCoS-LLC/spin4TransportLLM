@@ -324,13 +324,17 @@ def run_fla_parity_check(
             yr = path_attention_exact(qr, kr, vr, wr, br).transpose(1, 2)  # (B, T, H, dh)
             (yr * g_out.double()).sum().backward()
 
-            # 2) Official FLA kernel: parallel_path_attn (layout B, T, H, dh)
+            # 2) Official FLA kernel: parallel_path_attn (layout B, T, H, dh).
+            # Match fla.layers.path_attn.PaTHAttention.forward: apply L2 normalization
+            # outside parallel_path_attn so both sides differentiate the exact same composite
+            # map w -> PaTH(q, k, v, w / ||w||_2, beta) (tangent-plane projection I - w w^T).
             qf = q0.detach().clone().requires_grad_(True)
             kf = k0.detach().clone().requires_grad_(True)
             vf = v0.detach().clone().requires_grad_(True)
             wf = w0.detach().clone().requires_grad_(True)
             bf = beta0.detach().clone().requires_grad_(True)
-            yf, _ = parallel_path_attn(q=qf, k=kf, v=vf, w=wf, beta=bf)
+            wf_norm = F.normalize(wf, p=2, dim=-1, eps=1e-12)
+            yf, _ = parallel_path_attn(q=qf, k=kf, v=vf, w=wf_norm, beta=bf)
             (yf.float() * g_out).sum().backward()
 
             fwd_max = float((yf.double() - yr).abs().max().item())
