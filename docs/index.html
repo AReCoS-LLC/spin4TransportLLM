@@ -326,6 +326,7 @@
         <a href="#interactive">Path B: Spin(4)</a>
         <a href="#plugin">Free MCP</a>
         <a href="#benchmarks">Evidence</a>
+        <a href="#roadmap">Roadmap</a>
         <a href="#licensing">Licensing</a>
         <a href="paper/">Paper</a>
       </div>
@@ -685,7 +686,7 @@
           <div class="section-kicker">Verified Reproducible Benchmarks</div>
           <h2>Measured Results &mdash; Including Honest Scope and Tradeoffs</h2>
           <p class="lead">
-            The v0.8.3 cards and first drawer are the current, preregistered results (<a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v083_dyck3_20seed_and_sanity.json" style="color:var(--blue);font-weight:600;"><code>v083_dyck3_20seed_and_sanity.json</code></a>, <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v081_part2_fair_baselines_5seed.json" style="color:var(--blue);font-weight:600;"><code>v081_part2_fair_baselines_5seed.json</code></a>). Older drawers are historical and exploratory; their control-layer, Path A and A<sub>5</sub> claims are superseded. Historical v0.7.0 figures come from the raw JSONs linked in the first section below. The v0.2.0 figures (Benchmarks 1&ndash;3) match <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json" style="color:var(--blue);font-weight:600;"><code>benchmarks/results/spin4_benchmarks.json</code></a> verbatim (3 random seeds, CPU single-thread, zero oracle, strictly controlled FFN width).
+            The v0.8.3 cards are the current, preregistered results (<a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v083_dyck3_20seed_and_sanity.json" style="color:var(--blue);font-weight:600;"><code>v083_dyck3_20seed_and_sanity.json</code></a>, <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v081_part2_fair_baselines_5seed.json" style="color:var(--blue);font-weight:600;"><code>v081_part2_fair_baselines_5seed.json</code></a>). Older drawers are historical and exploratory; their control-layer, Path A and A<sub>5</sub> claims are superseded. Historical v0.7.0 figures come from the raw JSONs linked in the first section below. The v0.2.0 figures (Benchmarks 1&ndash;3) match <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json" style="color:var(--blue);font-weight:600;"><code>benchmarks/results/spin4_benchmarks.json</code></a> verbatim (3 random seeds, CPU single-thread, zero oracle, strictly controlled FFN width).
           </p>
         </div>
 
@@ -979,6 +980,28 @@
     </section>
 
     <!-- ENTERPRISE LICENSING (CONTACT US — NO SELF-SERVE CHECKOUT) -->
+    <!-- PROPOSED ARCHITECTURE & ROADMAP (FUTURE DIRECTION) -->
+    <section class="band alt" id="roadmap">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Proposed Future Direction &middot; Not Yet Validated</div>
+          <h2>Proposed Closed-Loop Architecture &amp; Four-Stage Learning Roadmap</h2>
+          <p class="lead">
+            <strong>Scope:</strong> these two figures are design proposals, not results. The only confirmed findings are the v0.8.3 results above (Dyck-3 geometry advantage at small scale; inner LQR&ndash;OBLTR control layer rejected).
+            The proposal keeps lightweight SO(4) transport (optionally with a 1-pole decay) in the fast inner loop and moves verification and memory governance to an outer supervisor. Every stage is gated by go/no-go tests against bulk training, Branch-Train-Merge, LoRA and RAG before any large-scale compute.
+          </p>
+        </div>
+        <figure style="margin:0 0 28px;">
+          <a href="assets/fig6_closed_loop_and_research_map.png"><img src="assets/fig6_closed_loop_and_research_map.png" alt="Proposed two-timescale closed-loop LLM architecture compared with today's open-loop production models and current research directions (future direction, not yet validated)" style="width:100%;height:auto;border:1px solid #D0D5DD;border-radius:6px;background:#FFFFFF;" loading="lazy"/></a>
+          <figcaption class="lead" style="font-size:0.92rem;margin-top:8px;"><strong>Figure 1 &mdash; Proposed architectural positioning (not yet validated at LM scale).</strong> Open-loop production LLMs today (grey), active research directions (amber), and the proposed two-timescale closed-loop stack (blue). <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/paper/fig6_closed_loop_and_research_map.pdf">Vector PDF</a></figcaption>
+        </figure>
+        <figure style="margin:0;">
+          <a href="assets/fig7_staged_learning_roadmap.png"><img src="assets/fig7_staged_learning_roadmap.png" alt="Proposed runtime architecture and gated four-stage continual-learning roadmap (future direction, not yet validated)" style="width:100%;height:auto;border:1px solid #D0D5DD;border-radius:6px;background:#FFFFFF;" loading="lazy"/></a>
+          <figcaption class="lead" style="font-size:0.92rem;margin-top:8px;"><strong>Figure 2 &mdash; Proposed runtime architecture and gated four-stage learning roadmap (not yet validated at LM scale).</strong> Stage 1 orthogonal domain partitioning, Stage 2 locked domain learners, Stage 3 recursive subdomain branching, Stage 4 passive cross-domain assembly, each behind an explicit go/no-go gate. <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/paper/fig7_staged_learning_roadmap.pdf">Vector PDF</a></figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section class="band" id="licensing">
       <div class="wrap">
         <div class="section-head">
