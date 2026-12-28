@@ -1,14 +1,14 @@
-# Spin(4) Transport LLM (`spin4TransportLLM` v0.7.0)
+# Spin(4) Transport LLM (`spin4TransportLLM` v0.8.3)
 
-**Two Independent Geometric LLM Paths — Path A (Zero-Retraining Orthogonal LLM Wrappers & Fisher–Rao PMPG Output Filtering) and Path B (Control-Theoretic Non-Commutative Clifford $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ Paired Unit-Quaternion Attention with Surjective $\mathrm{SU}(2)$ Exponential Mapping, Dirac Interaction-Picture Factorization, Delay-Robust Multi-Timescale LQR–OBLTR Dynamics, Strictly Isolated Sub-Subdomain Plant Banks, and Zero-Frame-Storage Fused GPU SRAM GQA Recompute).**
+**Surjective $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ frame-transport attention for formal state tracking — a drop-in, exactly RoPE-warm-started positional transport, evaluated against reimplemented PaTH, DeltaProduct, Gated/Neg-Eig DeltaNet, RoPE, YaRN and ALiBi under preregistered tests.**
 
 Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@arecos.net`).  
 **Patent Status:** **Patent Pending — U.S. Provisional Application No. 64/235,057 (Filed December 26, 2026, Ahmed Hussein).**
 
 [![Patent Pending](https://img.shields.io/badge/Patent%20Pending-US%20Prov.%2064%2F235%2C057-0F2744.svg)](COMMERCIAL_LICENSE.md)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25667836.svg)](https://doi.org/10.5281/zenodo.25667836)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25667835.svg)](https://doi.org/10.5281/zenodo.25667835)
 [![CI](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml)
-[![v0.7.0 arXiv Paper PDF](https://img.shields.io/badge/v0.7.0%20Paper-Spin4ControlLLM__ArXiv__2026-B42318.svg)](paper/Spin4ControlLLM_ArXiv_2026.pdf)
+[![v0.8.3 Paper PDF](https://img.shields.io/badge/v0.8.3%20Paper-Spin4ControlLLM__ArXiv__2026-B42318.svg)](paper/Spin4ControlLLM_ArXiv_2026.pdf)
 [![Colab v0.7.0 L4 GPU Suite](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v070_qwen_and_control_colab.ipynb)
 [![Dual License: AGPL-3.0 OR Commercial](https://img.shields.io/badge/license-AGPL--3.0%20OR%20Commercial-1F4E9E.svg)](COMMERCIAL_LICENSE.md)
 [![Interactive Studio & Plugin](https://img.shields.io/badge/Live%20Studio-GitHub%20Pages-0F766E.svg)](https://arecos-llc.github.io/spin4TransportLLM/)
@@ -16,7 +16,22 @@ Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@areco
 
 ---
 
-## What's New in v0.7.0 — Control-Theoretic Surjective `Spin(4)` + Live NVIDIA L4 GPU Proof
+## What's New in v0.8.3 — Preregistered Results (Current)
+
+Current paper: **[Surjective Spin(4) Frame-Transport Attention for Formal State Tracking (`paper/Spin4ControlLLM_ArXiv_2026.pdf`)](paper/Spin4ControlLLM_ArXiv_2026.pdf)** · Preregistration: [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md) · Raw JSONs: [`v081_part2_fair_baselines_5seed.json`](benchmarks/results/v081_part2_fair_baselines_5seed.json), [`v083_dyck3_20seed_and_sanity.json`](benchmarks/results/v083_dyck3_20seed_and_sanity.json)
+
+| Finding | Setup | Result (from the raw JSONs) |
+| :--- | :--- | :--- |
+| **1. Dyck-3 vs. tuned baselines (v0.8.1)** | 5 seeds, 9 reimplemented baselines, per-model LR sweep, parameter parity, FLOP matching, 53-test Holm | Preregistered outcome **Row 3**: Exp-Spin(4) `94.7%` vs. PaTH (no conv) `86.8%` — significant before but not after multiplicity correction (`p_Holm,53 = 0.704`). Holm-significant leads over DeltaProduct, Gated DeltaNet, Neg-Eig DeltaNet and RoPE (`p_Holm,53 ≤ 0.015`). |
+| **2. Dyck-3 tiebreaker vs. PaTH (v0.8.3)** | Single preregistered comparison (`m = 1`), 20 new seeds, 500 items/length, wider LR grid (both chose interior `1.2e-2`) | **Row 2 confirmed on 2-layer Dyck-3 (~41k params):** `96.68% [94.78, 98.58]` vs. `85.11% [84.01, 86.21]` out-of-distribution, 19/20 seeds, paired `t = 9.59`, `p = 1.0e-8`, exact permutation `p = 5.7e-6`. |
+| **3. Control layer (v0.8.1)** | Matched-parameter ablation on MQAR and noisy-filler Dyck-3 | **Falsified:** a non-control 1-pole exponential decay reaches `100.0%` on MQAR (matching 1-scale LQR–OBLTR `99.9%`); static transport `73.9%` beats every fixed-Riccati controller (`63.9–71.0%`) on noisy-filler Dyck-3. The 4-state LQR–OBLTR attention scan is retired. |
+| **4. Odd permutations** | $S_5$ swaps | Pure $\mathrm{SO}(4)$ ($\det = +1$) cannot represent odd permutations: `21.5–22.8%` out-of-distribution. |
+
+> **Scope and limitations (v0.8.3):** All baselines are our own PyTorch reimplementations (official `flash-linear-attention` kernels were not used). The confirmed result covers 2-layer formal stack tracking at ~41k parameters and does **not** imply language-modelling superiority. Part 2 $A_5$/$S_5$ baseline comparisons are withdrawn (baselines did not fit in-distribution); v0.8.3 sanity checks found no evidence of an implementation bug. Two secondary deviations from the preregistration are disclosed in [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md).
+
+> **Earlier sections are historical.** The v0.7.0-and-earlier sections below are exploratory results. Their claims about the LQR–OBLTR control layer, the Path A wrappers and "lower hallucination" are superseded or withdrawn; see the table above and the [superseded notice for the earlier preprint](paper/notice/Record3_Superseded_Notice.pdf).
+
+## Historical: v0.7.0 — Control-Theoretic Surjective `Spin(4)` + Live NVIDIA L4 GPU (Exploratory, Superseded)
 
 Full paper: **[Control-Theoretic Non-Commutative Geometric Attention (`paper/Spin4ControlLLM_ArXiv_2026.pdf`)](paper/Spin4ControlLLM_ArXiv_2026.pdf)** · Raw JSONs: [`v070_phase2_a5_exp_spin4_benchmarks.json`](benchmarks/results/v070_phase2_a5_exp_spin4_benchmarks.json), [`gpu_v070_qwen_and_control_results.json`](benchmarks/results/gpu_v070_qwen_and_control_results.json), [`gpu_v070_phase2_qwen_tree_and_longctx.json`](benchmarks/results/gpu_v070_phase2_qwen_tree_and_longctx.json), [`gpu_v070_pathA_qwen25_1p5b_instruct.json`](benchmarks/results/gpu_v070_pathA_qwen25_1p5b_instruct.json).
 
@@ -335,16 +350,16 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
 
 ## Cite the Papers
 
-- **Current Paper (`v0.8.3`):** [Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations](paper/Spin4ControlLLM_ArXiv_2026.pdf) — **DOI: [10.5281/zenodo.25667836](https://doi.org/10.5281/zenodo.25667836)** (*Patent Pending: U.S. Provisional Application No. 64/235,057, Filed December 26, 2026, Ahmed Hussein*). *(The earlier Dec 24, 2026 companion preprint, DOI `10.5281/zenodo.25616980`, is superseded; see [`paper/notice/Record3_Superseded_Notice.pdf`](paper/notice/Record3_Superseded_Notice.pdf).)*
+- **Current Paper (`v0.8.3`):** [Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations](paper/Spin4ControlLLM_ArXiv_2026.pdf) — **DOI: [10.5281/zenodo.25667835](https://doi.org/10.5281/zenodo.25667835)** (*Patent Pending: U.S. Provisional Application No. 64/235,057, Filed December 26, 2026, Ahmed Hussein*). *(The earlier Dec 24, 2026 companion preprint, DOI `10.5281/zenodo.25616980`, is superseded; see [`paper/notice/Record3_Superseded_Notice.pdf`](paper/notice/Record3_Superseded_Notice.pdf).)*
 
 ```bibtex
 @misc{hussein2026spin4control,
   author    = {Hussein, Ahmed},
-  title     = {{Control-Theoretic Non-Commutative Geometric Attention: Surjective Spin(4) Frame Transport, Delay-Robust Multi-Timescale LQR--OBLTR Dynamics, and Strictly Isolated Sub-Subdomain Plant Banks}},
+  title     = {{Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations}},
   year      = {2026},
   month     = dec,
-  doi       = {10.5281/zenodo.25667836},
-  url       = {https://doi.org/10.5281/zenodo.25667836},
+  doi       = {10.5281/zenodo.25667835},
+  url       = {https://doi.org/10.5281/zenodo.25667835},
   note      = {Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
 }
 ```
