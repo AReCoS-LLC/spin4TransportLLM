@@ -96,7 +96,7 @@ ax.axhline(20.0, color="#991B1B", linestyle=":", linewidth=0.9, label="Chance (2
 ax.set_xticks(xb)
 ax.set_xticklabels([lbl for _, lbl, _ in items_b], rotation=38, ha="right", fontsize=6.7)
 ax.set_ylim(0, 108)
-ax.set_title("(b) 2L A5 Permutations (Equal FLOPs)", fontsize=8.4, fontweight="bold", color="#14212A", pad=6)
+ax.set_title("(b) 2L A5 (Baselines Failed ID Fit — Invalid)", fontsize=8.0, fontweight="bold", color="#991B1B", pad=6)
 ax.legend(loc="upper right", fontsize=6.8, frameon=True, facecolor="white")
 
 # ---------------------------------------------------------------------------

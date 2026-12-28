@@ -249,21 +249,34 @@ def paired_seed_test(
         p_t = _student_t_two_sided_p(abs(t_stat), m - 1)
 
     t_half = _t_crit_95(m - 1) * sem_diff
-    # Exact sign-flip permutation p-value (two-sided)
-    obs = abs(mean_diff)
-    if m <= 12:
-        ge_count = 0
-        total = 1 << m
-        for signs in itertools.product((-1.0, 1.0), repeat=m):
-            m_perm = abs(float(np.dot(diff, signs)) / float(m))
-            if m_perm >= obs - 1e-12:
-                ge_count += 1
-        p_perm = float(ge_count) / float(total)
+    # Exact two-sided paired sign-flip permutation p-value over all 2^m sign vectors.
+    # For m <= 24, meet-in-the-middle splitting evaluates all 2^m sums exactly in O(2^(m/2) log 2^(m/2)).
+    obs_sum = abs(float(np.sum(diff)))
+    if obs_sum <= 1e-12:
+        p_perm = 1.0
+    elif m <= 24:
+        m1 = m // 2
+        m2 = m - m1
+
+        def _half_sums(vec: np.ndarray) -> np.ndarray:
+            sums = np.array([0.0], dtype=np.float64)
+            for v in vec:
+                sums = np.concatenate((sums - v, sums + v))
+            return sums
+
+        s1 = _half_sums(diff[:m1])
+        s2 = np.sort(_half_sums(diff[m1:]))
+        thresh = obs_sum - 1e-12
+        # Since thresh > 0, (b >= thresh - a) and (b <= -thresh - a) are disjoint
+        count_hi = s2.size - np.searchsorted(s2, thresh - s1, side="left")
+        count_lo = np.searchsorted(s2, -thresh - s1, side="right")
+        ge_count = int(np.sum(count_hi + count_lo))
+        p_perm = float(ge_count) / float(1 << m)
     else:
         rng = np.random.default_rng(20261227)
-        signs = rng.choice((-1.0, 1.0), size=(20000, m))
-        m_perm = np.abs(signs @ diff) / float(m)
-        p_perm = float(np.mean(m_perm >= obs - 1e-12))
+        signs = rng.choice((-1.0, 1.0), size=(50000, m))
+        m_perm = np.abs(signs @ diff)
+        p_perm = float(np.mean(m_perm >= obs_sum - 1e-12))
 
     return {
         "n_seeds": m,
