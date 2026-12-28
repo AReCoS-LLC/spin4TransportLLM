@@ -1,27 +1,48 @@
-# Handoff: Phase 0–2 Scientific Audit & Part 1 P0 Fixes (`v0.8.0` -> `v0.8.1` Part 2 Prep)
+# Handoff: Part 2 (`v0.8.1`) Confirmatory Fair-Baseline Rerun + Exploratory `v0.8.2` Complete
 
-- **Branch:** `feat/v080-path-deltanet-statetracking` (LOCAL ONLY — nothing pushed)
-- **Verified Clean Commit of v0.8.0 GATE 1 Runs:** `a9384ebc38026f28b9384eef25d444806abf170f` (`git_dirty = False`, NVIDIA L4 GPU)
+- **Branch:** `feat/v080-path-deltanet-statetracking` (LOCAL ONLY — NOTHING pushed; `README.md` and `docs/index.html` untouched pending second independent review and owner approval)
+- **Verified Clean Commit of Part 2 (`v0.8.1`) & `v0.8.2` Runs:** `317459aa7c3eef45910a4bb22ab8f23a64caa8b1` (`git_dirty = False`, NVIDIA L4 GPU)
 - **Last Updated:** 2026-12-27
 
-## Independent Audit Status (`v0.8.0`): `CHANGES_REQUESTED` -> Part 1 P0 Fixes Applied, Part 2 Fair-Baseline Rerun Next
+## 1. Part 2 (`v0.8.1`) Confirmatory Results (`3.48 hrs` L4 GPU — `benchmarks/results/v081_part2_fair_baselines_5seed.json`)
 
-All 11 pre-registered `v0.8.0` benchmarks completed on NVIDIA L4 GPU (`5` seeds `11, 22, 33, 44, 55`, strict parameter parity, verified clean-git provenance):
-- `benchmarks/results/v080_standard_state_tracking_5seed.json` (`4,588.3s`)
-- `benchmarks/results/v080_gate1_control_and_extrap.json` (`3,898.8s`)
+Every model ran a per-model validation LR sweep `{1e-3, 2e-3, 4e-3, 8e-3}` on a disjoint held-out ID split (`seed=999`), followed by 5 confirmatory seeds `(11, 22, 33, 44, 55)`, strict parameter parity, FLOP-matched equal compute, clipped `[0, 100]` 95% Student-$t$ CIs, and global 53-test Holm–Bonferroni multiplicity correction.
 
-### Calibrated Findings (All 9 P0 Audit Fixes Applied)
-1. **Strongest Genuine Equal-Step Result — 2-Layer Dyck-3 Stack-Top (`450` steps):** All models fit in-distribution (`~100%`), and `Exp-Spin(4)` leads OOD at **`96.7% [94.5, 98.9]`** (`D6 = 94.4%`) vs. `PaTH` `90.2% [89.4, 91.0]`, `YaRN-RoPE` `84.6% [82.5, 86.6]`, `ALiBi` `80.6%`, `Gated DeltaNet` `79.0%`, `Neg-Eig DeltaNet` `78.7%`, `RoPE` `77.3%`, `Diag-SSM` `68.9%`.
-2. **Equal-Wall-Clock Reference PyTorch Check (6 Models Only):** Across the six tested models (`RoPE`, `ALiBi`, `Neg-Eig DeltaNet`, `Gated DeltaNet`, `PaTH`, `Exp-Spin(4)`; `YaRN-RoPE`, positive `DeltaNet`, and `Diag-SSM` were not run there), `Exp-Spin(4)` leads on 2-layer Dyck-3 (`94.3% [89.3, 99.3]` vs. `PaTH 85.9% [83.3, 88.4]`, `ALiBi 81.1%`, `RoPE 79.5%`, `Neg-Eig DeltaNet 69.4%`, `Gated DeltaNet 66.0%`) and 1-layer $A_5$ (`84.1% [79.3, 88.8]` vs. `18.7%–20.1%`). Timings reflect sequential Python loops for `PaTH`/`DeltaNet` vs. parallel scan + SDPA for `Spin(4)`.
-3. **1-Layer $A_5$ Structural Caveat:** Single-reflection baselines (`PaTH`, `DeltaNet`) apply one Householder reflection per token while every $A_5$ generator requires `>= 2` (Cartan–Dieudonné), so they fail even at training length `L12` (`~20%`). Fair architecture comparison requires `DeltaProduct` (`n_h = 2, 3`) or 2-layer baselines (Part 2).
-4. **Equal-Step 1-Layer Mod-5 ($\mathbb{Z}_5$) & Failed Prediction H2b:** Pre-registered H2b **failed**. `Exp-Spin(4)` did not solve Parity OOD (`74.9% [50.4, 99.5]` vs. `Neg-Eig DeltaNet 83.0% [70.7, 95.4]`, `PaTH 80.1% [63.0, 97.1]`) and on equal-step Mod-5 (`38.6% [32.0, 45.3]` OOD mean) its per-length accuracy is `L12 ID: 100.0%`, `L24 2x: 83.3%`, `L48 4x: 34.1%`, collapsing to chance at `L96 8x: 18.3%` and `L192 16x: 18.8%`.
-5. **MQAR Caveat:** Static `spin4_exp_zc` fails even in-distribution (`36.5% [34.0, 39.0]` at `F12`, `32.3% [31.0, 33.6]` OOD); an added `64`-parameter Multi-Scale LQR-OBLTR component rescues this failing variant to `99.7% [99.1, 100.0]`. Attributing this specifically to closed-loop control requires Part 2's 5-variant matched-parameter ablation (including a non-control learned per-head decay baseline).
-6. **Pre-Registered Hypothesis H3 — Not Supported / Partly Falsified:** On D1 delayed-cue override, Spearman `rho = +0.8286` has exact permutation `p = 0.0583` (`> 0.05`, not significant); best config `c4` (`DM = 6.81`, `25.4% [22.7, 28.0]`) beats aggressive `c1` (`20.4% [18.8, 22.0]`) but overlaps static `spin4_exp_zc` (`20.7% [17.6, 23.8]`); and the pre-registered noisy-filler test was never run.
-7. **Honest Losses ($\det = -1$ Odd Swaps):** 1-layer $S_5$ swaps (`Neg-Eig DeltaNet 93.8%`, `Gated DeltaNet 88.0%`, `PaTH 82.0%` vs. `Exp-Spin(4) 23.8%`) and D1 Delayed-Cue Override (`PaTH 90.7% [74.2, 100.0]` vs. `Spin(4) 20.7%–24.1%`).
-8. **Ablations (Dyck-3 Stack-Top):** All rank (`r=4: 97.5% [96.0, 99.1]`, `r=8: 97.8% [94.7, 100.0]`, `r=16: 93.6% [87.4, 99.8]`) and hybrid-fraction (`0.33: 89.4% [83.3, 95.4]`, `0.67: 93.9% [85.8, 100.0]`, `1.00: 95.2% [90.4, 99.9]`) 95% CIs overlap — no ordering is claimed.
-9. **Parked Future Spec (`docs/STAGED_BLOCK_ASSEMBLY_SPEC.md`) — Do NOT Build Yet:** Recorded audit caveats for future work: (a) smooth `M = R(I - beta w w^T)` is non-orthogonal for `beta not in {0, 2}` and singular at `beta = 1`; (b) SVD scan saving is `N_gen / (r * scales)` (not `N_gen / r`) when each head uses a different `dt`; (c) Lyapunov bounds apply to a linear state, not nonlinear LM knowledge interference.
+### Key Verified Results
+1. **`P2.1` 2-Layer Dyck-3 Stack-Top (All 10 Models 100.0% ID; Equal-Step & Equal-FLOP):**
+   - `Exp-Spin(4)` (`41,232` p, `lr=8e-3`): **`94.7% [89.1, 100.0]`** (`D6 = 91.8%`) — beats ALL 9 tuned baselines with non-overlapping 95% CIs at both equal steps and equal FLOPs:
+     - `PaTH (no conv)`: `86.8% [84.9, 88.7]` (`+7.9 pp`, `4/5` wins, `p_raw=0.0393`, `p_holm_dyck=0.0393`, `p_holm_53=0.7041`)
+     - `PaTH (FLA conv k=3)`: `81.9% [79.6, 84.2]` (`+12.8 pp`, `5/5`, `p_raw=0.0041`, `p_holm_53=0.0896`)
+     - `YaRN-RoPE (train_max_len=16)`: `81.3% [77.5, 85.1]` (`+13.4 pp`, `5/5`, `p_raw=0.0032`, `p_holm_53=0.0768`)
+     - `ALiBi`: `78.7% [77.9, 79.6]` (`+16.0 pp`, `5/5`, `p_raw=0.0021`, `p_holm_53=0.0549`)
+     - `RoPE`: `74.0% [70.7, 77.4]` (`+20.7 pp`, `5/5`, `p_holm_53=0.0133`)
+     - `Gated DeltaNet (paper, beta in (0,1), Mamba2 alpha, conv=4)`: `69.7% [67.6, 71.8]` (`+25.0 pp`, `5/5`, `p_holm_53=0.0143`)
+     - `DeltaProduct (n_h=2, conv=4)`: `68.8% [67.0, 70.6]` (`+25.9 pp`, `5/5`, `p_holm_53=0.0122`)
+     - `DeltaProduct (n_h=3, conv=4)`: `68.5% [66.2, 70.8]` (`+26.2 pp`, `5/5`, `p_holm_53=0.0015`)
+     - `Neg-Eig DeltaNet (conv=4)`: `65.7% [59.5, 72.0]` (`+29.0 pp`, `5/5`, `p_holm_53=0.0122`)
+2. **`P2.2` & `P2.3` Fair 1L `DeltaProduct` + 2L $A_5$ / $S_5$:**
+   - **1L $A_5$ (`600` st):** `Exp-Spin(4)` `78.0% [72.0, 84.1]` (`100%` ID) vs. `DeltaProduct (n_h=2,3)` `20.9% / 19.6%` (`p_holm_53 < 0.0005`).
+   - **2L $A_5$ (`550` st & Equal-FLOP):** `Exp-Spin(4)` **`85.3% [79.0, 91.6]`** (`100%` ID) vs. all 7 tuned 2L baselines (`PaTH`, `DeltaProduct h2/h3`, `Gated/Neg-Eig DeltaNet`, `RoPE`, `ALiBi`) near `19–21.5%` chance (`p_holm_53 <= 0.0006`; note baselines did not converge ID within 550 steps).
+   - **$S_5$ Odd Swaps ($\det=-1$):** Pure `SO(4)` `Exp-Spin(4)` fails OOD (`22.8%` 1L, `21.5%` 2L). **Important finding:** Enabling FLA `short_conv` ($k=3,4$) degraded Householder baselines on exact group homomorphisms (`Neg-Eig DeltaNet` dropped `93.8% -> 21.0%` on $S_5$; `PaTH` dropped `86.8% -> 81.9%` on Dyck-3).
+3. **`P2.4` MQAR 5-Variant Matched-Parameter Controller Ablation — CONTROL LAYER FALSIFIED:**
+   - **`spin4_exp_decay_zc` (NON-control 1-pole EMA, exact `+64p`):** **`100.0% [99.9, 100.0]`** (`5/5` seeds ~100%)
+   - `spin4_lqr_obltr_zc` (1-scale LQR-OBLTR, `+64p`): `99.9% [99.8, 100.0]`
+   - `spin4_pid_zc` (PID, `+40p`): `99.9% [99.9, 100.0]`
+   - `spin4_ms_obltr_zc` (Multi-scale OBLTR, `+64p`, `lr=8e-3`): `86.7% [74.2, 99.3]` (`0/5` wins vs. 1-pole EMA)
+   - `spin4_exp_zc` (static): `33.4% [30.2, 36.7]`
+   - External baselines: `ALiBi 100.0%`, `PaTH 99.7%`, `Neg-Eig DN 99.7%`, `Gated DN 90.7%`, `RoPE 86.5%`, `YaRN 72.1%`, `DeltaProduct h2/h3 66.7% / 45.7%`.
+4. **`P2.5` H3 Retest (8 Fixed-Riccati Configs):**
+   - **MQAR:** Significant positive correlation within LQR family (Spearman `rho=+0.7619`, exact `p=0.0368`, Pearson `r=+0.8944`; `34.2% -> 92.5%`), yet still below non-control 1-pole EMA (`100.0%`).
+   - **Noisy-Filler Dyck-3:** **Falsified** (`rho=-0.3810`, `p=0.360`). Plain static `spin4_exp_zc` (`73.9% [65.2, 82.7]`) beat all 8 Riccati configs (`63.9%–71.0%`) and 1-pole EMA (`58.5%`).
+5. **`P2.6` Locked Part 4 Decision Table Outcome:**
+   - Literal automated 53-test global Holm script output: **`ROW_3_NO_ADVANTAGE_STOP`** (because `PaTH no-conv` `p_raw=0.0393` adjusts to `p_holm_53=0.7041`, and MQAR control ablation failed).
+   - Nuanced engineering read (both reported transparently in paper): `SO(4)` geometry beats `DeltaProduct (h2/h3)`, faithful `Gated DeltaNet`, `Neg-Eig DeltaNet`, and `RoPE` with global `p_holm_53 <= 0.014` on Dyck-3 and `<= 0.0006` on 2L $A_5$, and beats `PaTH` with non-overlapping CIs & within-task Holm `p < 0.04` (sits at the **Row 2 / Row 3 boundary**). **Heavy 4-state Riccati LQR-OBLTR attention control is cleanly rejected** — stop investing in fusing the `4x4` LQR-OBLTR scan.
 
-## Next Step (Part 2 Decisive Fair-Baseline Rerun)
-1. Pre-register Part 2 in `docs/PREREGISTRATION.md` (with the 3-row Part 4 Decision Table) and commit **before** running anything.
-2. Implement `DeltaProduct` (`n_h = 2, 3`), 2-layer param-matched baselines, per-model LR sweep `{1e-3, 2e-3, 4e-3, 8e-3}` on held-out validation, faithful `Gated DeltaNet` (`beta in (0,1)`, Mamba2-style `alpha = exp(-exp(A_log) * softplus(a_proj + dt_bias))`), verified FLA short conv1d (`k=3` on PaTH `w`, `k=4` on DeltaNet/GatedDN/DeltaProduct `q,k,v`), exact `YaRN` `train_max_len`, FLA Triton or FLOP-matched equal compute, 5-variant matched-param MQAR controller ablation (including `+64`-param non-control learned per-head exponential decay), H3 retest on MQAR/Dyck-3 (`>= 8` configs) + noisy-filler test, and paired per-seed tests with Holm–Bonferroni correction + clipped `[0, 100]` CIs.
-3. Run on free Colab Pro+ NVIDIA L4 GPU (`$0` paid spend), apply the Part 4 Decision Table honestly, finish Part 5 paper tone cleanup, and deliver rebuilt local PDF for a second independent review.
+## 2. Separate Exploratory `v0.8.2` Pilot (`benchmarks/results/v082_o4_so5_and_staged_pilot_5seed.json`, `15.2 min` L4 GPU)
+- **S1 Isometric `O(4)->SO(5)` Lift:** Exact FP64 orthogonality (`5.22e-15`), `55.2%` on 1L $A_5$ (behind `Exp-Spin(4)` `84.2%`) and `20.4%` on 1L $S_5$ (did not converge in 550 steps — honest negative result on `SO(5)` optimization ease).
+- **S2-A Four-Stage Orthogonal Passive Block Assembly (`K=4` linear dynamical domains, `6` bridges):** Verified exact global Lyapunov stability (`lyap_err=3.52e-06`, `max_re_eig=-0.1993 < 0`), `99.5%` single-domain $R^2$, **exact `0.00%` forgetting** (vs. `96.29%` forgetting for sequential MLP), and **`65.0% [62.8, 67.1]` cross-domain $R^2$** vs. `1.5% [0.0, 3.5]` without off-diagonal blocks (`+63.5 pp`; note ground truth is linear passive state-space, so this is a clean dynamical proof-of-concept rather than a nonlinear LM text benchmark).
+- **S2-B Surgical Belief Revision (256D feature bank):** `kalman_mirror_nis` achieved `91.2% [83.8, 98.6]` revised accuracy (vs. `45.2%` sequential GD) and `53.2%` 1-shot noise immunity (vs. `43.6%`), with `56.0%` vs. `64.0%` retained accuracy.
+
+## 3. Rebuilt Local PDF Ready for Second Independent Review
+- `paper/Spin4ControlLLM_ArXiv_2026.pdf` (14 pages, `875,196 bytes`, **0 Overfull warnings, 0 undefined citations**, synced locally to `docs/paper/Spin4ControlLLM_ArXiv_2026.pdf`, all Part 5 tone revisions applied: narrowed title, exploratory `v0.7.0` moved to Appendix A, Taha–Hertz/PMPG moved to Appendix B, `"breakthrough"` figure renamed to `fig2_delay_and_a5_exploratory.pdf`, zero `"Ours, Fewest Params"` / `"fighter aircraft"` / `"extraordinary fluency"` / `"four barriers"`).
+- **Still NOT pushed publicly** and `README.md` / `docs/index.html` untouched pending second review and explicit owner approval.
