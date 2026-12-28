@@ -273,20 +273,15 @@ def run_fla_parity_check(
     dev: torch.device,
     *,
     seq_lens: Sequence[int] = (16, 32, 48, 64),
-    kernel_dtype: torch.dtype = torch.bfloat16,
+    kernel_dtype: Optional[torch.dtype] = None,
 ) -> Dict[str, Any]:
     """Compare our PyTorch `path_attention_exact` & `PaTHAttentionBlock` against official FLA
     `parallel_path_attn` & `PaTHAttention` on fixed random inputs (forward + backward).
 
-    Mathematical tolerance justification:
-      - FLA's `ParallelPATHAttentionFunction.forward` casts inter-chunk Householder factors to
-        FP16 (`w_fp16 = w.to(torch.float16)`, `w2_fp16 = w2.to(torch.float16)`, unit roundoff
-        `2^-10 ~= 9.77e-4`) and evaluates Triton Tensor Core matmuls in `q.dtype` (`bf16`/`fp16`).
-      - Therefore, comparing against our FP64/FP32 exact reference under `bf16` / `fp16` kernel
-        execution has expected forward error <= 2.0e-2 (bf16: unit roundoff 2^-7 = 7.8e-3) or
-        <= 5.0e-3 (fp16: unit roundoff 2^-10 = 9.8e-4), and backward grad error <= 5.0e-2 (bf16)
-        or <= 1.5e-2 (fp16). We run BOTH `fp16` (tighter mantissa) and `bf16` (training dtype)
-        and abort immediately if tolerances are exceeded.
+    Tolerances match docs/PREREGISTRATION_STEP_A_FLA_PATH.md Section 2 verbatim:
+      - float16:  fwd_abs <= 5.0e-3, fwd_rel <= 5.0e-3, bwd_abs <= 1.5e-2 (eps_fp16 = 2^-10)
+      - bfloat16: fwd_abs <= 2.0e-2, fwd_rel <= 1.5e-2, bwd_abs <= 5.0e-2 (eps_bf16 = 2^-7, only if GPU supports BF16)
+      - block weight copy (T=48): abs <= 1.0e-2 (fp16) / 2.5e-2 (bf16), rel <= 1.5e-2
     """
     require_official_fla()
     from fla.ops.path_attn.parallel import parallel_path_attn  # type: ignore
@@ -294,14 +289,21 @@ def run_fla_parity_check(
     if dev.type != "cuda":
         raise RuntimeError("FLA Triton parity check requires a CUDA device")
 
+    bf16_ok = bool(torch.cuda.is_bf16_supported())
+    if kernel_dtype is None:
+        kernel_dtype = torch.bfloat16 if bf16_ok else torch.float16
+
     torch.manual_seed(20260804)
     B, H, dh = 2, STEP_A_N_HEADS, STEP_A_D_MODEL // STEP_A_N_HEADS  # 2, 3, 16
-    results: Dict[str, Any] = {"device": str(dev), "tests": {}, "all_passed": True}
+    results: Dict[str, Any] = {"device": str(dev), "bf16_supported": bf16_ok, "tests": {}, "all_passed": True}
 
-    for dt_name, dt, fwd_tol, bwd_tol in [
-        ("float16", torch.float16, 5e-3, 2e-2),
-        ("bfloat16", torch.bfloat16, 2.5e-2, 6e-2),
-    ]:
+    dtype_specs: List[Tuple[str, torch.dtype, float, float, float]] = [
+        ("float16", torch.float16, 5.0e-3, 5.0e-3, 1.5e-2),
+    ]
+    if bf16_ok:
+        dtype_specs.append(("bfloat16", torch.bfloat16, 2.0e-2, 1.5e-2, 5.0e-2))
+
+    for dt_name, dt, fwd_tol, rel_tol, bwd_tol in dtype_specs:
         per_len: Dict[str, Any] = {}
         for T in seq_lens:
             # Generate fixed random inputs in FP64 -> cast cleanly so both kernels see identical values
@@ -341,7 +343,7 @@ def run_fla_parity_check(
                 "dbeta": float((bf.grad.double() - br.grad.squeeze(-1).transpose(1, 2)).abs().max().item()),
             }
             max_bwd = max(grad_diffs.values())
-            passed = bool(fwd_max <= fwd_tol and max_bwd <= bwd_tol)
+            passed = bool(fwd_max <= fwd_tol and fwd_rel <= rel_tol and max_bwd <= bwd_tol)
             if not passed:
                 results["all_passed"] = False
             per_len[f"T{T}"] = {
@@ -349,6 +351,7 @@ def run_fla_parity_check(
                 "fwd_rel_l2_err": round(fwd_rel, 6),
                 "bwd_max_abs_err_by_tensor": {k: round(v, 6) for k, v in grad_diffs.items()},
                 "fwd_tol": fwd_tol,
+                "rel_tol": rel_tol,
                 "bwd_tol": bwd_tol,
                 "passed": passed,
             }
@@ -360,10 +363,9 @@ def run_fla_parity_check(
     fla_blk = FLAPaTHTransformerBlock(STEP_A_D_MODEL, STEP_A_N_HEADS, d_ff=STEP_A_DFF["fla_path_noconv"], use_w_shortconv=False).to(dev)
     with torch.no_grad():
         fla_blk.ln1.load_state_dict(ref_blk.ln1.state_dict())
-        q_w, k_w, v_w = ref_blk.qkv.weight.chunk(3, dim=0)
-        fla_blk.attn.q_proj.weight.copy_(q_w)
-        fla_blk.attn.k_proj.weight.copy_(k_w)
-        fla_blk.attn.v_proj.weight.copy_(v_w)
+        fla_blk.attn.q_proj.weight.copy_(ref_blk.q_proj.weight)
+        fla_blk.attn.k_proj.weight.copy_(ref_blk.k_proj.weight)
+        fla_blk.attn.v_proj.weight.copy_(ref_blk.v_proj.weight)
         fla_blk.attn.w_proj.weight.copy_(ref_blk.w_proj.weight)
         fla_blk.attn.bt_proj.weight.copy_(ref_blk.beta_proj.weight)
         fla_blk.attn.bt_proj.bias.copy_(ref_blk.beta_proj.bias)
@@ -378,8 +380,9 @@ def run_fla_parity_check(
             y_fla_blk = fla_blk(x_in)
     blk_max = float((y_fla_blk.float() - y_ref_blk.float()).abs().max().item())
     blk_rel = float((y_fla_blk.float() - y_ref_blk.float()).norm().item() / max(y_ref_blk.float().norm().item(), 1e-12))
-    blk_tol = 3.0e-2 if kernel_dtype == torch.bfloat16 else 1.0e-2
-    blk_pass = bool(blk_max <= blk_tol)
+    blk_tol = 2.5e-2 if kernel_dtype == torch.bfloat16 else 1.0e-2
+    blk_rel_tol = 1.5e-2
+    blk_pass = bool(blk_max <= blk_tol and blk_rel <= blk_rel_tol)
     if not blk_pass:
         results["all_passed"] = False
     results["block_weight_copy_T48"] = {
@@ -387,6 +390,7 @@ def run_fla_parity_check(
         "max_abs_err": round(blk_max, 6),
         "rel_l2_err": round(blk_rel, 6),
         "tol": blk_tol,
+        "rel_tol": blk_rel_tol,
         "passed": blk_pass,
     }
     if not results["all_passed"]:
@@ -461,14 +465,13 @@ def run_step_a_tiebreaker(
         require_clean_git=require_clean_git,
         config={"step": "step_a_fla_path_dyck3", "seeds": list(seeds), "steps": steps, "eval_n": eval_n, "lr_grid": list(lr_grid)},
     )
-    parity = run_fla_parity_check(dev)
+    amp_dtype = torch.bfloat16 if (dev.type == "cuda" and torch.cuda.is_bf16_supported()) else torch.float16
+    parity = run_fla_parity_check(dev, kernel_dtype=amp_dtype)
 
     variants = ("spin4_exp", "fla_path_noconv", "fla_path_conv")
     param_counts = {v: StepADyck3LM(v).param_count() for v in variants}
     assert param_counts["fla_path_noconv"] >= param_counts["spin4_exp"], "Parameter parity violated"
     assert param_counts["fla_path_conv"] >= param_counts["spin4_exp"], "Parameter parity violated"
-
-    amp_dtype = torch.bfloat16 if (dev.type == "cuda" and torch.cuda.is_bf16_supported()) else torch.float16
 
     # Disjoint held-out validation split (ID D3 L16 ONLY, seed 999901 — identical to v0.8.3)
     val_rng = random.Random(999901)
@@ -505,8 +508,10 @@ def run_step_a_tiebreaker(
         _set_seed(seed)
         mdl = StepADyck3LM(variant).to(dev)
         opt = torch.optim.AdamW(build_zero_wd_param_groups(mdl, lr=lr, weight_decay=0.01))
-        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps)
-        rng = random.Random(seed * 10007 + 19)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=lr * 0.05)
+        use_scaler = bool(dev.type == "cuda" and amp_dtype == torch.float16)
+        scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
+        rng = random.Random(50000 + seed)
         mdl.train()
         for st in range(1, steps + 1):
             bx, by = _sample_train(rng, st)
@@ -514,9 +519,16 @@ def run_step_a_tiebreaker(
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=(dev.type == "cuda")):
                 logits = mdl(bx)
                 loss = F.cross_entropy(logits.reshape(-1, 4), by.reshape(-1), ignore_index=-100)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
-            opt.step()
+            if use_scaler:
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
+                scaler.step(opt)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(mdl.parameters(), 1.0)
+                opt.step()
             sched.step()
         _sync(dev)
         return mdl

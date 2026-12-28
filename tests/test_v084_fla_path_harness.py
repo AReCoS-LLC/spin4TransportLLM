@@ -41,6 +41,15 @@ class TestV084StepAFlAPaTHHarness(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 require_official_fla()
 
+    def test_reference_path_block_weight_layout_matches_fla_copy(self) -> None:
+        from baselines_frontier import PaTHAttentionBlock
+
+        ref_blk = PaTHAttentionBlock(STEP_A_D_MODEL, STEP_A_N_HEADS, d_ff=87, use_short_conv=False)
+        for attr in ("q_proj", "k_proj", "v_proj", "w_proj", "out_proj"):
+            self.assertEqual(tuple(getattr(ref_blk, attr).weight.shape), (STEP_A_D_MODEL, STEP_A_D_MODEL))
+        self.assertEqual(tuple(ref_blk.beta_proj.weight.shape), (STEP_A_N_HEADS, STEP_A_D_MODEL))
+        self.assertEqual(tuple(ref_blk.beta_proj.bias.shape), (STEP_A_N_HEADS,))
+
     def test_decision_table_confirm_attenuated_reversed(self) -> None:
         # CONFIRM: Spin4 > FLA-PaTH with p_t < 0.05, p_perm < 0.05, paired CI > 0
         s4_hi = [96.0 + (i % 3) * 0.4 for i in range(20)]
