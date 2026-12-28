@@ -350,7 +350,7 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
 
 ## Cite the Papers
 
-- **Current Paper (`v0.8.3`):** [Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations](paper/Spin4ControlLLM_ArXiv_2026.pdf) — **DOI: [10.5281/zenodo.25667835](https://doi.org/10.5281/zenodo.25667835)** (*Patent Pending: U.S. Provisional Application No. 64/235,057, Filed December 26, 2026, Ahmed Hussein*). *(The earlier Dec 24, 2026 companion preprint, DOI `10.5281/zenodo.25616980`, is superseded; see [`paper/notice/Record3_Superseded_Notice.pdf`](paper/notice/Record3_Superseded_Notice.pdf).)*
+- **Current Paper (`v0.8.3`):** [Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations](paper/Spin4ControlLLM_ArXiv_2026.pdf) — **Concept DOI (all versions): [10.5281/zenodo.25667835](https://doi.org/10.5281/zenodo.25667835)** · **This Version (`v0.8.3` / v2) DOI: [10.5281/zenodo.25703677](https://doi.org/10.5281/zenodo.25703677)** (*Patent Pending: U.S. Provisional Application No. 64/235,057, Filed December 26, 2026, Ahmed Hussein*). *(The earlier Dec 24, 2026 companion preprint, DOI `10.5281/zenodo.25616980`, is superseded; see [`paper/notice/Record3_Superseded_Notice.pdf`](paper/notice/Record3_Superseded_Notice.pdf).)*
 
 ```bibtex
 @misc{hussein2026spin4control,
@@ -358,9 +358,10 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
   title     = {{Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations}},
   year      = {2026},
   month     = dec,
-  doi       = {10.5281/zenodo.25667835},
-  url       = {https://doi.org/10.5281/zenodo.25667835},
-  note      = {Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
+  version   = {v0.8.3},
+  doi       = {10.5281/zenodo.25703677},
+  url       = {https://doi.org/10.5281/zenodo.25703677},
+  note      = {Concept DOI (all versions): 10.5281/zenodo.25667835. Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
 }
 ```
 
