@@ -122,4 +122,14 @@
    - **Faithful Siems et al. sanity check:** Single-layer `DeltaProduct` (`n_h = 2`, `allow_neg_eigval = True`, **`use_forget_gate = False`**, **`use_short_conv = False`**, `n_heads = 12, head_dim = 32` $\to$ `d_model = 384`, `weight_decay = 1e-6`, `lr = 1e-3`, cosine annealing, `bs = 256`, `steps = 2000`, 1 seed) on $A_5$ word tracking (`L=12 -> 24, 48, 96`) to verify our `DeltaProductBlock` implementation is bug-free and solves $A_5$ when configured per Siems et al.
    - **Controlled `d=32` diagnostic (3 seeds `11, 22, 33`, `steps = 2000`):** Test `DeltaProduct (n_h=2, no_conv, no_fg)`, `DeltaProduct (n_h=3, no_conv, no_fg)`, `2-layer PaTH (no_conv)`, and `Exp-Spin(4)` on $A_5$ (with per-model val-tuned LR) to check whether baselines fit ID at `2,000` steps without forget gate / short conv, reporting all ID and OOD results honestly either way.
 
+---
+
+## Deviations from Part 3 (Recorded 2026-12-27 Post-Execution)
+
+The locked Part 3 text above is preserved verbatim without edits. During post-execution audit (Audit 3), two implementation deviations in the secondary `S0-2` sanity checks and one registration-timing detail were identified and are formally disclosed here (the primary confirmatory `D20` 20-seed Dyck-3 tiebreaker had zero protocol deviations):
+
+1. **`S0-2a` Batch Size (`128` vs. `256`):** `benchmarks/bench_v083_dyck3_20seed_and_sanity.py` executed `S0-2a` at `bs = 128` (line 452), whereas §6.2 above and the original script docstring stated `bs = 256` (and Siems et al., `arXiv:2502.10297v2` App. C.1 used `bs = 1024`, 2,000,000 examples, 100 epochs $\approx 195.3\text{k}$ steps). The script docstring has been corrected to `bs = 128` to match what was actually run.
+2. **`S0-2b` Fixed Learning Rate (`4e-3` vs. Per-Model Val-Tuned LR — Reclassified as Exploratory):** `benchmarks/bench_v083_dyck3_20seed_and_sanity.py` ran all four `S0-2b` models (`deltaproduct_h2_1L_clean`, `deltaproduct_h3_1L_clean`, `path_2L_noconv`, `spin4_exp_1L`) at a fixed `lr = 4e-3` rather than per-model validation-tuned LR as stated in §6.2 above. Accordingly, `S0-2b` is strictly classified as **exploratory** (supporting faster compact-regime convergence only, with no asymptotic expressivity claim).
+3. **Part 3 Registration Timing:** Part 3 was committed in commit `a7cf58b079` (`2026-12-27 19:45:09 -0500`) alongside the `v0.8.3` harness and the Audit 2 paper edits, 7 minutes before the L4 GPU run started (`2026-12-27 19:52:45 -0500` / `2026-12-28T00:52:45Z`).
+
 

@@ -1,0 +1,107 @@
+\documentclass[10pt]{article}
+
+\usepackage[top=0.62in,bottom=0.60in,left=0.72in,right=0.72in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\usepackage{microtype}
+\usepackage{xurl}
+\usepackage{hyperref}
+
+\definecolor{inkSlate}{HTML}{14212A}
+\definecolor{inkMuted}{HTML}{4E5E69}
+\definecolor{borderSlate}{HTML}{B9C6CC}
+\definecolor{fillPaper}{HTML}{F4F5F7}
+\definecolor{ctrlDeep}{HTML}{1F4E9E}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=ctrlDeep,
+  urlcolor=ctrlDeep,
+  pdftitle={Notice: This Version Is Superseded (DOI 10.5281/zenodo.25616980)},
+  pdfauthor={Ahmed Hussein}
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\cpRowTint}{\rowcolor{fillPaper}}
+
+\begin{document}
+
+% Tier A Header: White page, sans-serif, top-right AReCoS wordmark, hairline rule
+\noindent\begin{minipage}[b]{0.78\textwidth}
+  {\fontsize{15.5}{18.5}\selectfont\bfseries\color{inkSlate} Notice: This Version Is Superseded}\\[2pt]
+  {\small\color{inkMuted} Public Version-Supersession Notice for Zenodo Record 25616980 (Version 2)}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.20\textwidth}\raggedleft
+  {\fontsize{13.5}{15.5}\selectfont\bfseries\color{ctrlDeep} AReCoS}\\[1pt]
+  {\scriptsize\color{inkMuted} December 27, 2026}
+\end{minipage}
+\vspace{4pt}
+{\color{borderSlate}\hrule height 0.6pt}
+\vspace{8pt}
+
+\textbf{\color{inkSlate}Record Identity.}
+Original title: \emph{Orthogonal Subspace Wrappers and Non-Commutative $\mathrm{Spin}(4)$ Frame-Transport Attention for Data-Efficient, Lower-Hallucination Language Models} (Ahmed Hussein, AReCoS LLC).
+Digital Object Identifier: \href{https://doi.org/10.5281/zenodo.25616980}{\texttt{10.5281/zenodo.25616980}}.
+Version 1 published: December 24, 2026.
+
+\textbf{\color{inkSlate}Replacement.}
+The $\mathrm{Spin}(4)$ frame-transport results are superseded by the preregistered evaluation in \emph{Surjective $\mathrm{Spin}(4)$ Frame-Transport Attention for Formal State Tracking} --- DOI: \texttt{\{\{SPIN4\_CONCEPT\_DOI\}\}}.
+
+\vspace{2pt}
+\textbf{\color{inkSlate}Withdrawn, Unvalidated, and Superseded Claims from Version 1.}
+
+\vspace{3pt}
+{\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}L{4.5cm} L{2.05cm} Y@{}}
+\toprule
+\textbf{Claim in Version 1} & \textbf{Status} & \textbf{Reason} \\
+\midrule
+``Lower-hallucination language models'' (title) &
+  Withdrawn &
+  Measured only on a synthetic nested-clause distractor task (3 seeds, 44,880--46,112 parameters): all models scored $0.0\%$ in-distribution; on longer out-of-distribution inputs, $\mathrm{Spin}(4)$ had $54.5\%$ distractor error versus Abelian $\mathrm{SO}(2)$ $48.1\%$, RoPE $56.1\%$, and absolute positional encoding $57.6\%$ (\texttt{benchmarks/results/spin4\_benchmarks.json}, \texttt{bench2\_distractor\_hallucination}). No hallucination reduction was shown. \\
+\cpRowTint
+Path A schema reorganizer: ``$211\times$ faster than $O(n!)$ search'' and ``$100\%$ vs.\ $0.0\%$ across three conventional baselines'' &
+  Withdrawn &
+  Comparisons were against unrepresentative baselines and were not independently validated. \\
+Path A closed-loop subspace filter on GPT-2 (perplexity $-15.2\%$, search beam $-84\%$ to $-88\%$, ringing suppression) &
+  Not validated &
+  Small single-setup tests; not independently audited or preregistered. \\
+\cpRowTint
+Path B: $\mathrm{Spin}(4)$ ``$1.83\times$ higher out-of-distribution accuracy'' ($45.3\%$ vs.\ $24.8\%$) and Taha--Hertz curvature ``$-38.8\%$ training steps'' &
+  Superseded &
+  Early small-scale runs; replaced by preregistered 5-seed (\texttt{v0.8.1}) and 20-seed (\texttt{v0.8.3}) evaluations in the superseding record. \\
+Control-theoretic band-pass/notch and Principle of Minimum Pressure Gradient framing for attention &
+  Not supported &
+  The subsequent preregistered ablation (\texttt{v0.8.1}) found that a matched-parameter 1-pole exponential moving average matches or beats the 4-state Riccati LQR--OBLTR control layer ($100.0\%$ vs.\ $99.9\%$ / $86.7\%$ on multi-query associative recall), and static transport ($73.9\%$) beats all tested controllers ($63.9\%$--$71.0\%$) on noisy-filler Dyck-3. \\
+\bottomrule
+\end{tabularx}}
+
+\vspace{6pt}
+\textbf{\color{inkSlate}What Remains Valid (Verified by Current Repository Tests).}
+The core mathematical identities verified in double precision (FP64) remain valid and are reproduced by the current passing test suite (\texttt{pytest -q}: 101 passed, 3 skipped):
+{\footnotesize
+\begin{itemize}
+  \setlength{\itemsep}{2pt}\setlength{\topsep}{2pt}
+  \item \textbf{Exact step-0 RoPE warm-start inclusion:} maximum absolute error $3.33 \times 10^{-16}$ in FP64 at GPT-2 width (\path{benchmarks/results/spin4_benchmarks.json}, \path{gpt2_768d_warm_start_max_abs_err_fp64}), verified in \path{tests/test_spin4_math_and_attention.py} (\path{test_step0_exact_rope_equivalence}) and \path{tests/test_systems_and_numerics.py} (\path{test_gqa_rope_warmstart_gradients_and_kv_cache_parity}).
+  \item \textbf{Exact $\mathrm{SU}(2)$ reverse-cumulative-sum Lie-algebra adjoint backward pass:} maximum absolute generator gradient discrepancy $1.24 \times 10^{-14}$ versus eager automatic differentiation in FP64 (\path{benchmarks/results/wrapper_benchmarks.json}, \path{bench_w3_lie_adjoint_backward}), verified in \path{tests/test_subspace_filter_and_adjoint.py} (\path{TestLieAlgebraAdjointBackward}: \path{test_exact_fp64_gradient_match_vs_eager_autograd} and \path{test_finite_difference_gradcheck_fp64}).
+\end{itemize}}
+
+\vspace{4pt}
+{\color{borderSlate}\hrule height 0.5pt}
+\vspace{4pt}
+{\footnotesize\color{inkMuted}
+The original version 1 file remains available for transparency. Code and current results: \url{https://github.com/AReCoS-LLC/spin4TransportLLM}.}
+
+\end{document}

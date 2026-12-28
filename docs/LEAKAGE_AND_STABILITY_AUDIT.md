@@ -19,7 +19,7 @@
 
 ## 2. Independent SciPy Stability Audit (Phase 0.5)
 
-Implemented in [test_stability_independent_scipy.py](file:///C:/repos_Thermal/spin4TransportLLM/tests/test_stability_independent_scipy.py), re-deriving and verifying every stability claim directly against `scipy.linalg` (`solve_continuous_are`, `solve_discrete_are`, `expm`, `eigvals`, `solve`):
+Implemented in [`tests/test_stability_independent_scipy.py`](../tests/test_stability_independent_scipy.py), re-deriving and verifying every stability claim directly against `scipy.linalg` (`solve_continuous_are`, `solve_discrete_are`, `expm`, `eigvals`, `solve`):
 1. **2×2 CARE (`solve_care_2x2_exact`)** vs. `scipy.linalg.solve_continuous_are`: exact parity `< 1e-12` across 6 parameter regimes (`zeta in [0, 2.0]`), strictly Hurwitz closed-loop poles.
 2. **2×2 FARE / Doyle-Stein OBLTR (`solve_fare_2x2_obltr_exact`)** vs. `scipy.linalg.solve_continuous_are`: exact parity `< 1e-11` relative across 6 regimes (`q_ltr in [0, 1000]`), strictly Hurwitz observer poles.
 3. **Van Loan ZOH Discretization (`zoh_discretize_batch`)** vs. `scipy.linalg.expm`: exact parity `< 1e-14`.
