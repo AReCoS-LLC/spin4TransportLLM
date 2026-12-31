@@ -1,0 +1,265 @@
+{
+  "benchmark": "Item 4b \u2014 Fused T=1 Spin(4) KV-Cache Decode TPOT Benchmark",
+  "environment": {
+    "timestamp_utc": "2026-12-30T23:32:43Z",
+    "git_commit": "4b88437f71e403406295a3d59875882941d316dc",
+    "git_dirty": false,
+    "config_hash_sha256": null,
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpu_processor": "x86_64",
+    "cpu_count_logical": 12,
+    "torch_num_threads": 6,
+    "torch_version": "2.14.1+cu130",
+    "numpy_version": "2.4.6",
+    "scipy_version": "1.16.3",
+    "transformers_version": "5.24.1",
+    "datasets_version": "5.0.1",
+    "pytest_version": "9.2.0",
+    "triton_version": "3.8.0",
+    "onnxruntime_version": null,
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "NVIDIA L4",
+    "gpu_total_vram_mib": 22563.1,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "parity": {
+    "device": "cuda",
+    "exp_spin4_gate": {
+      "device": "cuda",
+      "mha": {
+        "T16": {
+          "fwd_backend": "triton_single_block_sram_recompute_exp",
+          "bwd_backend": "triton_single_block_sram_recompute_exp",
+          "fwd_max_abs": 2.4e-06,
+          "fwd_rel_l2": 4e-07,
+          "d_gen_max_abs": 1.24e-05,
+          "d_gen_rel_l2": 4e-07,
+          "d_qk_max_abs": 1.7e-06,
+          "d_qk_rel_l2": 4e-07,
+          "passed": true
+        },
+        "T64": {
+          "fwd_backend": "triton_single_block_sram_recompute_exp",
+          "bwd_backend": "triton_single_block_sram_recompute_exp",
+          "fwd_max_abs": 5.6e-06,
+          "fwd_rel_l2": 8e-07,
+          "d_gen_max_abs": 7.34e-05,
+          "d_gen_rel_l2": 1e-06,
+          "d_qk_max_abs": 5.9e-06,
+          "d_qk_rel_l2": 8e-07,
+          "passed": true
+        },
+        "T512": {
+          "fwd_backend": "triton_single_block_sram_recompute_exp",
+          "bwd_backend": "triton_single_block_sram_recompute_exp",
+          "fwd_max_abs": 1.71e-05,
+          "fwd_rel_l2": 2.1e-06,
+          "d_gen_max_abs": 0.0005773,
+          "d_gen_rel_l2": 2.7e-06,
+          "d_qk_max_abs": 1.48e-05,
+          "d_qk_rel_l2": 2.1e-06,
+          "passed": true
+        },
+        "T2048": {
+          "fwd_backend": "triton_single_block_sram_recompute_exp",
+          "bwd_backend": "triton_single_block_sram_recompute_exp",
+          "fwd_max_abs": 3.51e-05,
+          "fwd_rel_l2": 4e-06,
+          "d_gen_max_abs": 0.0018524,
+          "d_gen_rel_l2": 4.3e-06,
+          "d_qk_max_abs": 3.45e-05,
+          "d_qk_rel_l2": 4e-06,
+          "passed": true
+        }
+      },
+      "gqa": {
+        "T16": {
+          "fwd_backend": "triton_gqa_sram_recompute_exp",
+          "bwd_backend": "triton_gqa_sram_recompute_exp",
+          "fwd_max_abs": 3.6e-06,
+          "fwd_rel_l2": 4e-07,
+          "d_gen_max_abs": 2.64e-05,
+          "d_gen_rel_l2": 6e-07,
+          "d_qk_max_abs": 2.9e-06,
+          "d_qk_rel_l2": 4e-07,
+          "passed": true
+        },
+        "T64": {
+          "fwd_backend": "triton_gqa_sram_recompute_exp",
+          "bwd_backend": "triton_gqa_sram_recompute_exp",
+          "fwd_max_abs": 6.1e-06,
+          "fwd_rel_l2": 8e-07,
+          "d_gen_max_abs": 0.0001016,
+          "d_gen_rel_l2": 8e-07,
+          "d_qk_max_abs": 5.5e-06,
+          "d_qk_rel_l2": 8e-07,
+          "passed": true
+        },
+        "T512": {
+          "fwd_backend": "triton_gqa_sram_recompute_exp",
+          "bwd_backend": "triton_gqa_sram_recompute_exp",
+          "fwd_max_abs": 2.21e-05,
+          "fwd_rel_l2": 2.1e-06,
+          "d_gen_max_abs": 0.0008159,
+          "d_gen_rel_l2": 2.4e-06,
+          "d_qk_max_abs": 1.83e-05,
+          "d_qk_rel_l2": 2.1e-06,
+          "passed": true
+        },
+        "T2048": {
+          "fwd_backend": "triton_gqa_sram_recompute_exp",
+          "bwd_backend": "triton_gqa_sram_recompute_exp",
+          "fwd_max_abs": 4.06e-05,
+          "fwd_rel_l2": 3.8e-06,
+          "d_gen_max_abs": 0.0037448,
+          "d_gen_rel_l2": 4.6e-06,
+          "d_qk_max_abs": 3.54e-05,
+          "d_qk_rel_l2": 3.8e-06,
+          "passed": true
+        }
+      },
+      "all_passed": true
+    },
+    "pin4_cases": [
+      {
+        "T": 64,
+        "fwd_backend": "triton_pin4_sram_recompute_exp",
+        "bwd_backend": "triton_pin4_sram_recompute_exp",
+        "max_fwd_err": 2.35124781700069e-06,
+        "rel_bwd_err": 2.8618122651990463e-07,
+        "passed": true
+      },
+      {
+        "T": 512,
+        "fwd_backend": "triton_pin4_sram_recompute_exp",
+        "bwd_backend": "triton_pin4_sram_recompute_exp",
+        "max_fwd_err": 1.191669306466192e-05,
+        "rel_bwd_err": 7.555657071267153e-07,
+        "passed": true
+      },
+      {
+        "T": 2048,
+        "fwd_backend": "triton_pin4_sram_recompute_exp",
+        "bwd_backend": "triton_pin4_sram_recompute_exp",
+        "max_fwd_err": 2.075340233020917e-05,
+        "rel_bwd_err": 2.8190043248051925e-06,
+        "passed": true
+      }
+    ],
+    "decode_cases": [
+      {
+        "G": 1,
+        "isotropic": false,
+        "backend": "triton_decode_step_exp",
+        "max_err": 8.94507204585171e-07,
+        "passed": true
+      },
+      {
+        "G": 1,
+        "isotropic": true,
+        "backend": "triton_decode_step_exp",
+        "max_err": 1.3274839614219047e-06,
+        "passed": true
+      },
+      {
+        "G": 4,
+        "isotropic": false,
+        "backend": "triton_decode_step_exp",
+        "max_err": 1.8649352460098356e-06,
+        "passed": true
+      },
+      {
+        "G": 4,
+        "isotropic": true,
+        "backend": "triton_decode_step_exp",
+        "max_err": 1.8383615153494404e-06,
+        "passed": true
+      }
+    ],
+    "all_passed": true
+  },
+  "decode_tpot": {
+    "rope_fa": [
+      {
+        "status": "ok",
+        "variant": "rope_fa",
+        "prefill_len": 2048,
+        "decode_steps": 64,
+        "tpot_ms": 6.8862,
+        "decode_tok_per_s": 145.2,
+        "peak_vram_mib": 196.4,
+        "total_kv_active_kib": 19044.0,
+        "total_transport_state_bytes": 0,
+        "last_decode_backend": "rope_so2_eager"
+      },
+      {
+        "status": "ok",
+        "variant": "rope_fa",
+        "prefill_len": 8192,
+        "decode_steps": 64,
+        "tpot_ms": 6.8804,
+        "decode_tok_per_s": 145.3,
+        "peak_vram_mib": 352.6,
+        "total_kv_active_kib": 74340.0,
+        "total_transport_state_bytes": 0,
+        "last_decode_backend": "rope_so2_eager"
+      },
+      {
+        "status": "ok",
+        "variant": "rope_fa",
+        "prefill_len": 32768,
+        "decode_steps": 64,
+        "tpot_ms": 7.1257,
+        "decode_tok_per_s": 140.3,
+        "peak_vram_mib": 961.6,
+        "total_kv_active_kib": 295524.0,
+        "total_transport_state_bytes": 0,
+        "last_decode_backend": "rope_so2_eager"
+      }
+    ],
+    "exp_spin4_chunked": [
+      {
+        "status": "ok",
+        "variant": "exp_spin4_chunked",
+        "prefill_len": 2048,
+        "decode_steps": 64,
+        "tpot_ms": 6.1857,
+        "decode_tok_per_s": 161.7,
+        "peak_vram_mib": 227.7,
+        "total_kv_active_kib": 19044.0,
+        "total_transport_state_bytes": 18432,
+        "last_decode_backend": "triton_decode_step_exp"
+      },
+      {
+        "status": "ok",
+        "variant": "exp_spin4_chunked",
+        "prefill_len": 8192,
+        "decode_steps": 64,
+        "tpot_ms": 6.252,
+        "decode_tok_per_s": 159.9,
+        "peak_vram_mib": 466.1,
+        "total_kv_active_kib": 74340.0,
+        "total_transport_state_bytes": 18432,
+        "last_decode_backend": "triton_decode_step_exp"
+      },
+      {
+        "status": "ok",
+        "variant": "exp_spin4_chunked",
+        "prefill_len": 32768,
+        "decode_steps": 64,
+        "tpot_ms": 6.1956,
+        "decode_tok_per_s": 161.4,
+        "peak_vram_mib": 1421.4,
+        "total_kv_active_kib": 295524.0,
+        "total_transport_state_bytes": 18432,
+        "last_decode_backend": "triton_decode_step_exp"
+      }
+    ]
+  }
+}

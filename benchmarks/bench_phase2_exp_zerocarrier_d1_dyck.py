@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Companion 3-seed Phase-2 Frontier Evaluation of Block-Decoupled Zero-Carrier
 Surjective-Exp Spin(4) (`map_type="exp"`, `zero_carrier_structural=True`) on:

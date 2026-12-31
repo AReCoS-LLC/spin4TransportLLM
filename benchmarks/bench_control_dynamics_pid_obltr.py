@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Control-Theory State-Space Dynamics Benchmark on Spin(4) Lie Algebra (dx/dt = Ax + Bu):
 PID (Tested First) vs. LQR-OBLTR (Tested Second) vs. Static Open-Loop Spin(4) vs. RoPE.

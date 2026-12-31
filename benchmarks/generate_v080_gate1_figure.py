@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Generate clean publication-grade Figure 5 (paper/fig5_gate1_5seed_l4.pdf) directly
 from the verified clean-git (a9384eb) 5-seed NVIDIA L4 GPU GATE 1 JSON results.

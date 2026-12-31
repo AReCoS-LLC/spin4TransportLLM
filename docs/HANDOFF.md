@@ -1,39 +1,30 @@
-# Handoff: Audit 2 & Audit 3 Fixes + Pre-Registered `v0.8.3` 20-Seed Dyck-3 Tiebreaker & $A_5$/$S_5$ Sanity Checks Complete
+# Handoff: Pure Apache-2.0 Release Staging (`Module A` + `Stage-A OAS-PPCA` Only — `v0.9.0`–`v0.9.6`)
 
-- **Branch:** `feat/v080-path-deltanet-statetracking` (LOCAL ONLY — NOTHING pushed; `README.md` and `docs/index.html` untouched pending final owner approval)
-- **Verified Clean Commit of Part 2 (`v0.8.1`):** `317459aa7c3eef45910a4bb22ab8f23a64caa8b1` (`git_dirty = False`, NVIDIA L4 GPU)
-- **Verified Clean Commit of `v0.8.3` Tiebreaker & Sanity Suite:** `a7cf58b07992d04482f956d3d5736f750d1db7c1` (Part 3 committed `2026-12-27 19:45:09 EST` in the same commit as the harness and Audit 2 paper fixes, 7 minutes before the run started at `19:52:45 EST` / `2026-12-28T00:52:45Z`; `git_dirty = False`, NVIDIA L4 GPU, `2,419.8 s` / `40.3 min`)
-- **Last Updated:** 2026-12-27
+- **Branch:** `release/apache-2.0-module-a` (branched directly from `origin/main` `174ccb2`; LOCAL ONLY — **DO NOT PUSH** until owner lifts freeze and Lead Monitor Gate (A) zero-leak audit approves).
+- **License:** Pure **Apache License, Version 2.0 (`LICENSE`)** across all tracked source, tests, docs, and benchmarks.
+- **Strict Scope Separation:** Contains **ONLY** `Module A` (`Exp-Spin(4)`, chunked SRAM Triton & fused `T=1` decode kernels, `v0.9.0`–`v0.9.6` harnesses & results) and `Stage-A OAS-PPCA` (`ConformalStageAPPCACertificate`). All external engineering verification and slow memory governance components live separately in `AReCoS-LLC/orthogAndphysGuardLLM`.
+- **In Progress (`v0.9.6`):** Full `n = 8` evaluation of `FoX-Spin(4)` (`v096_so4_forget_gate`) and its matched `Pure FoX` (`nope_forget`) control are running on Colab L4; results will be added only after both complete and pass independent statistical audit.
+- **Scale Disclosure:** All `v0.9.0`–`v0.9.5` real-Python models are `29.94M` total parameters (`19.30M` tied vocab/LM head `50,257 x 384` + `10.64M` 6-layer Transformer body) trained on `100M` tokens (`codeparrot-clean`, SHA-256 locked splits).
+- **Last Updated:** 2026-12-31
 
-## 1. Part 2 (`v0.8.1`, 5 Seeds, `m = 53` Global Holm) — Preregistered Outcome: ROW 3
-- Under the locked 5-seed Part 2 protocol (`v081_part2_fair_baselines_5seed.json`), the **preregistered outcome was Row 3 (`ROW_3_NO_ADVANTAGE_STOP`)** because `Exp-Spin(4)` (`94.7%`) vs. `PaTH (no conv)` (`86.8%`, `p_raw = 0.0393`, `4/5` seeds) failed global 53-test Holm correction (`p_Holm,53 = 0.7041`), and the MQAR controller ablation failed.
-- **Control layer cleanly falsified (KEEP):** Non-control 1-pole EMA (`spin4_exp_decay_zc`, exact `+64p`) hit `100.0% [99.9, 100.0]` on MQAR (`5/5` seeds), matching 1-scale LQR-OBLTR (`99.9%`) and PID (`99.9%`) and beating MS-OBLTR (`86.7%`); on noisy-filler Dyck-3 static `Exp-Spin(4)` (`73.9%`) beat all 8 Riccati configs (`63.9%–71.0%`, `rho = -0.381, p = 0.360`). Stop investing in the `4x4` LQR-OBLTR scan.
-- **Part 2 $A_5$/$S_5$ baseline comparisons WITHDRAWN** (baselines failed to fit ID).
+## Verified Archived Results (`benchmarks/results/`)
 
-## 2. Pre-Registered `v0.8.3` Tiebreaker & Sanity Checks (`benchmarks/results/v083_dyck3_20seed_and_sanity.json`)
-1. **`D20` 20-Seed Dyck-3 Tiebreaker (`m = 1`, Disjoint Seeds `101..120`, `500` Eval Items/Length, Wider LR Grid `{1e-3..1.6e-2}`) — `ROW_2_DYCK3_GEOMETRY_CONFIRMED`:**
-   - **LR Selection (held-out ID validation `seed=9999`):** BOTH `Exp-Spin(4)` and `PaTH (no conv)` selected the identical interior optimum **`1.2e-2`** (both degraded at `1.6e-2`, resolving the Part 2 `8e-3` ceiling).
-   - **In-Distribution Fit:** `Exp-Spin(4)` `100.00%`, `PaTH (no conv)` `99.99%` (`99.992%`).
-   - **OOD Pop-Restore Mean (`D4` + `D6`):**
-     - `Exp-Spin(4)` (`41,232` p): **`96.68% [94.78, 98.58]`** (boot `[94.76, 98.17]`; `D4 = 98.84%`, **`D6 = 94.52% [91.74, 97.30]`**)
-     - `PaTH (no conv)` (`41,656` p): **`85.11% [84.01, 86.21]`** (boot `[84.10, 86.09]`; `D4 = 92.46%`, **`D6 = 77.76% [76.33, 79.20]`**)
-   - **Paired Statistical Tests (`n = 20`):** `mean_diff = +11.569 pp` (`+16.758 pp` on `D6`), **`19/20` wins** (sole loss on seed `105`: `83.5%` vs `87.3%`), **non-overlapping 95% CIs**, paired `t = 9.5918`, **`p_t = 1.026e-08`**, exact $2^{20} = 1{,}048{,}576$ sign-flip permutation **`p_perm_exact = 5.72e-06` (`6e-06` rounded in JSON)**.
-   - **Final Overall Decision Table Row:** **Row 2 (confirmed on 2-layer Dyck-3 stack tracking at ~41k parameters; inner `4x4` Riccati control layer rejected)**. Scope note: the Dyck-3 confirmation does not imply language-modeling superiority.
-2. **`S0-1` 1-Layer `Neg-Eig DeltaNet` $S_5$ $2\times 2$ Sanity Factorial (3 seeds `11, 22, 33`, `lr=4e-3`):**
-   - `no_conv, 1200 st` (`10,290` p): **`ID = 100.0% [100.0, 100.0]`**, **`OOD = 82.3% [74.9, 89.6]`** — no evidence of an implementation bug: `Neg-Eig DeltaNet` re-fits $S_5$ in-distribution (`100%` ID) though with lower OOD than `v0.8.0` (`82.3% [74.9, 89.6]` vs `93.8%`).
-   - `no_conv, 500 st` (`10,290` p): `ID = 93.0% [64.0, 100.0]`, `OOD = 68.7% [24.2, 100.0]`.
-   - `conv=4, 1200 st` (`10,674` p): `ID = 95.0% [73.5, 100.0]`, `OOD = 61.0% [0.0, 100.0]`.
-   - `conv=4, 500 st` (`10,674` p, Part 2 setting): **`ID = 25.5% [9.3, 41.7]`**, **`OOD = 20.6% [18.3, 22.9]`** — is consistent with the combination of short convolution and a 500-step budget slowing convergence (1-layer, 3-seed descriptive factorial; no significance test; Part 2 $S_5$ was 2-layer whereas `S0-1` was 1-layer).
-3. **`S0-2` Siems et al. (`arXiv:2502.10297v2` §5.1 / App. C.1) `DeltaProduct` $A_5$ Sanity Check (`no_conv, no_fg, 2000 st`) — Part 3 Deviations Disclosed:**
-   - `S0-2a` (`DeltaProduct n_h=2, 1L, 12H x dh=32 -> d=384, 1,345,976 p, wd=1e-6, lr=1e-3, bs=128, 1 seed`): **`ID = 81.5%` (`96.0%` all-step acc)**, `OOD = 22.3%` (`L24 = 26.5%`) — no evidence of an implementation bug: `DeltaProduct` (`n_h=2, d=384`, 1 seed) learns $A_5$ in-distribution (`96.0%` all-step / `81.5%` final) within `2,000` steps (vs. ≈195.3k steps — our calculation: 2M examples × 100 epochs ÷ batch 1024; App. C.1 of `arXiv:2502.10297v2` states epochs, not steps). **Deviation from Part 3:** ran at `bs = 128` rather than `bs = 256` stated in Part 3 §6.2.
-   - `S0-2b` (**exploratory**; `d=32, 2000 st, fixed lr=4e-3, 3 seeds`): `Exp-Spin(4)` (`10,032` p) `99.8%` ID / `80.4% [69.8, 91.1]` OOD vs. `DeltaProduct h2` (`12,244` p) `43.5%` ID / `20.8%` OOD, `DeltaProduct h3` (`14,358` p) `66.3%` ID / `23.1%` OOD, `2L PaTH no-conv` (`19,620` p) `27.2%` ID / `20.4%` OOD. **Deviation from Part 3:** used fixed `lr = 4e-3` for every model instead of per-model validation-tuned LR; `S0-2b` is therefore exploratory, supporting faster compact-regime convergence only with no asymptotic expressivity claim.
-
-## 3. Exploratory `v0.8.2` Pilot (Excluded from Paper Abstract & Conclusion)
-- `S1` `O(4)->SO(5)` failed $S_5$ (`20.4%` OOD, `25.4%` ID) and hurt $A_5$ (`55.2%` vs. `84.2%`).
-- `S2-A` staged assembly is a synthetic linear-regression toy (not an LM); monolithic `10%` single-domain $R^2$ suggests it is handicapped.
-- `S2-B` Kalman revision retains less than plain GD (`56.0%` vs `64.0%`), with `53.2%` 1-shot noise immunity.
-
-## 4. Zenodo v2 Drafts & Superseded Notice (Local Only — NOT Uploaded)
-- `docs/ZENODO_V2.md`: metadata drafts for **Record 25667836 v2** (`paper/Spin4ControlLLM_ArXiv_2026.pdf` ONLY, version `v0.8.3`) and **Record 25616980 v2** (`paper/notice/Record3_Superseded_Notice.pdf` ONLY, version `v2-superseded`, with `{{SPIN4_CONCEPT_DOI}}` placeholder).
-- `paper/notice/Record3_Superseded_Notice.pdf`: one-page Tier A public supersession notice for Zenodo record `25616980`.
-- `paper/Spin4TransportLLM_Preprint_2026.pdf`: superseded; see ArXiv paper (`paper/Spin4ControlLLM_ArXiv_2026.pdf`) and Zenodo notice (`paper/notice/Record3_Superseded_Notice.pdf`). Preprint links removed from `README.md`, `docs/index.html`, and `docs/paper/index.html` (file kept in repo, unlinked).
+1. **Real-Python 8-Seed Baselines (`v0.9.0`–`v0.9.3`):**
+   - `v090_rope_cold`: `4.370` `1x` PPL | `14.94%` `4x d>=3` | `9.05%` `4x` AST scope (`71.3k tok/s`)
+   - `v093_nope`: `5.545` `1x` PPL | `26.27%` `4x d>=3` | `13.28%` `4x` AST scope (`74.6k tok/s`)
+   - `v093_rope_yarn`: `4.291` `1x` PPL | `57.54%` `4x d>=3` | `36.41%` `4x` AST scope (`71.8k tok/s`)
+   - `v092_exp_spin4` (`r=16`, no conv): `4.5069` `1x` PPL | `65.04%` `4x d>=3` | `36.71%` `4x` AST scope (`60.2k tok/s`)
+   - `v093_alibi`: `4.336` `1x` PPL | `65.64%` `4x d>=3` | `36.52%` `4x` AST scope (`71.5k tok/s`)
+   - `v093_fla_path_conv` (Official `FLA 0.6.2`): `4.3035` `1x` PPL | `66.47%` `4x d>=3` | `39.19%` `4x` AST scope (`59.3k tok/s`)
+2. **Stage-1 Quality Ablations (`v0.9.4`–`v0.9.5`, `s101..s103`):**
+   - `v094_so4_ms_iso_conv`: `4.4504` PPL | `46.71%` `4x d>=3` | `25.25%` `4x` scope (`2.18x` delimiter gate selectivity; `pi/32` slow-clock `4x` collapse -> stopped on 3-seed gate).
+   - `v094_pin4_ms_iso_conv`: `10.5364` PPL | `37.05%` `4x d>=3` | `12.48%` `4x` scope (Hard-STE `Pin(4)` permanently retired).
+   - `v095_so4_uniform_conv_r16`: `4.6456` PPL | `64.70%` `4x d>=3` | `37.14%` `4x` scope (stopped on 3-seed gate).
+   - `v095_so4_uniform_conv_r64`: `4.4019` PPL (`-0.105` vs `v0.9.2`) | `64.24%` `4x d>=3` | `37.98%` `4x` scope (`+1.27 pp` vs `v0.9.2`, `+1.46 pp` vs `ALiBi`; stopped on locked 3-seed gate).
+3. **Long-Context `32K` Systems & Fused `T=1` Decode (`Item 4 + Item 4b`, NVIDIA L4 BF16):**
+   - `15/15` Triton SRAM recompute & `T=1` decode parity PASS (`<= 2.08e-5` fwd, `<= 2.82e-6` rel bwd, `<= 1.86e-6` `T=1`).
+   - `T = 32,768` prefill `151.5k tok/s` (`+47.8%` vs `FLA-PaTH +conv` `102.5k`) and fwd+bwd `40.9k tok/s` (`+50.5%` vs `FLA-PaTH +conv` `27.2k`).
+   - 1-launch fused `T=1` KV-cache decode: `6.19 / 6.25 / 6.20 ms/tok` across `2K / 8K / 32K` (`3.6x` speedup vs prior `22.3 ms` eager, `18,432 B` `O(1)` state; eager-RoPE baseline `6.89 / 6.88 / 7.13 ms/tok`; `+47.8%` transient workspace peak VRAM at `32K`).
+4. **Module B v2 (`modb_v2_summary.json`, `Qwen/Qwen2.5-1.5B-Instruct`, `n = 5`):**
+   - Continual adapter-bank product permanently closed (`PERMANENTLY_CLOSE_MODULE_B` due to low `seq_lora` forgetting `2.50 pp` and length-shifted `python_scope` conformal fallback).
+   - Standalone `ConformalStageAPPCACertificate` preserved (`+90.0 pp` over Lee et al. 2018 OAS-Mahalanobis on stripped-header `TruthfulQA-30`: `96.67%` vs `6.67%`; `80.00%` vs `33.33%` on hard same-format OOD; `100%` `WT2` fallback; `97.5%` Top-1 on the 4 non-shifted NLP domains).

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Spin(4) Transport LLM: Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention
 plus Control-Theory Orthogonal Subspace Filtering & Cl(N,0) Deterministic Reorganizer.
@@ -8,9 +8,19 @@ __version__ = "0.7.0"
 
 from .spin4 import (
     cayley_unit_quaternion,
+    compute_gate_selectivity_diagnostics,
     exact_rope_spin4_bias,
     exp_unit_quaternion,
     exp_unit_quaternion_vjp,
+    isotropic_ball_squash,
+    multiscale_angular_spectrum,
+    pin4_apply,
+    pin4_compose,
+    pin4_from_o4_step,
+    pin4_householder,
+    pin4_inverse,
+    pin4_parallel_prefix,
+    pin4_to_o4_matrix,
     quat_conj,
     quat_mul,
     quat_parallel_prefix,
@@ -45,9 +55,12 @@ from .control_dynamics import (
 )
 from .triton_kernel import (
     HAS_TRITON,
+    Pin4RecomputeTransportFunction,
     Spin4GQARecomputeTransportFunction,
     Spin4RecomputeTransportFunction,
     Spin4TransportFunction,
+    fused_pin4_transport_qk_recompute,
+    fused_spin4_decode_step,
     fused_spin4_transport_gqa_recompute,
     fused_spin4_transport_qk,
     fused_spin4_transport_qk_recompute,
@@ -56,6 +69,9 @@ from .triton_kernel import (
 )
 from .subdomain_tree import (
     IDENTITY_ROPE_LEAF,
+    ConformalMahalanobisCertificate,
+    ConformalOrthogonalResidualCertificate,
+    ConformalStageAPPCACertificate,
     OrthogonalSubspaceNode,
     OrthogonalTreeRouter,
     RoutingDecision,
@@ -94,9 +110,13 @@ __all__ = [
     "HAS_TRITON",
     "IDENTITY_ROPE_LEAF",
     "NEGATION_TOKENS",
+    "ConformalMahalanobisCertificate",
+    "ConformalOrthogonalResidualCertificate",
+    "ConformalStageAPPCACertificate",
     "OrthogonalSubspaceNode",
     "OrthogonalTreeRouter",
     "RoutingDecision",
+    "Pin4RecomputeTransportFunction",
     "Spin4GQARecomputeTransportFunction",
     "Spin4HFAdapter",
     "Spin4HFHandle",
@@ -126,9 +146,21 @@ __all__ = [
     "alibi_slopes",
     "build_alibi_bias",
     "cayley_unit_quaternion",
+    "compute_gate_selectivity_diagnostics",
     "exact_rope_spin4_bias",
     "exp_unit_quaternion",
     "exp_unit_quaternion_vjp",
+    "isotropic_ball_squash",
+    "multiscale_angular_spectrum",
+    "pin4_apply",
+    "pin4_compose",
+    "pin4_from_o4_step",
+    "pin4_householder",
+    "pin4_inverse",
+    "pin4_parallel_prefix",
+    "pin4_to_o4_matrix",
+    "fused_pin4_transport_qk_recompute",
+    "fused_spin4_decode_step",
     "fused_spin4_transport_gqa_recompute",
     "fused_spin4_transport_qk",
     "fused_spin4_transport_qk_recompute",

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Unit tests for:
   1. Exact SU(2) Lie-algebra adjoint reverse-cumsum backward pass (FP64 gradcheck < 1e-11)

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """First-Principles Control-Theory State-Space Dynamics on the Spin(4) Lie Algebra (su(2)_L + su(2)_R).
 

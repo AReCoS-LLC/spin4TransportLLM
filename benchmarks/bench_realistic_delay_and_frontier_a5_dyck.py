@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """v0.7.0 Phase 2 Frontier Benchmarks — Realistic Multi-Token Physical Delays (d=1..128)
 and Mathematical Frontier Failures of Transformers & Diagonal SSMs (Mamba-2):

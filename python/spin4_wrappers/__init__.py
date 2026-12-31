@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Path A: Standalone Zero-Retraining Inference Wrappers (Pure NumPy, zero Path B / PyTorch imports)."""
 

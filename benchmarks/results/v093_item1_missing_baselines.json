@@ -1,0 +1,5561 @@
+{
+  "benchmark": "v0.9.3 Item 1 Missing-Baselines Audit (NoPE, RoPE+YaRN, ALiBi, FLA-PaTH+conv)",
+  "dataset_card": {
+    "source_dataset": "codeparrot/codeparrot-clean",
+    "tokenizer": "gpt2_bpe_50257",
+    "allowed_permissive_spdx_licenses": [
+      "apache-2.0",
+      "bsd-2-clause",
+      "bsd-3-clause",
+      "isc",
+      "mit"
+    ],
+    "shards_processed_count": 1,
+    "shards_processed": [
+      "file-000000000001.json.gz"
+    ],
+    "retained_by_license": {
+      "apache-2.0": 11492,
+      "bsd-2-clause": 836,
+      "bsd-3-clause": 8248,
+      "isc": 79,
+      "mit": 8986
+    },
+    "retained_files_by_split": {
+      "train": 27072,
+      "val": 1271,
+      "test": 1298
+    },
+    "retained_repos_by_split": {
+      "train": 16266,
+      "val": 807,
+      "test": 771
+    },
+    "token_counts_by_split": {
+      "train": 120134484,
+      "val": 6000830,
+      "test": 6001337
+    },
+    "heldout_long_test_files_count": 500,
+    "min_long_file_tokens": 2048,
+    "dropped": {
+      "license": 42066,
+      "empty_repo": 0,
+      "short": 0,
+      "duplicate": 13
+    },
+    "zero_repo_overlap_verified": true,
+    "zero_hash_overlap_verified": true,
+    "shard_sha256": {
+      "train": "96762435a2cce4bdbf22908ae1030090029e3239e6d9df4ffb46aecb77f6db08",
+      "val": "bb979aa6018374a37914373a114aebe37d10c31213228c1c20b36c6e8c53355c",
+      "test": "be46226d91dcb945fa68f8e79b2e7d52422fce5e2cba254fc89f33f4e9dbc9b8"
+    }
+  },
+  "lr_sweeps": {
+    "nope": {
+      "stage": "lr_sweep",
+      "variant": "nope",
+      "config": {
+        "variant": "nope",
+        "vocab_size": 50257,
+        "d_model": 384,
+        "n_layers": 6,
+        "n_heads": 6,
+        "d_ff": 1536,
+        "train_max_len": 512,
+        "path_backend": "fla"
+      },
+      "fla_status": {
+        "installed": true,
+        "version": "0.6.2"
+      },
+      "environment": {
+        "timestamp_utc": "2026-12-30T03:56:45Z",
+        "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+        "git_dirty": false,
+        "config_hash_sha256": "cf27c80e3a34fe6420d3c404e3912f11811b77e1332c17f436735771948e051e",
+        "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+        "python": "3.13.18",
+        "cpu_processor": "x86_64",
+        "cpu_count_logical": 12,
+        "torch_num_threads": 6,
+        "torch_version": "2.14.1+cu130",
+        "numpy_version": "2.4.6",
+        "scipy_version": "1.16.3",
+        "transformers_version": "5.24.1",
+        "datasets_version": "5.0.1",
+        "pytest_version": "9.2.0",
+        "triton_version": "3.8.0",
+        "onnxruntime_version": null,
+        "cuda_available": true,
+        "cuda_version": "13.0",
+        "gpu_name": "NVIDIA L4",
+        "gpu_total_vram_mib": 22563.1,
+        "sdpa_backend_flags": {
+          "flash_sdp_enabled": true,
+          "mem_efficient_sdp_enabled": true,
+          "math_sdp_enabled": true
+        }
+      },
+      "selected_lr_max": 0.0015,
+      "interior_lr_optimum": true,
+      "grid": [
+        {
+          "val_ce_nats": 3.48526,
+          "val_ppl": 32.6309,
+          "seed": 9999,
+          "lr_max": 0.0003,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 3.11909,
+          "train_wall_s": 226.55,
+          "train_tok_per_s": 66243.4,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.440307,
+          "val_ppl": 31.1965,
+          "seed": 9999,
+          "lr_max": 0.0006,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 3.07631,
+          "train_wall_s": 199.44,
+          "train_tok_per_s": 75247.8,
+          "train_peak_vram_mib": 11296.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.40658,
+          "val_ppl": 30.1619,
+          "seed": 9999,
+          "lr_max": 0.001,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 3.02743,
+          "train_wall_s": 200.07,
+          "train_tok_per_s": 75013.7,
+          "train_peak_vram_mib": 11296.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.380575,
+          "val_ppl": 29.3877,
+          "seed": 9999,
+          "lr_max": 0.0015,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.98833,
+          "train_wall_s": 200.14,
+          "train_tok_per_s": 74985.2,
+          "train_peak_vram_mib": 11296.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.441987,
+          "val_ppl": 31.249,
+          "seed": 9999,
+          "lr_max": 0.0025,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 3.0551,
+          "train_wall_s": 200.09,
+          "train_tok_per_s": 75004.8,
+          "train_peak_vram_mib": 11296.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.555982,
+          "val_ppl": 35.0222,
+          "seed": 9999,
+          "lr_max": 0.004,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 3.19028,
+          "train_wall_s": 200.06,
+          "train_tok_per_s": 75015.9,
+          "train_peak_vram_mib": 11296.38,
+          "amp_dtype": "torch.bfloat16"
+        }
+      ]
+    },
+    "rope_yarn": {
+      "stage": "lr_sweep",
+      "variant": "rope_yarn",
+      "config": {
+        "variant": "rope_yarn",
+        "vocab_size": 50257,
+        "d_model": 384,
+        "n_layers": 6,
+        "n_heads": 6,
+        "d_ff": 1536,
+        "train_max_len": 512,
+        "path_backend": "fla"
+      },
+      "fla_status": {
+        "installed": true,
+        "version": "0.6.2"
+      },
+      "environment": {
+        "timestamp_utc": "2026-12-30T13:19:10Z",
+        "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+        "git_dirty": false,
+        "config_hash_sha256": "925d90972f47aca1ebd370e8c05e73dac2b310cc798c45eea1608fb48ce6924f",
+        "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+        "python": "3.13.18",
+        "cpu_processor": "x86_64",
+        "cpu_count_logical": 12,
+        "torch_num_threads": 6,
+        "torch_version": "2.14.1+cu130",
+        "numpy_version": "2.4.6",
+        "scipy_version": "1.16.3",
+        "transformers_version": "5.24.1",
+        "datasets_version": "5.0.1",
+        "pytest_version": "9.2.0",
+        "triton_version": "3.8.0",
+        "onnxruntime_version": null,
+        "cuda_available": true,
+        "cuda_version": "13.0",
+        "gpu_name": "NVIDIA L4",
+        "gpu_total_vram_mib": 22563.1,
+        "sdpa_backend_flags": {
+          "flash_sdp_enabled": true,
+          "mem_efficient_sdp_enabled": true,
+          "math_sdp_enabled": true
+        }
+      },
+      "selected_lr_max": 0.0015,
+      "interior_lr_optimum": true,
+      "grid": [
+        {
+          "val_ce_nats": 3.186063,
+          "val_ppl": 24.193,
+          "seed": 9999,
+          "lr_max": 0.0003,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.84212,
+          "train_wall_s": 208.11,
+          "train_tok_per_s": 72115.1,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.071306,
+          "val_ppl": 21.5701,
+          "seed": 9999,
+          "lr_max": 0.0006,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.70931,
+          "train_wall_s": 207.48,
+          "train_tok_per_s": 72332.6,
+          "train_peak_vram_mib": 11515.0,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.035174,
+          "val_ppl": 20.8046,
+          "seed": 9999,
+          "lr_max": 0.001,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.67132,
+          "train_wall_s": 207.68,
+          "train_tok_per_s": 72263.0,
+          "train_peak_vram_mib": 11515.0,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 2.995992,
+          "val_ppl": 20.0052,
+          "seed": 9999,
+          "lr_max": 0.0015,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.62352,
+          "train_wall_s": 207.74,
+          "train_tok_per_s": 72241.6,
+          "train_peak_vram_mib": 11515.0,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.086188,
+          "val_ppl": 21.8935,
+          "seed": 9999,
+          "lr_max": 0.0025,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.71033,
+          "train_wall_s": 207.86,
+          "train_tok_per_s": 72202.8,
+          "train_peak_vram_mib": 11515.0,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.060305,
+          "val_ppl": 21.3341,
+          "seed": 9999,
+          "lr_max": 0.004,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.66802,
+          "train_wall_s": 207.8,
+          "train_tok_per_s": 72221.7,
+          "train_peak_vram_mib": 11515.0,
+          "amp_dtype": "torch.bfloat16"
+        }
+      ]
+    },
+    "alibi": {
+      "stage": "lr_sweep",
+      "variant": "alibi",
+      "config": {
+        "variant": "alibi",
+        "vocab_size": 50257,
+        "d_model": 384,
+        "n_layers": 6,
+        "n_heads": 6,
+        "d_ff": 1536,
+        "train_max_len": 512,
+        "path_backend": "fla"
+      },
+      "fla_status": {
+        "installed": true,
+        "version": "0.6.2"
+      },
+      "environment": {
+        "timestamp_utc": "2026-12-30T16:57:00Z",
+        "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+        "git_dirty": false,
+        "config_hash_sha256": "aec504c716b0b2386bc4b278bdfcb6c2b6075bf07693af0b4cfeff4e35998bfc",
+        "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+        "python": "3.13.18",
+        "cpu_processor": "x86_64",
+        "cpu_count_logical": 12,
+        "torch_num_threads": 6,
+        "torch_version": "2.14.1+cu130",
+        "numpy_version": "2.4.6",
+        "scipy_version": "1.16.3",
+        "transformers_version": "5.24.1",
+        "datasets_version": "5.0.1",
+        "pytest_version": "9.2.0",
+        "triton_version": "3.8.0",
+        "onnxruntime_version": null,
+        "cuda_available": true,
+        "cuda_version": "13.0",
+        "gpu_name": "NVIDIA L4",
+        "gpu_total_vram_mib": 22563.1,
+        "sdpa_backend_flags": {
+          "flash_sdp_enabled": true,
+          "mem_efficient_sdp_enabled": true,
+          "math_sdp_enabled": true
+        }
+      },
+      "selected_lr_max": 0.0015,
+      "interior_lr_optimum": true,
+      "grid": [
+        {
+          "val_ce_nats": 3.048171,
+          "val_ppl": 21.0768,
+          "seed": 9999,
+          "lr_max": 0.0003,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.7037,
+          "train_wall_s": 209.86,
+          "train_tok_per_s": 71513.3,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 2.849096,
+          "val_ppl": 17.2722,
+          "seed": 9999,
+          "lr_max": 0.0006,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.4971,
+          "train_wall_s": 208.71,
+          "train_tok_per_s": 71907.5,
+          "train_peak_vram_mib": 11318.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 2.807657,
+          "val_ppl": 16.5711,
+          "seed": 9999,
+          "lr_max": 0.001,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.45347,
+          "train_wall_s": 208.64,
+          "train_tok_per_s": 71930.3,
+          "train_peak_vram_mib": 11318.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 2.77961,
+          "val_ppl": 16.1127,
+          "seed": 9999,
+          "lr_max": 0.0015,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.4137,
+          "train_wall_s": 208.81,
+          "train_tok_per_s": 71873.0,
+          "train_peak_vram_mib": 11318.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 2.928351,
+          "val_ppl": 18.6968,
+          "seed": 9999,
+          "lr_max": 0.0025,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.54269,
+          "train_wall_s": 208.86,
+          "train_tok_per_s": 71854.7,
+          "train_peak_vram_mib": 11318.38,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.191251,
+          "val_ppl": 24.3188,
+          "seed": 9999,
+          "lr_max": 0.004,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.81561,
+          "train_wall_s": 208.55,
+          "train_tok_per_s": 71962.8,
+          "train_peak_vram_mib": 11318.38,
+          "amp_dtype": "torch.bfloat16"
+        }
+      ]
+    },
+    "fla_path_conv": {
+      "stage": "lr_sweep",
+      "variant": "fla_path_conv",
+      "config": {
+        "variant": "fla_path_conv",
+        "vocab_size": 50257,
+        "d_model": 384,
+        "n_layers": 6,
+        "n_heads": 6,
+        "d_ff": 1340,
+        "train_max_len": 512,
+        "path_backend": "fla"
+      },
+      "fla_status": {
+        "installed": true,
+        "version": "0.6.2"
+      },
+      "environment": {
+        "timestamp_utc": "2026-12-30T07:31:01Z",
+        "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+        "git_dirty": false,
+        "config_hash_sha256": "9e3988eb0c03c619786f2017bc1031f8b8a4d419070f91ba49aee1ef23d3b0b7",
+        "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+        "python": "3.13.18",
+        "cpu_processor": "x86_64",
+        "cpu_count_logical": 12,
+        "torch_num_threads": 6,
+        "torch_version": "2.14.1+cu130",
+        "numpy_version": "2.4.6",
+        "scipy_version": "1.16.3",
+        "transformers_version": "5.24.1",
+        "datasets_version": "5.0.1",
+        "pytest_version": "9.2.0",
+        "triton_version": "3.8.0",
+        "onnxruntime_version": null,
+        "cuda_available": true,
+        "cuda_version": "13.0",
+        "gpu_name": "NVIDIA L4",
+        "gpu_total_vram_mib": 22563.1,
+        "sdpa_backend_flags": {
+          "flash_sdp_enabled": true,
+          "mem_efficient_sdp_enabled": true,
+          "math_sdp_enabled": true
+        }
+      },
+      "selected_lr_max": 0.0025,
+      "interior_lr_optimum": true,
+      "grid": [
+        {
+          "val_ce_nats": 3.247058,
+          "val_ppl": 25.7146,
+          "seed": 9999,
+          "lr_max": 0.0003,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.9096,
+          "train_wall_s": 255.35,
+          "train_tok_per_s": 58773.1,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.129846,
+          "val_ppl": 22.8705,
+          "seed": 9999,
+          "lr_max": 0.0006,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.76879,
+          "train_wall_s": 252.89,
+          "train_tok_per_s": 59346.0,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.038003,
+          "val_ppl": 20.8635,
+          "seed": 9999,
+          "lr_max": 0.001,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.68859,
+          "train_wall_s": 253.0,
+          "train_tok_per_s": 59318.4,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 2.989222,
+          "val_ppl": 19.8702,
+          "seed": 9999,
+          "lr_max": 0.0015,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.60997,
+          "train_wall_s": 253.09,
+          "train_tok_per_s": 59297.1,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 2.969179,
+          "val_ppl": 19.4759,
+          "seed": 9999,
+          "lr_max": 0.0025,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.58817,
+          "train_wall_s": 253.12,
+          "train_tok_per_s": 59290.4,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        {
+          "val_ce_nats": 3.132936,
+          "val_ppl": 22.9412,
+          "seed": 9999,
+          "lr_max": 0.004,
+          "steps": 458,
+          "trained_tokens": 15007744,
+          "final_train_loss": 2.73771,
+          "train_wall_s": 253.09,
+          "train_tok_per_s": 59298.6,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        }
+      ]
+    }
+  },
+  "models": {
+    "nope": [
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T04:20:23Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "5b625e806f4f6f516ef5b569a931927db5855613978bb40d64bbff7dc73876ae",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 101,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.71992,
+          "train_wall_s": 1341.42,
+          "train_tok_per_s": 74554.0,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.672849,
+          "eval_1x_ppl": 5.3273,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 153937.0,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 53.1991,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 62.7251,
+                "2": 62.1762,
+                "3": 56.9207,
+                "4": 48.552,
+                "ge5": 47.5138
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 34.8259,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 52.8523,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 59.201,
+                "2": 52.8697,
+                "3": 55.4307,
+                "4": 52.4839,
+                "ge5": 47.8331
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 40.2174,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 38.4425,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 35.4555,
+                "2": 33.1659,
+                "3": 39.4775,
+                "4": 37.7734,
+                "ge5": 37.3179
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 18.0509,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 38.4425,
+          "prefill_2048_tok_per_s": 407357.1,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T04:43:58Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "e82ee0d96330761eb57e433e708217216ed4b28027560c5eff7662007c7311f8",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 102,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.55259,
+          "train_wall_s": 1339.77,
+          "train_tok_per_s": 74645.6,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.739221,
+          "eval_1x_ppl": 5.6929,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 181850.3,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 55.1678,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 60.6108,
+                "2": 63.0829,
+                "3": 60.1089,
+                "4": 50.2555,
+                "ge5": 45.5801
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 32.8358,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 46.5257,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 48.7893,
+                "2": 42.4801,
+                "3": 50.0375,
+                "4": 44.7691,
+                "ge5": 41.4125
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 35.8696,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 28.085,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 26.5642,
+                "2": 24.1986,
+                "3": 30.2673,
+                "4": 26.4432,
+                "ge5": 26.0116
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 13.6213,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 28.085,
+          "prefill_2048_tok_per_s": 401714.5,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T05:07:28Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "a6f72e32a7332f90a7840c5c55dc17e2bd5b6529e42ea3ceef65d08b253df35f",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 103,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.51887,
+          "train_wall_s": 1337.51,
+          "train_tok_per_s": 74771.6,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.658423,
+          "eval_1x_ppl": 5.251,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 181684.2,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 55.9284,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 62.3336,
+                "2": 67.2927,
+                "3": 59.1757,
+                "4": 52.2998,
+                "ge5": 50.2762
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 37.3134,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 41.8873,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 49.8789,
+                "2": 41.6003,
+                "3": 44.2697,
+                "4": 40.7364,
+                "ge5": 38.3628
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 28.2609,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 15.8438,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 24.4786,
+                "2": 16.2358,
+                "3": 16.6145,
+                "4": 14.7006,
+                "ge5": 15.8382
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 6.6445,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 15.8438,
+          "prefill_2048_tok_per_s": 407174.5,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T05:31:01Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "264808910f8ad4d1e9b65cd3a29530c932337944de502385d54403d9bc2c6086",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 104,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.61393,
+          "train_wall_s": 1340.41,
+          "train_tok_per_s": 74610.1,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.724324,
+          "eval_1x_ppl": 5.6087,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 181997.0,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 52.2148,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 58.1049,
+                "2": 66.2565,
+                "3": 56.4541,
+                "4": 47.7002,
+                "ge5": 44.4751
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 37.3134,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 38.2442,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 45.7627,
+                "2": 39.7989,
+                "3": 40.5618,
+                "4": 36.7037,
+                "ge5": 35.3933
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 34.2391,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 17.0959,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 23.8749,
+                "2": 18.0972,
+                "3": 18.1917,
+                "4": 15.8121,
+                "ge5": 16.6474
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 11.7386,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 17.0959,
+          "prefill_2048_tok_per_s": 414528.7,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T05:54:34Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "916d69a7ef86d43b16c4859f7ef9154267092538995715f767d61d31e0c1f5b5",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 105,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.5535,
+          "train_wall_s": 1341.53,
+          "train_tok_per_s": 74547.7,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.657496,
+          "eval_1x_ppl": 5.2462,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 181306.7,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 53.7808,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 62.4902,
+                "2": 65.285,
+                "3": 56.2986,
+                "4": 52.6405,
+                "ge5": 46.6851
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 37.8109,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 46.8456,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 53.3898,
+                "2": 48.5966,
+                "3": 48.9888,
+                "4": 46.0549,
+                "ge5": 43.3387
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 38.587,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 25.1085,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 29.2536,
+                "2": 23.6815,
+                "3": 25.2107,
+                "4": 24.9552,
+                "ge5": 25.1098
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 13.6213,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 25.1085,
+          "prefill_2048_tok_per_s": 397420.4,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T06:18:08Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "ec9846ee42b6eef7b0e66972e49654d290053385166565c5a9c8f78e9300a353",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 106,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.72848,
+          "train_wall_s": 1339.78,
+          "train_tok_per_s": 74644.9,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.697844,
+          "eval_1x_ppl": 5.4622,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 181375.3,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 54.6756,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 61.2373,
+                "2": 64.5725,
+                "3": 57.3872,
+                "4": 51.448,
+                "ge5": 50.2762
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 35.3234,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 52.5324,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 58.8378,
+                "2": 53.4562,
+                "3": 54.7191,
+                "4": 51.6657,
+                "ge5": 49.0369
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 41.3043,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 28.5463,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 36.5532,
+                "2": 27.4191,
+                "3": 29.8218,
+                "4": 27.0886,
+                "ge5": 27.9769
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 15.0609,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 28.5463,
+          "prefill_2048_tok_per_s": 401728.9,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T06:41:42Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "aacde07aac1fce35ac6d93be057f1524de1e42aeff61faa29562c74c30aff088",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 107,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.68484,
+          "train_wall_s": 1339.82,
+          "train_tok_per_s": 74642.9,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.816746,
+          "eval_1x_ppl": 6.1518,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 181195.9,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 52.9306,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 60.6108,
+                "2": 61.5285,
+                "3": 56.3764,
+                "4": 49.5741,
+                "ge5": 46.1326
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 32.8358,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 46.9344,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 57.385,
+                "2": 49.8953,
+                "3": 49.3633,
+                "4": 45.8796,
+                "ge5": 43.1782
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 41.8478,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 34.8509,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 44.1273,
+                "2": 35.2932,
+                "3": 35.9499,
+                "4": 34.4568,
+                "ge5": 33.2486
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 18.6047,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 34.8509,
+          "prefill_2048_tok_per_s": 400605.7,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "nope",
+        "config": {
+          "variant": "nope",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T07:05:15Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "2aff77f8fd92427425e8bc0be7ccfb91ba0e6f886d029152471b368b4f9369b1",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 108,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.60925,
+          "train_wall_s": 1340.26,
+          "train_tok_per_s": 74618.4,
+          "train_peak_vram_mib": 11297.5,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.72645,
+          "eval_1x_ppl": 5.6207,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 182212.6,
+          "peak_vram_mib": 2210.14,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 56.1969,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 63.2733,
+                "2": 67.0984,
+                "3": 60.9642,
+                "4": 49.9148,
+                "ge5": 49.4475
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 34.8259,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 45.8504,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 58.2324,
+                "2": 49.2669,
+                "3": 49.7004,
+                "4": 43.834,
+                "ge5": 40.3692
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 30.9783,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 22.2033,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 31.0099,
+                "2": 23.1053,
+                "3": 24.6569,
+                "4": 21.4234,
+                "ge5": 18.4971
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 8.8594,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 22.2033,
+          "prefill_2048_tok_per_s": 415953.9,
+          "prefill_2048_peak_vram_mib": 706.65,
+          "prefill_2048_batch_size": 2.0
+        }
+      }
+    ],
+    "rope_yarn": [
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T13:43:43Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "afbbad3a336725c5d8807c81de2280eb00b7daeec35a0b474089fbf58cdad35d",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 101,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.49158,
+          "train_wall_s": 1391.74,
+          "train_tok_per_s": 71858.4,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.456351,
+          "eval_1x_ppl": 4.2903,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 160864.8,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.5794,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.4056,
+                "2": 68.7824,
+                "3": 66.2519,
+                "4": 58.4327,
+                "ge5": 62.4309
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 39.801,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 62.4844,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 62.7119,
+                "2": 67.4906,
+                "3": 65.5431,
+                "4": 60.4909,
+                "ge5": 58.6677
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 43.4783,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 57.6473,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 62.5686,
+                "2": 64.5295,
+                "3": 59.7038,
+                "4": 56.2567,
+                "ge5": 55.4913
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 36.5449,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 57.6473,
+          "prefill_2048_tok_per_s": 344118.4,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T14:08:16Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "600542e2a92b20ca9b52c65dffdef3e5ec566c2ab8b3026cd3243ccaa18fea2a",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 102,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.29263,
+          "train_wall_s": 1392.64,
+          "train_tok_per_s": 71811.8,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.463536,
+          "eval_1x_ppl": 4.3212,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 161668.0,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 64.1163,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.4236,
+                "2": 68.5233,
+                "3": 66.874,
+                "4": 60.8177,
+                "ge5": 59.6685
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 38.806,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 64.4926,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 65.4964,
+                "2": 67.1554,
+                "3": 67.4906,
+                "4": 62.4196,
+                "ge5": 60.9149
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 47.2826,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 58.4326,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 65.2031,
+                "2": 66.3761,
+                "3": 60.9921,
+                "4": 57.3144,
+                "ge5": 54.9595
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 35.5482,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 58.4326,
+          "prefill_2048_tok_per_s": 346875.7,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T14:32:49Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "960dbd6d1accbb2148501e4eb5ef13c08ff5e10e4c210489d747a74661ad5426",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 103,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.31006,
+          "train_wall_s": 1392.12,
+          "train_tok_per_s": 71838.6,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.460229,
+          "eval_1x_ppl": 4.3069,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 161481.1,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.7584,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.4236,
+                "2": 70.013,
+                "3": 66.0964,
+                "4": 59.2845,
+                "ge5": 62.7072
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 41.791,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 62.8754,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 65.8596,
+                "2": 69.5853,
+                "3": 65.4682,
+                "4": 61.3092,
+                "ge5": 59.4703
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 46.1957,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 57.8066,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 65.7519,
+                "2": 67.3955,
+                "3": 60.7151,
+                "4": 56.5256,
+                "ge5": 53.8728
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 36.8771,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 57.8066,
+          "prefill_2048_tok_per_s": 347004.2,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T14:57:21Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "5468027e099f4242f9221783275cc5313ae1861e9660518950e1d714d318b4e7",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 104,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.34663,
+          "train_wall_s": 1391.03,
+          "train_tok_per_s": 71895.1,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.45156,
+          "eval_1x_ppl": 4.2698,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 162157.2,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 62.953,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.8152,
+                "2": 71.114,
+                "3": 65.3188,
+                "4": 61.6695,
+                "ge5": 56.6298
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 40.2985,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 63.4797,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 64.6489,
+                "2": 69.5015,
+                "3": 66.0674,
+                "4": 61.9521,
+                "ge5": 60.0321
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 42.9348,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 57.9054,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 62.2393,
+                "2": 65.209,
+                "3": 59.9085,
+                "4": 57.5117,
+                "ge5": 54.5665
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 37.32,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 57.9054,
+          "prefill_2048_tok_per_s": 342725.7,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T15:21:53Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "3d7b3e3473a6aa2e888109fe2caecb2d7f2a210d4fc5a228ab6fb8dbb97fe52e",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 105,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.3365,
+          "train_wall_s": 1391.26,
+          "train_tok_per_s": 71883.2,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.452944,
+          "eval_1x_ppl": 4.2757,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 160577.1,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 65.4139,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 68.5983,
+                "2": 70.9197,
+                "3": 68.0404,
+                "4": 62.3509,
+                "ge5": 61.0497
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 41.791,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 63.5863,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 66.1017,
+                "2": 69.5434,
+                "3": 66.5169,
+                "4": 61.1338,
+                "ge5": 60.6742
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 46.7391,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 58.504,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 66.7947,
+                "2": 66.1841,
+                "3": 61.0041,
+                "4": 57.3144,
+                "ge5": 55.237
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 37.8738,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 58.504,
+          "prefill_2048_tok_per_s": 347585.9,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T15:46:26Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "8c3f3f183732ca0a8924a103f94cddf66dcc4531b1900e42bdae513f5dfceaec",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 106,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.49139,
+          "train_wall_s": 1392.32,
+          "train_tok_per_s": 71828.4,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.45176,
+          "eval_1x_ppl": 4.2706,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 161513.6,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 64.3848,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.502,
+                "2": 69.7539,
+                "3": 66.2519,
+                "4": 61.1584,
+                "ge5": 62.9834
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 44.2786,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 63.1598,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 63.9225,
+                "2": 67.323,
+                "3": 67.0412,
+                "4": 60.5494,
+                "ge5": 58.427
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 44.5652,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 57.5375,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 63.6663,
+                "2": 64.7511,
+                "3": 60.2336,
+                "4": 56.3464,
+                "ge5": 53.896
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 37.763,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 57.5375,
+          "prefill_2048_tok_per_s": 338782.6,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T16:11:04Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "0858b195f7cd9d5b2c620d95739287c9941670c7afdd91881cba227606850b5b",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 107,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.31191,
+          "train_wall_s": 1392.75,
+          "train_tok_per_s": 71806.3,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.460516,
+          "eval_1x_ppl": 4.3082,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 158726.9,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 64.6085,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.5623,
+                "2": 70.3368,
+                "3": 68.1182,
+                "4": 58.9438,
+                "ge5": 61.326
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 41.2935,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 63.3553,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 64.6489,
+                "2": 66.9041,
+                "3": 66.779,
+                "4": 60.3156,
+                "ge5": 60.1926
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 44.0217,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 55.5714,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 62.9528,
+                "2": 63.451,
+                "3": 57.7414,
+                "4": 54.3385,
+                "ge5": 52.9942
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 32.8904,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 55.5714,
+          "prefill_2048_tok_per_s": 345680.9,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "rope_yarn",
+        "config": {
+          "variant": "rope_yarn",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T16:35:42Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "7b7b117843c960d302d8efefe2ca44bf054a802f807175e63e1f0b0231f4cf6d",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 108,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.33739,
+          "train_wall_s": 1392.15,
+          "train_tok_per_s": 71837.3,
+          "train_peak_vram_mib": 11513.88,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.454946,
+          "eval_1x_ppl": 4.2843,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 158333.4,
+          "peak_vram_mib": 2209.26,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.2662,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.4236,
+                "2": 70.272,
+                "3": 65.9409,
+                "4": 61.4991,
+                "ge5": 56.6298
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 43.2836,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 63.2131,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 64.1646,
+                "2": 68.5798,
+                "3": 66.8539,
+                "4": 61.3092,
+                "ge5": 58.0257
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 46.1957,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 56.9114,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 62.6235,
+                "2": 64.6477,
+                "3": 59.9205,
+                "4": 54.5536,
+                "ge5": 54.1734
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 36.4341,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 56.9114,
+          "prefill_2048_tok_per_s": 365383.3,
+          "prefill_2048_peak_vram_mib": 708.03,
+          "prefill_2048_batch_size": 2.0
+        }
+      }
+    ],
+    "alibi": [
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T17:21:48Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "9098a07dbef5650cc270755310bfc38dbe6da9f2cc8fdcd1b6bcf5ef2ba2587f",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 101,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.50242,
+          "train_wall_s": 1399.39,
+          "train_tok_per_s": 71465.5,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.466133,
+          "eval_1x_ppl": 4.3325,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 165293.3,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 64.0268,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.0141,
+                "2": 69.4301,
+                "3": 66.563,
+                "4": 61.8399,
+                "ge5": 58.5635
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 40.2985,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.7011,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.1913,
+                "2": 69.1244,
+                "3": 69.176,
+                "4": 64.6406,
+                "ge5": 59.7111
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 45.6522,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.6928,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 68.4413,
+                "2": 68.6512,
+                "3": 67.9268,
+                "4": 65.3998,
+                "ge5": 61.7803
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 35.7697,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.6928,
+          "prefill_2048_tok_per_s": 133611.9,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T17:46:34Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "de234d24bcff4b3dfdb43107841c4568245ef89b8238060d418b6534453cba91",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 102,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.28861,
+          "train_wall_s": 1399.08,
+          "train_tok_per_s": 71481.3,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.465786,
+          "eval_1x_ppl": 4.3309,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 166758.8,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 62.2819,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.3453,
+                "2": 68.3938,
+                "3": 64.6967,
+                "4": 60.3066,
+                "ge5": 56.9061
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 41.2935,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.3942,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.1913,
+                "2": 68.7893,
+                "3": 68.9888,
+                "4": 64.8159,
+                "ge5": 63.0016
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 46.1957,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.5445,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 68.0571,
+                "2": 69.0058,
+                "3": 66.9757,
+                "4": 65.5791,
+                "ge5": 62.7514
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 34.9945,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.5445,
+          "prefill_2048_tok_per_s": 133752.5,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T18:11:20Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "5a3b7f3be4cbb51eaee31c9ed2182f475f0182dc2a491a42c3ace1ce7d2af452",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 103,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.30822,
+          "train_wall_s": 1399.43,
+          "train_tok_per_s": 71463.5,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.460126,
+          "eval_1x_ppl": 4.3065,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 166755.4,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.4452,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 65.7009,
+                "2": 70.2073,
+                "3": 65.8631,
+                "4": 60.6474,
+                "ge5": 59.3923
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 42.2886,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.1454,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.0702,
+                "2": 70.088,
+                "3": 68.839,
+                "4": 64.6406,
+                "ge5": 62.4398
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 48.913,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.2749,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 68.7706,
+                "2": 70.7047,
+                "3": 67.999,
+                "4": 65.5611,
+                "ge5": 63.8844
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 38.8704,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 66.2749,
+          "prefill_2048_tok_per_s": 135140.2,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T18:36:06Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "7ccda05ae615a51d210de533e66f59d3ff58d4ab50735d208fe0b91ebab69d7a",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 104,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.35998,
+          "train_wall_s": 1398.12,
+          "train_tok_per_s": 71530.4,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.468967,
+          "eval_1x_ppl": 4.3447,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 166412.5,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.4452,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.4236,
+                "2": 72.7332,
+                "3": 66.874,
+                "4": 59.4549,
+                "ge5": 57.7348
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 40.2985,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.3409,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.3123,
+                "2": 71.4705,
+                "3": 69.0637,
+                "4": 65.4588,
+                "ge5": 61.7175
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 44.5652,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.0003,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 68.6059,
+                "2": 71.3547,
+                "3": 67.8184,
+                "4": 66.0452,
+                "ge5": 62.4509
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 36.5449,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 66.0003,
+          "prefill_2048_tok_per_s": 135859.7,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T19:00:52Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "3105d519315e638c503805512324688fa7ec13d499f11a53e035fcfd5281b063",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 105,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.35444,
+          "train_wall_s": 1397.79,
+          "train_tok_per_s": 71547.1,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.469664,
+          "eval_1x_ppl": 4.3478,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 167069.1,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.7136,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 68.5983,
+                "2": 70.7254,
+                "3": 66.6407,
+                "4": 59.7956,
+                "ge5": 59.6685
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 36.3184,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.4345,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 68.4019,
+                "2": 70.6326,
+                "3": 66.8914,
+                "4": 64.8743,
+                "ge5": 63.0819
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 47.8261,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.0832,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 69.6487,
+                "2": 70.9263,
+                "3": 66.3737,
+                "4": 65.095,
+                "ge5": 62.5896
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 35.7697,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.0832,
+          "prefill_2048_tok_per_s": 134995.6,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T19:25:36Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "7925b4eee0cec6d13067393e8ba62e2c7cfb50b8b5587799ffbc23ef07d84200",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 106,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.49583,
+          "train_wall_s": 1397.8,
+          "train_tok_per_s": 71546.6,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.464985,
+          "eval_1x_ppl": 4.3275,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 167140.8,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 62.774,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.1707,
+                "2": 70.2073,
+                "3": 65.0855,
+                "4": 60.477,
+                "ge5": 58.2873
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 41.2935,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.1098,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 65.9806,
+                "2": 70.6326,
+                "3": 68.9513,
+                "4": 65.225,
+                "ge5": 61.236
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 45.6522,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.4841,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 67.3436,
+                "2": 69.8774,
+                "3": 67.4211,
+                "4": 65.1667,
+                "ge5": 62.1734
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 38.6489,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.4841,
+          "prefill_2048_tok_per_s": 135003.5,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T19:50:20Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "b0a82fd22dafadbfdf5b7bc10cf976dab9ded92fb7b592fc746da42b395edc2f",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 107,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.31875,
+          "train_wall_s": 1397.57,
+          "train_tok_per_s": 71558.2,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.472841,
+          "eval_1x_ppl": 4.3616,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 166857.4,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.7136,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.4056,
+                "2": 70.013,
+                "3": 66.563,
+                "4": 60.477,
+                "ge5": 58.8398
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 39.3035,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.021,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.4334,
+                "2": 70.6326,
+                "3": 68.764,
+                "4": 64.699,
+                "ge5": 61.9583
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 49.4565,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.0113,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 68.0571,
+                "2": 70.6308,
+                "3": 68.0713,
+                "4": 65.9914,
+                "ge5": 62.0809
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 35.2159,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 66.0113,
+          "prefill_2048_tok_per_s": 136185.4,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "alibi",
+        "config": {
+          "variant": "alibi",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1536,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29937024,
+        "non_embedding_body_params": 10638336,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T20:15:05Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "8e85a5e6d4dd00a241de45f07950413ae55e18250d5748eb6ac1cfe05abd2406",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 108,
+          "lr_max": 0.0015,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.3431,
+          "train_wall_s": 1398.21,
+          "train_tok_per_s": 71525.7,
+          "train_peak_vram_mib": 11317.56,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.46658,
+          "eval_1x_ppl": 4.3344,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 167272.1,
+          "peak_vram_mib": 2210.95,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 62.4161,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.502,
+                "2": 70.7254,
+                "3": 66.0964,
+                "4": 58.6031,
+                "ge5": 55.5249
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 39.3035,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.9321,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 68.523,
+                "2": 70.8002,
+                "3": 68.4644,
+                "4": 64.9912,
+                "ge5": 61.7978
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 46.1957,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.0557,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 67.618,
+                "2": 69.7296,
+                "3": 66.7349,
+                "4": 65.0054,
+                "ge5": 61.896
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 36.3234,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.0557,
+          "prefill_2048_tok_per_s": 134547.4,
+          "prefill_2048_peak_vram_mib": 709.09,
+          "prefill_2048_batch_size": 2.0
+        }
+      }
+    ],
+    "fla_path_conv": [
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T08:00:43Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "d4fb5894afc7f982840e7c462b4dab93feb79953b0bacdc4c92df1b545e91f15",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 101,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.49181,
+          "train_wall_s": 1688.49,
+          "train_tok_per_s": 59229.3,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.455518,
+          "eval_1x_ppl": 4.2867,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 130510.4,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 62.774,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.5803,
+                "2": 69.5596,
+                "3": 65.8631,
+                "4": 58.4327,
+                "ge5": 58.8398
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 39.801,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.3053,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.3123,
+                "2": 69.8366,
+                "3": 69.4007,
+                "4": 63.8223,
+                "ge5": 63.0819
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 50.5435,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.4402,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 67.8924,
+                "2": 68.6069,
+                "3": 66.9516,
+                "4": 65.0412,
+                "ge5": 63.052
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 40.3101,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.4402,
+          "prefill_2048_tok_per_s": 287997.2,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T08:30:24Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "88e7f77f0c0c9538bd9261f38cb74a280cd3cc67c78c6194ed1950d4759484ed",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 102,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.3065,
+          "train_wall_s": 1688.21,
+          "train_tok_per_s": 59239.2,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.47219,
+          "eval_1x_ppl": 4.3588,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 133015.6,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 64.877,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.4056,
+                "2": 67.5518,
+                "3": 67.7294,
+                "4": 61.6695,
+                "ge5": 59.9448
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 39.801,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 68.118,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 66.1017,
+                "2": 68.2447,
+                "3": 70.412,
+                "4": 67.3875,
+                "ge5": 64.2055
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 48.3696,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 67.7742,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 66.3557,
+                "2": 68.341,
+                "3": 68.8418,
+                "4": 67.9455,
+                "ge5": 65.5029
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 39.0919,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 67.7742,
+          "prefill_2048_tok_per_s": 292324.7,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T09:00:02Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "f91a1c981c6c0005cda4425913d8a4d8752c9be4254499a0c2bb5e5fa628b025",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 103,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.29992,
+          "train_wall_s": 1686.25,
+          "train_tok_per_s": 59307.8,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.449459,
+          "eval_1x_ppl": 4.2608,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 131770.3,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.3557,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.9538,
+                "2": 70.013,
+                "3": 66.2519,
+                "4": 58.6031,
+                "ge5": 60.7735
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 41.791,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.9451,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 66.586,
+                "2": 69.9623,
+                "3": 69.4382,
+                "4": 65.8679,
+                "ge5": 63.0819
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 48.913,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.533,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 67.7827,
+                "2": 70.1433,
+                "3": 68.0472,
+                "4": 66.1169,
+                "ge5": 64.1618
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 39.7564,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 66.533,
+          "prefill_2048_tok_per_s": 285821.5,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T09:29:40Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "599ab6acc81bbe30c899832aec5005e30fff157fc72e5812483ef4c437a4f629",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 104,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.34719,
+          "train_wall_s": 1685.53,
+          "train_tok_per_s": 59333.3,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.45172,
+          "eval_1x_ppl": 4.2705,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 133234.6,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 64.6532,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 69.4597,
+                "2": 71.1788,
+                "3": 68.3515,
+                "4": 59.9659,
+                "ge5": 59.116
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 40.796,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 68.0469,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 69.4915,
+                "2": 73.1881,
+                "3": 70.7116,
+                "4": 65.9264,
+                "ge5": 65.2488
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 52.7174,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 67.571,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 69.2097,
+                "2": 73.157,
+                "3": 69.4679,
+                "4": 66.8878,
+                "ge5": 64.8092
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 39.2027,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 67.571,
+          "prefill_2048_tok_per_s": 280817.3,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T09:59:25Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "d8668d201a2dccef0b93e85c890fdfd4ce970d2ff4b707c6019e6958c07f7865",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 105,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.35342,
+          "train_wall_s": 1688.46,
+          "train_tok_per_s": 59230.2,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.461243,
+          "eval_1x_ppl": 4.3113,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 128097.7,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.1767,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.7972,
+                "2": 68.7824,
+                "3": 65.7076,
+                "4": 59.2845,
+                "ge5": 60.4972
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 41.2935,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.0435,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.5545,
+                "2": 68.7474,
+                "3": 67.1536,
+                "4": 63.9392,
+                "ge5": 62.0385
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 48.913,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.0722,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 67.7278,
+                "2": 68.8137,
+                "3": 66.3496,
+                "4": 64.8261,
+                "ge5": 62.9364
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 38.6489,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.0722,
+          "prefill_2048_tok_per_s": 280450.4,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T10:29:06Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "90b163fcf358347042957ecfa201b406e3875a88598b7994a3f62f86a2ff3142",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 106,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.48105,
+          "train_wall_s": 1688.39,
+          "train_tok_per_s": 59232.9,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.446306,
+          "eval_1x_ppl": 4.2474,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 132338.8,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 64.519,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 68.4417,
+                "2": 70.0777,
+                "3": 67.4184,
+                "4": 61.3288,
+                "ge5": 59.3923
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 42.2886,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 67.496,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.4334,
+                "2": 71.0934,
+                "3": 70.3745,
+                "4": 65.6926,
+                "ge5": 63.8042
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 47.2826,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 67.5929,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 69.2645,
+                "2": 70.8229,
+                "3": 69.0344,
+                "4": 67.3718,
+                "ge5": 65.1098
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 38.8704,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 67.5929,
+          "prefill_2048_tok_per_s": 287985.2,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T10:58:45Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "6824e46f0e7dfeff376a248ffb4c1707adacdaae645b74e26c8f27727838d5e9",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 107,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.31701,
+          "train_wall_s": 1688.25,
+          "train_tok_per_s": 59237.7,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.464422,
+          "eval_1x_ppl": 4.325,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 133912.5,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.6242,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 67.267,
+                "2": 70.013,
+                "3": 67.1073,
+                "4": 58.4327,
+                "ge5": 59.6685
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 43.2836,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 67.0339,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 68.2809,
+                "2": 69.669,
+                "3": 69.176,
+                "4": 64.5237,
+                "ge5": 65.8909
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 50.5435,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 66.1431,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 68.2217,
+                "2": 69.7592,
+                "3": 67.1563,
+                "4": 65.7225,
+                "ge5": 64.7399
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 38.8704,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 66.1431,
+          "prefill_2048_tok_per_s": 288650.1,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      },
+      {
+        "stage": "train_seed",
+        "variant": "fla_path_conv",
+        "config": {
+          "variant": "fla_path_conv",
+          "vocab_size": 50257,
+          "d_model": 384,
+          "n_layers": 6,
+          "n_heads": 6,
+          "d_ff": 1340,
+          "train_max_len": 512,
+          "path_backend": "fla"
+        },
+        "params": 29938188,
+        "non_embedding_body_params": 10639500,
+        "fla_status": {
+          "installed": true,
+          "version": "0.6.2"
+        },
+        "environment": {
+          "timestamp_utc": "2026-12-30T11:28:25Z",
+          "git_commit": "347f871406204985e3a43ae1984bf1858ac55b74",
+          "git_dirty": false,
+          "config_hash_sha256": "372b51b68f9eedd76fc2f3c977067c91f7571c33b6cb21ef6535233dc1bf1696",
+          "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+          "python": "3.13.18",
+          "cpu_processor": "x86_64",
+          "cpu_count_logical": 12,
+          "torch_num_threads": 6,
+          "torch_version": "2.14.1+cu130",
+          "numpy_version": "2.4.6",
+          "scipy_version": "1.16.3",
+          "transformers_version": "5.24.1",
+          "datasets_version": "5.0.1",
+          "pytest_version": "9.2.0",
+          "triton_version": "3.8.0",
+          "onnxruntime_version": null,
+          "cuda_available": true,
+          "cuda_version": "13.0",
+          "gpu_name": "NVIDIA L4",
+          "gpu_total_vram_mib": 22563.1,
+          "sdpa_backend_flags": {
+            "flash_sdp_enabled": true,
+            "mem_efficient_sdp_enabled": true,
+            "math_sdp_enabled": true
+          }
+        },
+        "train": {
+          "seed": 108,
+          "lr_max": 0.0025,
+          "steps": 3052,
+          "trained_tokens": 100007936,
+          "final_train_loss": 1.35607,
+          "train_wall_s": 1688.69,
+          "train_tok_per_s": 59222.1,
+          "train_peak_vram_mib": 11805.03,
+          "amp_dtype": "torch.bfloat16"
+        },
+        "eval": {
+          "eval_1x_ce_nats": 1.474136,
+          "eval_1x_ppl": 4.3673,
+          "eval_1x_chunks": 2000,
+          "inference_tok_per_s": 132267.3,
+          "peak_vram_mib": 2209.02,
+          "horizons": {
+            "1x": {
+              "max_len": 512,
+              "min_pos": 1,
+              "delim_d3_acc_pct": 63.2215,
+              "delim_d3_n": 2235,
+              "per_depth_acc_pct": {
+                "1": 66.6406,
+                "2": 68.329,
+                "3": 66.9518,
+                "4": 56.7291,
+                "ge5": 60.4972
+              },
+              "per_depth_n": {
+                "1": 1277,
+                "2": 1544,
+                "3": 1286,
+                "4": 587,
+                "ge5": 362
+              },
+              "scope_acc_pct": 39.801,
+              "scope_n": 201
+            },
+            "2x": {
+              "max_len": 1024,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.861,
+              "delim_d3_n": 5627,
+              "per_depth_acc_pct": {
+                "1": 67.0702,
+                "2": 69.0825,
+                "3": 68.9139,
+                "4": 63.7639,
+                "ge5": 62.199
+              },
+              "per_depth_n": {
+                "1": 826,
+                "2": 2387,
+                "3": 2670,
+                "4": 1711,
+                "ge5": 1246
+              },
+              "scope_acc_pct": 48.913,
+              "scope_n": 184
+            },
+            "4x": {
+              "max_len": 2048,
+              "min_pos": 512,
+              "delim_d3_acc_pct": 65.6434,
+              "delim_d3_n": 18209,
+              "per_depth_acc_pct": {
+                "1": 67.8375,
+                "2": 69.3308,
+                "3": 67.1804,
+                "4": 65.0054,
+                "ge5": 63.5145
+              },
+              "per_depth_n": {
+                "1": 1822,
+                "2": 6769,
+                "3": 8306,
+                "4": 5578,
+                "ge5": 4325
+              },
+              "scope_acc_pct": 38.7597,
+              "scope_n": 903
+            }
+          },
+          "primary_struct_4x_d3_acc_pct": 65.6434,
+          "prefill_2048_tok_per_s": 290273.0,
+          "prefill_2048_peak_vram_mib": 704.53,
+          "prefill_2048_batch_size": 2.0
+        }
+      }
+    ]
+  },
+  "gate_evaluation": {
+    "n_seeds": 8,
+    "primary_nope_gate_verdict": "PASS_NOPE_GATE",
+    "v092_vs_nope": {
+      "4x_d3": {
+        "n_seeds": 8,
+        "mean_diff": 38.769,
+        "std_diff": 8.233,
+        "diff_t_ci95_low": 31.886,
+        "diff_t_ci95_high": 45.652,
+        "t_stat": 13.3193,
+        "p_paired_t": 3e-06,
+        "p_paired_perm_exact": 0.007812,
+        "wins_a_gt_b": 8,
+        "ties": 0,
+        "losses_a_lt_b": 0
+      },
+      "4x_scope": {
+        "n_seeds": 8,
+        "mean_diff": 23.436,
+        "std_diff": 3.921,
+        "diff_t_ci95_low": 20.158,
+        "diff_t_ci95_high": 26.714,
+        "t_stat": 16.905,
+        "p_paired_t": 1e-06,
+        "p_paired_perm_exact": 0.007812,
+        "wins_a_gt_b": 8,
+        "ties": 0,
+        "losses_a_lt_b": 0
+      },
+      "1x_ce": {
+        "n_seeds": 8,
+        "mean_diff": -0.206,
+        "std_diff": 0.039,
+        "diff_t_ci95_low": -0.239,
+        "diff_t_ci95_high": -0.173,
+        "t_stat": -14.8087,
+        "p_paired_t": 2e-06,
+        "p_paired_perm_exact": 0.007812,
+        "wins_a_gt_b": 0,
+        "ties": 0,
+        "losses_a_lt_b": 8
+      }
+    },
+    "summaries": {
+      "v092_all6_gated": {
+        "4x_d3": {
+          "n_seeds": 8,
+          "values": [
+            64.935,
+            65.512,
+            66.033,
+            64.858,
+            65.21,
+            64.111,
+            64.583,
+            65.089
+          ],
+          "mean": 65.041,
+          "std": 0.58,
+          "sem": 0.205,
+          "t_ci95_low": 64.556,
+          "t_ci95_high": 65.526,
+          "t_ci95_halfwidth": 0.485,
+          "boot_ci95_low": 64.67,
+          "boot_ci95_high": 65.416,
+          "min": 64.111,
+          "max": 66.033
+        },
+        "4x_scope": {
+          "n_seeds": 8,
+          "values": [
+            36.766,
+            37.209,
+            34.33,
+            38.76,
+            38.981,
+            35.77,
+            36.323,
+            35.548
+          ],
+          "mean": 36.711,
+          "std": 1.588,
+          "sem": 0.562,
+          "t_ci95_low": 35.383,
+          "t_ci95_high": 38.039,
+          "t_ci95_halfwidth": 1.328,
+          "boot_ci95_low": 35.7,
+          "boot_ci95_high": 37.763,
+          "min": 34.33,
+          "max": 38.981
+        },
+        "1x_ce": {
+          "n_seeds": 8,
+          "values": [
+            1.494,
+            1.488,
+            1.506,
+            1.521,
+            1.484,
+            1.502,
+            1.553,
+            1.495
+          ],
+          "mean": 1.505,
+          "std": 0.022,
+          "sem": 0.008,
+          "t_ci95_low": 1.487,
+          "t_ci95_high": 1.524,
+          "t_ci95_halfwidth": 0.019,
+          "boot_ci95_low": 1.493,
+          "boot_ci95_high": 1.521,
+          "min": 1.484,
+          "max": 1.553
+        }
+      },
+      "nope": {
+        "4x_d3": {
+          "n_seeds": 8,
+          "values": [
+            38.443,
+            28.085,
+            15.844,
+            17.096,
+            25.108,
+            28.546,
+            34.851,
+            22.203
+          ],
+          "mean": 26.272,
+          "std": 7.938,
+          "sem": 2.806,
+          "t_ci95_low": 19.636,
+          "t_ci95_high": 32.908,
+          "t_ci95_halfwidth": 6.636,
+          "boot_ci95_low": 21.221,
+          "boot_ci95_high": 31.46,
+          "min": 15.844,
+          "max": 38.443
+        },
+        "4x_scope": {
+          "n_seeds": 8,
+          "values": [
+            18.051,
+            13.621,
+            6.644,
+            11.739,
+            13.621,
+            15.061,
+            18.605,
+            8.859
+          ],
+          "mean": 13.275,
+          "std": 4.148,
+          "sem": 1.467,
+          "t_ci95_low": 9.807,
+          "t_ci95_high": 16.743,
+          "t_ci95_halfwidth": 3.468,
+          "boot_ci95_low": 10.534,
+          "boot_ci95_high": 15.891,
+          "min": 6.644,
+          "max": 18.605
+        },
+        "1x_ce": {
+          "n_seeds": 8,
+          "values": [
+            1.673,
+            1.739,
+            1.658,
+            1.724,
+            1.657,
+            1.698,
+            1.817,
+            1.726
+          ],
+          "mean": 1.712,
+          "std": 0.053,
+          "sem": 0.019,
+          "t_ci95_low": 1.667,
+          "t_ci95_high": 1.756,
+          "t_ci95_halfwidth": 0.044,
+          "boot_ci95_low": 1.681,
+          "boot_ci95_high": 1.748,
+          "min": 1.657,
+          "max": 1.817
+        }
+      },
+      "rope_yarn": {
+        "4x_d3": {
+          "n_seeds": 8,
+          "values": [
+            57.647,
+            58.433,
+            57.807,
+            57.905,
+            58.504,
+            57.538,
+            55.571,
+            56.911
+          ],
+          "mean": 57.54,
+          "std": 0.942,
+          "sem": 0.333,
+          "t_ci95_low": 56.752,
+          "t_ci95_high": 58.327,
+          "t_ci95_halfwidth": 0.788,
+          "boot_ci95_low": 56.894,
+          "boot_ci95_high": 58.074,
+          "min": 55.571,
+          "max": 58.504
+        },
+        "4x_scope": {
+          "n_seeds": 8,
+          "values": [
+            36.545,
+            35.548,
+            36.877,
+            37.32,
+            37.874,
+            37.763,
+            32.89,
+            36.434
+          ],
+          "mean": 36.406,
+          "std": 1.611,
+          "sem": 0.57,
+          "t_ci95_low": 35.06,
+          "t_ci95_high": 37.753,
+          "t_ci95_halfwidth": 1.347,
+          "boot_ci95_low": 35.285,
+          "boot_ci95_high": 37.292,
+          "min": 32.89,
+          "max": 37.874
+        },
+        "1x_ce": {
+          "n_seeds": 8,
+          "values": [
+            1.456,
+            1.464,
+            1.46,
+            1.452,
+            1.453,
+            1.452,
+            1.461,
+            1.455
+          ],
+          "mean": 1.456,
+          "std": 0.004,
+          "sem": 0.002,
+          "t_ci95_low": 1.453,
+          "t_ci95_high": 1.46,
+          "t_ci95_halfwidth": 0.004,
+          "boot_ci95_low": 1.454,
+          "boot_ci95_high": 1.459,
+          "min": 1.452,
+          "max": 1.464
+        }
+      },
+      "alibi": {
+        "4x_d3": {
+          "n_seeds": 8,
+          "values": [
+            65.693,
+            65.544,
+            66.275,
+            66.0,
+            65.083,
+            65.484,
+            66.011,
+            65.056
+          ],
+          "mean": 65.643,
+          "std": 0.441,
+          "sem": 0.156,
+          "t_ci95_low": 65.275,
+          "t_ci95_high": 66.012,
+          "t_ci95_halfwidth": 0.368,
+          "boot_ci95_low": 65.358,
+          "boot_ci95_high": 65.925,
+          "min": 65.056,
+          "max": 66.275
+        },
+        "4x_scope": {
+          "n_seeds": 8,
+          "values": [
+            35.77,
+            34.995,
+            38.87,
+            36.545,
+            35.77,
+            38.649,
+            35.216,
+            36.323
+          ],
+          "mean": 36.517,
+          "std": 1.476,
+          "sem": 0.522,
+          "t_ci95_low": 35.283,
+          "t_ci95_high": 37.751,
+          "t_ci95_halfwidth": 1.234,
+          "boot_ci95_low": 35.645,
+          "boot_ci95_high": 37.528,
+          "min": 34.995,
+          "max": 38.87
+        },
+        "1x_ce": {
+          "n_seeds": 8,
+          "values": [
+            1.466,
+            1.466,
+            1.46,
+            1.469,
+            1.47,
+            1.465,
+            1.473,
+            1.467
+          ],
+          "mean": 1.467,
+          "std": 0.004,
+          "sem": 0.001,
+          "t_ci95_low": 1.464,
+          "t_ci95_high": 1.47,
+          "t_ci95_halfwidth": 0.003,
+          "boot_ci95_low": 1.464,
+          "boot_ci95_high": 1.469,
+          "min": 1.46,
+          "max": 1.473
+        }
+      },
+      "fla_path_conv": {
+        "4x_d3": {
+          "n_seeds": 8,
+          "values": [
+            65.44,
+            67.774,
+            66.533,
+            67.571,
+            65.072,
+            67.593,
+            66.143,
+            65.643
+          ],
+          "mean": 66.471,
+          "std": 1.068,
+          "sem": 0.378,
+          "t_ci95_low": 65.578,
+          "t_ci95_high": 67.364,
+          "t_ci95_halfwidth": 0.893,
+          "boot_ci95_low": 65.802,
+          "boot_ci95_high": 67.171,
+          "min": 65.072,
+          "max": 67.774
+        },
+        "4x_scope": {
+          "n_seeds": 8,
+          "values": [
+            40.31,
+            39.092,
+            39.756,
+            39.203,
+            38.649,
+            38.87,
+            38.87,
+            38.76
+          ],
+          "mean": 39.189,
+          "std": 0.569,
+          "sem": 0.201,
+          "t_ci95_low": 38.713,
+          "t_ci95_high": 39.665,
+          "t_ci95_halfwidth": 0.476,
+          "boot_ci95_low": 38.857,
+          "boot_ci95_high": 39.59,
+          "min": 38.649,
+          "max": 40.31
+        },
+        "1x_ce": {
+          "n_seeds": 8,
+          "values": [
+            1.456,
+            1.472,
+            1.449,
+            1.452,
+            1.461,
+            1.446,
+            1.464,
+            1.474
+          ],
+          "mean": 1.459,
+          "std": 0.01,
+          "sem": 0.004,
+          "t_ci95_low": 1.451,
+          "t_ci95_high": 1.468,
+          "t_ci95_halfwidth": 0.009,
+          "boot_ci95_low": 1.453,
+          "boot_ci95_high": 1.466,
+          "min": 1.446,
+          "max": 1.474
+        }
+      }
+    },
+    "v092_vs_rope_yarn": {
+      "4x_d3": {
+        "n_seeds": 8,
+        "mean_diff": 7.502,
+        "std_diff": 0.869,
+        "diff_t_ci95_low": 6.775,
+        "diff_t_ci95_high": 8.228,
+        "t_stat": 24.4213,
+        "p_paired_t": 0.0,
+        "p_paired_perm_exact": 0.007812,
+        "wins_a_gt_b": 8,
+        "ties": 0,
+        "losses_a_lt_b": 0
+      },
+      "4x_scope": {
+        "n_seeds": 8,
+        "mean_diff": 0.305,
+        "std_diff": 2.014,
+        "diff_t_ci95_low": -1.379,
+        "diff_t_ci95_high": 1.988,
+        "t_stat": 0.4277,
+        "p_paired_t": 0.681745,
+        "p_paired_perm_exact": 0.695312,
+        "wins_a_gt_b": 5,
+        "ties": 0,
+        "losses_a_lt_b": 3
+      },
+      "1x_ce": {
+        "n_seeds": 8,
+        "mean_diff": 0.049,
+        "std_diff": 0.022,
+        "diff_t_ci95_low": 0.03,
+        "diff_t_ci95_high": 0.067,
+        "t_stat": 6.2416,
+        "p_paired_t": 0.000428,
+        "p_paired_perm_exact": 0.007812,
+        "wins_a_gt_b": 8,
+        "ties": 0,
+        "losses_a_lt_b": 0
+      }
+    },
+    "v092_vs_alibi": {
+      "4x_d3": {
+        "n_seeds": 8,
+        "mean_diff": -0.602,
+        "std_diff": 0.652,
+        "diff_t_ci95_low": -1.148,
+        "diff_t_ci95_high": -0.057,
+        "t_stat": -2.6097,
+        "p_paired_t": 0.034926,
+        "p_paired_perm_exact": 0.054688,
+        "wins_a_gt_b": 2,
+        "ties": 0,
+        "losses_a_lt_b": 6
+      },
+      "4x_scope": {
+        "n_seeds": 8,
+        "mean_diff": 0.194,
+        "std_diff": 2.714,
+        "diff_t_ci95_low": -2.075,
+        "diff_t_ci95_high": 2.463,
+        "t_stat": 0.202,
+        "p_paired_t": 0.845668,
+        "p_paired_perm_exact": 0.835938,
+        "wins_a_gt_b": 5,
+        "ties": 0,
+        "losses_a_lt_b": 3
+      },
+      "1x_ce": {
+        "n_seeds": 8,
+        "mean_diff": 0.038,
+        "std_diff": 0.021,
+        "diff_t_ci95_low": 0.021,
+        "diff_t_ci95_high": 0.056,
+        "t_stat": 5.2475,
+        "p_paired_t": 0.001189,
+        "p_paired_perm_exact": 0.007812,
+        "wins_a_gt_b": 8,
+        "ties": 0,
+        "losses_a_lt_b": 0
+      }
+    },
+    "v092_vs_fla_path_conv": {
+      "4x_d3": {
+        "n_seeds": 8,
+        "mean_diff": -1.43,
+        "std_diff": 1.282,
+        "diff_t_ci95_low": -2.502,
+        "diff_t_ci95_high": -0.358,
+        "t_stat": -3.1542,
+        "p_paired_t": 0.016057,
+        "p_paired_perm_exact": 0.015625,
+        "wins_a_gt_b": 1,
+        "ties": 0,
+        "losses_a_lt_b": 7
+      },
+      "4x_scope": {
+        "n_seeds": 8,
+        "mean_diff": -2.478,
+        "std_diff": 1.819,
+        "diff_t_ci95_low": -3.998,
+        "diff_t_ci95_high": -0.957,
+        "t_stat": -3.8536,
+        "p_paired_t": 0.006263,
+        "p_paired_perm_exact": 0.015625,
+        "wins_a_gt_b": 1,
+        "ties": 0,
+        "losses_a_lt_b": 7
+      },
+      "1x_ce": {
+        "n_seeds": 8,
+        "mean_diff": 0.046,
+        "std_diff": 0.026,
+        "diff_t_ci95_low": 0.024,
+        "diff_t_ci95_high": 0.068,
+        "t_stat": 5.0325,
+        "p_paired_t": 0.001509,
+        "p_paired_perm_exact": 0.007812,
+        "wins_a_gt_b": 8,
+        "ties": 0,
+        "losses_a_lt_b": 0
+      }
+    },
+    "fla_path_conv_vs_path_noconv": {
+      "4x_d3": {
+        "n_seeds": 8,
+        "mean_diff": 0.413,
+        "std_diff": 1.205,
+        "diff_t_ci95_low": -0.595,
+        "diff_t_ci95_high": 1.42,
+        "t_stat": 0.9684,
+        "p_paired_t": 0.365099,
+        "p_paired_perm_exact": 0.34375,
+        "wins_a_gt_b": 4,
+        "ties": 0,
+        "losses_a_lt_b": 4
+      },
+      "4x_scope": {
+        "n_seeds": 8,
+        "mean_diff": -0.0,
+        "std_diff": 0.598,
+        "diff_t_ci95_low": -0.5,
+        "diff_t_ci95_high": 0.5,
+        "t_stat": -0.0,
+        "p_paired_t": 1.0,
+        "p_paired_perm_exact": 1.0,
+        "wins_a_gt_b": 4,
+        "ties": 1,
+        "losses_a_lt_b": 3
+      },
+      "1x_ce": {
+        "n_seeds": 8,
+        "mean_diff": -0.017,
+        "std_diff": 0.012,
+        "diff_t_ci95_low": -0.027,
+        "diff_t_ci95_high": -0.007,
+        "t_stat": -3.9097,
+        "p_paired_t": 0.005826,
+        "p_paired_perm_exact": 0.015625,
+        "wins_a_gt_b": 1,
+        "ties": 0,
+        "losses_a_lt_b": 7
+      }
+    }
+  }
+}

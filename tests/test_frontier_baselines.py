@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """First-principles FP64 unit tests for PaTH Attention, DeltaNet, Neg-Eig DeltaNet,
 Gated DeltaNet, statistical confidence intervals, and strict git-reproducibility guards.

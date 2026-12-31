@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Generate publication-grade vector PDF figures for Spin4TransportLLM_Preprint_2026.pdf
 directly from committed raw JSON benchmark files (zero hardcoded fabricated values).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Milestone 6C: Multi-Seed Extended Training Evaluation — Equal-Token AND Equal-Compute
 (RoPE vs ALiBi vs Abelian SO(2) vs Unreg. Spin(4) vs Regularized Spin(4) vs Hybrid Spin(4)+RoPE).

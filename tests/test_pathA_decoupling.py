@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Phase 0.6 Verification: Path A (`spin4_wrappers`) is strictly decoupled from Path B
 (`spin4_transport`) and PyTorch (`torch`), while preserving backwards-compatible re-exports.

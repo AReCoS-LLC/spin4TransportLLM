@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
-# Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)
 """v0.7.0 Scale-Up GPU Benchmark Suite (A100 / H100 / L4):
   Qwen/Qwen2.5-7B-Instruct & Google gemma-2-2b-it / gemma-2-9b-it
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Equal-Parameter Selective Diagonal Linear-Recurrence SSM (Mamba-1/2 Mathematical Analog)
 evaluated on the EXACT same Bench D1 (Delayed-Cue Override d=4..64), Bench F1a (Non-Solvable

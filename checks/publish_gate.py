@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Automated Pre-Publish Integrity Gate for spin4TransportLLM (P1-P4).
 
@@ -225,13 +225,19 @@ def p3_benchmark_json_check() -> None:
 
 def p4_claims_and_plugin_manifest() -> None:
     banned = ["eliminates all hallucinations", "zero hallucinations on all english", "100% hallucination-free open-domain"]
-    for p in (ROOT / "README.md", ROOT / "docs" / "index.html", ROOT / "COMMERCIAL_LICENSE.md"):
+    for p in (ROOT / "README.md", ROOT / "docs" / "index.html"):
         txt = p.read_text(encoding="utf-8").lower()
         for phrase in banned:
             if phrase in txt:
                 raise RuntimeError(f"P4 FAILED: Overclaim phrase '{phrase}' found in {p.name}")
+    # Pure Apache-2.0 & Module C2 zero-leak firewall checks
+    lic_txt = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    if "Apache License" not in lic_txt or "Version 2.0" not in lic_txt:
+        raise RuntimeError("P4 FAILED: LICENSE must be Apache License, Version 2.0")
+    if (ROOT / "COMMERCIAL_LICENSE.md").exists():
+        raise RuntimeError("P4 FAILED: COMMERCIAL_LICENSE.md must not exist in Apache-2.0 release")
     html_txt = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
-    if "Pending" in html_txt.replace("Patent Pending", ""):
+    if "Pending" in html_txt:
         raise RuntimeError("P4 FAILED: Unfilled 'Pending' placeholder left in docs/index.html")
     # Antigravity / Claude plugin manifest allowed keys check
     allowed_keys = {"name", "displayName", "version", "description", "author", "homepage", "repository", "logo", "suggestedPrompts", "disabled"}
@@ -253,10 +259,11 @@ def p4_claims_and_plugin_manifest() -> None:
     )
     if tracked_local.returncode == 0 and tracked_local.stdout.strip():
         raise RuntimeError(f"P4 FAILED: Local-only docs_local/ files tracked in public git: {tracked_local.stdout.strip()}")
-    # Internal-repo / decoupling leak scan across all tracked source/doc files (excluding this gate itself)
+    # Internal-repo / decoupling / license-split leak scan across all tracked source/doc files (excluding this gate itself)
     leak_re = re.compile(
         r"\b(?:VCPM|vaporCompressionPhysicsModels|arecosWebsite|arecosOps|premAnalysis|heatPumpControlSuite|controlPrimer)\b"
-        r"|repos_Thermal|vortex[- ]lattice|rotorcraft/aeroelasticity|Authorship\s*&\s*Implementation\s+Disclosure",
+        r"|repos_Thermal|vortex[- ]lattice|rotorcraft/aeroelasticity|Authorship\s*&\s*Implementation\s+Disclosure"
+        r"|AGPL|COMMERCIAL_LICENSE|memory_governor|GainScheduledKalman",
         re.I,
     )
     tracked_all = subprocess.run(

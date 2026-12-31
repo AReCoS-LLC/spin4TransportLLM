@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+﻿# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Backwards-compatible re-export shim for Path A (spin4_wrappers.subspace_filter)."""
 from spin4_wrappers.subspace_filter import *  # noqa: F401, F403

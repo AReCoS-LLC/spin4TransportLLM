@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Generate publication-grade Part 2 figure (paper/fig5_part2_fair_baselines_l4.pdf) directly
 from the verified clean-git (317459aa7c) 5-seed NVIDIA L4 GPU Part 2 JSON results.

@@ -28,5 +28,5 @@ pip install git+https://github.com/AReCoS-LLC/spin4TransportLLM.git
 ```
 
 ## Licensing
-- Free open-source evaluation & academic use: GNU AGPL-3.0.
-- Commercial pretraining, proprietary serving, or enterprise pilots: contact `info@arecos.net`.
+- Permissive open-source license: **Apache-2.0** (`LICENSE`).
+- Enterprise engineering verification & closed-loop memory governance: see `AReCoS-LLC/orthogAndphysGuardLLM` or contact `info@arecos.net`.

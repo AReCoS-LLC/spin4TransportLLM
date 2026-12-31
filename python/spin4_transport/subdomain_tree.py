@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Isolated Hierarchical Sub-Subdomain Plant Bank for Spin(4) Lie-Algebra Control.
 
@@ -39,7 +39,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -52,7 +52,7 @@ from .control_dynamics import (
     verify_obltr_margins,
     zoh_discretize_batch,
 )
-from .spin4 import cayley_unit_quaternion, quat_mul, quat_parallel_prefix, spin4_apply
+from .spin4 import cayley_unit_quaternion, exp_unit_quaternion, quat_mul, quat_parallel_prefix, spin4_apply
 from .triton_kernel import (
     fused_spin4_transport_gqa_recompute,
     fused_spin4_transport_qk,
@@ -353,11 +353,597 @@ class OrthogonalTreeRouter:
         return [self.route_single(x[b], prompt_tokens=prompt_tokens) for b in range(x.shape[0])]
 
 
+def _pool_prefix_unit_vec(h_seq: torch.Tensor, prompt_tokens: Optional[int] = None) -> torch.Tensor:
+    """Pool causal prefix tensor (T, d) or (1, T, d) or (d,) -> unit vector in FP64 R^d."""
+    t = h_seq.detach().to(dtype=torch.float64)
+    if t.ndim == 3:
+        t = t.squeeze(0)
+    if t.ndim == 2:
+        if prompt_tokens is not None and prompt_tokens > 0:
+            t = t[: min(int(prompt_tokens), t.shape[0]), :]
+        v = t.mean(dim=0)
+    elif t.ndim == 1:
+        v = t
+    else:
+        raise ValueError(f"Expected 1D/2D/3D prefix tensor, got shape {tuple(t.shape)}")
+    nrm = float(torch.linalg.vector_norm(v).item())
+    if nrm <= 1e-12:
+        return torch.zeros_like(v)
+    return v / nrm
+
+
+def _extract_shared_sibling_basis(
+    leaf_unit_mats: Dict[str, torch.Tensor],
+    *,
+    shared_rank: int,
+    shared_eig_threshold: Optional[float] = None,
+) -> Tuple[Optional[torch.Tensor], List[float]]:
+    """Stage A: Exact >= 2-leaf shared intersection removal via O(d (K r)^2) thin SVD.
+
+    Given K >= 2 leaves with orthonormal bases U_1, ..., U_K in R^{d x r}:
+        W = [U_1, ..., U_K] / sqrt(K),   P_avg = W W^T = (1/K) sum_{c=1}^K U_c U_c^T.
+    A direction unique to 1 leaf has eigenvalue 1/K; a direction shared by m >= 2 leaves
+    (global LLM anisotropy cone OR partial-sibling prompt template) has eigenvalue m/K >= 2/K.
+    The exact midpoint threshold gamma_shared = 1.5 / K strips all m >= 2 nuisance modes
+    while preserving 100% of single-leaf discriminative subspaces.
+    """
+    K = len(leaf_unit_mats)
+    if K < 2:
+        return None, []
+    gamma = (1.5 / float(K)) if shared_eig_threshold is None else float(shared_eig_threshold)
+    raw_bases = []
+    for mat in leaf_unit_mats.values():
+        r_eff = max(1, min(int(shared_rank), mat.shape[0], mat.shape[1]))
+        raw_bases.append(_orthonormal_svd_basis(mat.to(dtype=torch.float64), max_rank=r_eff))
+    W = torch.cat(raw_bases, dim=1) / math.sqrt(float(K))
+    U_w, S_w, _ = torch.linalg.svd(W, full_matrices=False)
+    evals = (S_w * S_w)
+    mask = evals >= gamma
+    U_shared = U_w[:, mask].contiguous() if bool(mask.any().item()) else None
+    return U_shared, [round(float(v), 6) for v in evals.tolist()]
+
+
+def _project_and_unit_normalize(X: torch.Tensor, U_shared: Optional[torch.Tensor]) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Project out U_shared and L2-normalize each row; returns (R_hat, norms)."""
+    R = X.to(dtype=torch.float64)
+    if U_shared is not None and U_shared.numel() > 0:
+        Us = U_shared.to(dtype=torch.float64, device=R.device)
+        R = R - (R @ Us) @ Us.T
+    norms = torch.linalg.vector_norm(R, dim=-1, keepdim=True)
+    safe_norms = torch.where(norms > 1e-10, norms, torch.ones_like(norms))
+    R_hat = torch.where(norms > 1e-10, R / safe_norms, torch.zeros_like(R))
+    return R_hat, norms.squeeze(-1)
+
+
+class ConformalOrthogonalResidualCertificate:
+    """First-principles closed-set OOD router with finite-sample LOO conformal guarantees.
+
+    Eliminates all three failure modes of unbounded cosine routing with ZERO OOD peeking
+    and ZERO covariance matrix inversion (safe even when N_c << d):
+      Stage A: Exact >= 2-leaf shared intersection removal at root via thin SVD of
+               W = [U_1, ..., U_K] / sqrt(K) at exact spectral threshold gamma = 1.5 / K.
+      Stage B: Scale-invariant discriminative orthogonal residual fraction:
+               eta_c(h) = 1 - ||V_c^T r_hat(h)||_2^2 in [0, 1]  (O(d r_c), exact scale invariance).
+      Stage C: Exact finite-sample Leave-One-Out conformal radius per leaf:
+               tau_c = eta_{c, (k_c)}^{LOO},  k_c = min(N_c, ceil((1 - alpha) * (N_c + 1))).
+               Accepts c* = argmin_c (eta_c / tau_c) iff eta_{c*} <= tau_{c*}; otherwise
+               falls back deterministically to IDENTITY_ROPE_LEAF (exact 0.0000 perturbation).
+    """
+
+    def __init__(
+        self,
+        *,
+        alpha: float = 0.02,
+        shared_rank: int = 8,
+        leaf_rank: int = 8,
+        shared_eig_threshold: Optional[float] = None,
+        prompt_tokens: Optional[int] = None,
+    ) -> None:
+        if not (0.0 < float(alpha) < 1.0):
+            raise ValueError(f"alpha must be in (0, 1), got {alpha}")
+        self.alpha = float(alpha)
+        self.shared_rank = int(shared_rank)
+        self.leaf_rank = int(leaf_rank)
+        self.shared_eig_threshold = shared_eig_threshold
+        self.prompt_tokens = prompt_tokens
+
+        self.leaf_paths: List[str] = []
+        self.U_shared: Optional[torch.Tensor] = None
+        self.shared_evals: List[float] = []
+        self.leaf_bases: Dict[str, torch.Tensor] = {}
+        self.leaf_taus: Dict[str, float] = {}
+        self.loo_residuals: Dict[str, List[float]] = {}
+
+    def _fit_subspaces_core(
+        self, leaf_unit_mats: Dict[str, torch.Tensor]
+    ) -> Tuple[Optional[torch.Tensor], List[float], Dict[str, torch.Tensor]]:
+        U_shared, evals = _extract_shared_sibling_basis(
+            leaf_unit_mats,
+            shared_rank=self.shared_rank,
+            shared_eig_threshold=self.shared_eig_threshold,
+        )
+        leaf_bases: Dict[str, torch.Tensor] = {}
+        for lp, mat in leaf_unit_mats.items():
+            R_hat, norms = _project_and_unit_normalize(mat, U_shared)
+            valid = norms > 1e-10
+            R_use = R_hat[valid] if bool(valid.any().item()) else R_hat
+            r_eff = max(1, min(self.leaf_rank, max(1, R_use.shape[0] - 1), R_use.shape[1]))
+            leaf_bases[lp] = _orthonormal_svd_basis(R_use, max_rank=r_eff)
+        return U_shared, evals, leaf_bases
+
+    def fit_from_prefix_lists(
+        self,
+        leaf_prefixes: Dict[str, Sequence[torch.Tensor]],
+    ) -> Dict[str, Any]:
+        """Fit shared intersection basis, per-leaf discriminative subspaces, and exact LOO
+        conformal radii strictly from per-leaf training prefixes (ZERO OOD data!).
+        """
+        if not leaf_prefixes:
+            raise ValueError("leaf_prefixes must contain at least one leaf.")
+        parsed_mats: Dict[str, torch.Tensor] = {}
+        for raw_lp, seq_list in leaf_prefixes.items():
+            lp = leaf_path_str(raw_lp)
+            vecs = [_pool_prefix_unit_vec(t, prompt_tokens=self.prompt_tokens) for t in seq_list]
+            if len(vecs) < 3:
+                raise ValueError(f"Leaf {lp!r} needs >= 3 training prefixes for LOO conformal calibration, got {len(vecs)}")
+            parsed_mats[lp] = torch.stack(vecs, dim=0)
+
+        self.leaf_paths = sorted(parsed_mats.keys())
+        self.U_shared, self.shared_evals, self.leaf_bases = self._fit_subspaces_core(parsed_mats)
+
+        # Stage C: Exact Leave-One-Out conformal residuals (refitting BOTH U_shared^{-i} and V_c^{-i})
+        self.leaf_taus.clear()
+        self.loo_residuals.clear()
+        for lp in self.leaf_paths:
+            mat = parsed_mats[lp]
+            n_c = mat.shape[0]
+            etas_loo: List[float] = []
+            for i in range(n_c):
+                idx_keep = [j for j in range(n_c) if j != i]
+                sub_mats = {
+                    k: (v[idx_keep] if k == lp else v)
+                    for k, v in parsed_mats.items()
+                }
+                Us_i, _, bases_i = self._fit_subspaces_core(sub_mats)
+                r_hat_i, nrm_i = _project_and_unit_normalize(mat[i : i + 1], Us_i)
+                if float(nrm_i.item()) <= 1e-10:
+                    eta_i = 1.0
+                else:
+                    V_i = bases_i[lp]
+                    proj = r_hat_i @ V_i
+                    eta_i = max(0.0, min(1.0, 1.0 - float(torch.sum(proj * proj).item())))
+                etas_loo.append(eta_i)
+            etas_sorted = sorted(etas_loo)
+            # Exact split/LOO finite-sample conformal index: k = min(N, ceil((1-alpha)*(N+1)))
+            k_idx = min(n_c, int(math.ceil((1.0 - self.alpha) * float(n_c + 1))))
+            tau_c = float(etas_sorted[max(0, k_idx - 1)])
+            self.leaf_taus[lp] = tau_c
+            self.loo_residuals[lp] = [round(v, 6) for v in etas_loo]
+
+        return {
+            "num_leaves": len(self.leaf_paths),
+            "alpha": self.alpha,
+            "shared_dim": int(self.U_shared.shape[1]) if self.U_shared is not None else 0,
+            "shared_eig_threshold": (1.5 / float(len(self.leaf_paths)))
+            if (self.shared_eig_threshold is None and len(self.leaf_paths) >= 2)
+            else self.shared_eig_threshold,
+            "top_shared_evals": self.shared_evals[: min(16, len(self.shared_evals))],
+            "leaf_taus": {k: round(v, 6) for k, v in self.leaf_taus.items()},
+        }
+
+    def score_residuals(self, h_seq: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> Dict[str, float]:
+        """Compute scale-invariant orthogonal residual eta_c(h) in [0, 1] for every leaf."""
+        eff_pt = self.prompt_tokens if prompt_tokens is None else prompt_tokens
+        v_unit = _pool_prefix_unit_vec(h_seq, prompt_tokens=eff_pt).unsqueeze(0)
+        r_hat, nrm = _project_and_unit_normalize(v_unit, self.U_shared)
+        if float(nrm.item()) <= 1e-10:
+            return {lp: 1.0 for lp in self.leaf_paths}
+        out: Dict[str, float] = {}
+        for lp in self.leaf_paths:
+            V_c = self.leaf_bases[lp].to(dtype=torch.float64, device=r_hat.device)
+            proj = r_hat @ V_c
+            eta = max(0.0, min(1.0, 1.0 - float(torch.sum(proj * proj).item())))
+            out[lp] = round(eta, 8)
+        return out
+
+    def route_single(self, h_seq: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> RoutingDecision:
+        """Route one causal prefix via closed-set conformal residual certificate."""
+        etas = self.score_residuals(h_seq, prompt_tokens=prompt_tokens)
+        ratios = {
+            lp: round(etas[lp] / max(self.leaf_taus[lp], 1e-12), 6)
+            for lp in self.leaf_paths
+        }
+        ranked = sorted(self.leaf_paths, key=lambda lp: ratios[lp])
+        best_lp = ranked[0]
+        second_ratio = ratios[ranked[1]] if len(ranked) > 1 else float("inf")
+        margin = round(second_ratio - ratios[best_lp], 6) if math.isfinite(second_ratio) else 1.0
+        if etas[best_lp] <= self.leaf_taus[best_lp]:
+            return RoutingDecision(
+                leaf_path=best_lp,
+                used_identity_fallback=False,
+                level_scores=[etas, ratios],
+                selected_margins=[margin],
+            )
+        return RoutingDecision(
+            leaf_path=IDENTITY_ROPE_LEAF,
+            used_identity_fallback=True,
+            level_scores=[etas, ratios],
+            selected_margins=[margin],
+        )
+
+    def route_batch(self, x: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> List[RoutingDecision]:
+        """Route each sample in batch (B, T, d) independently."""
+        return [self.route_single(x[b], prompt_tokens=prompt_tokens) for b in range(x.shape[0])]
+
+
+def _fit_oas_ppca_leaf(
+    R: torch.Tensor,
+    *,
+    ppca_rank: Optional[int] = None,
+    ambient_dim: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Fit exact Oracle Approximating Shrinkage (OAS, Chen et al. 2010 Eq. 23) + PPCA
+    parameters strictly via thin SVD of centered samples Z = R - mu (zero d x d inversion).
+
+    When residuals live strictly in an orthogonal complement U_shared^perp of dimension
+    `d_eff = d - shared_dim`, pass `ambient_dim = d_eff` so Chen et al. (2010) OAS and
+    Tipping & Bishop (1999) Eq. 8 tail degrees of freedom operate on the exact intrinsic
+    dimension `d_eff` rather than counting the `shared_dim` identically-zero projected axes.
+    """
+    R64 = R.to(dtype=torch.float64)
+    n, d = int(R64.shape[0]), int(R64.shape[1])
+    if n < 3:
+        raise ValueError(f"OAS/PPCA leaf fit requires n >= 3 samples, got n={n}")
+    d_eff = d if ambient_dim is None else max(2, min(d, int(ambient_dim)))
+    mu = R64.mean(dim=0)
+    Z = R64 - mu.unsqueeze(0)
+    _, sv, vh = torch.linalg.svd(Z, full_matrices=False)
+    m = min(n - 1, d_eff, int(sv.shape[0]))
+    sv_m = sv[:m]
+    evals = (sv_m * sv_m) / float(n - 1)
+    tr_s = float(evals.sum().item())
+    tr_s2 = float((evals * evals).sum().item())
+    bar_sigma2 = tr_s / float(d_eff)
+
+    # Exact Oracle Approximating Shrinkage (Chen et al., IEEE TSP 2010, Eq. 23) on R^{d_eff}
+    num = (1.0 - 2.0 / float(d_eff)) * tr_s2 + (tr_s * tr_s)
+    den = (float(n) + 1.0 - 2.0 / float(d_eff)) * (tr_s2 - (tr_s * tr_s) / float(d_eff))
+    if den <= 1e-30:
+        rho = 1.0
+    else:
+        rho = max(0.0, min(1.0, num / den))
+
+    r_eff = m if ppca_rank is None else max(1, min(int(ppca_rank), m))
+    V = vh[:r_eff, :].T.contiguous()  # (d, r_eff)
+    top_evals = evals[:r_eff]
+    shrunk_lambdas = (1.0 - rho) * top_evals + rho * bar_sigma2
+
+    tail_sum = max(0.0, tr_s - float(top_evals.sum().item()))
+    tail_dof = max(1, d_eff - r_eff)
+    sigma_perp2 = (1.0 - rho) * (tail_sum / float(tail_dof)) + rho * bar_sigma2
+
+    # Guard solely against degenerate zero-variance collinear synthetic data
+    eps = 1e-12
+    shrunk_lambdas = torch.clamp(shrunk_lambdas, min=eps)
+    sigma_perp2 = max(float(sigma_perp2), eps)
+
+    return {
+        "mu": mu,
+        "V": V,
+        "lambdas": shrunk_lambdas,
+        "sigma_perp2": sigma_perp2,
+        "rho_oas": float(rho),
+        "r_eff": int(r_eff),
+        "d_eff": int(d_eff),
+    }
+
+
+def _score_oas_ppca_point(r: torch.Tensor, params: Dict[str, Any]) -> float:
+    """Exact quadratic Mahalanobis / PPCA nonconformity energy s_c(r) >= 0."""
+    r64 = r.to(dtype=torch.float64, device=params["mu"].device).reshape(-1)
+    delta = r64 - params["mu"]
+    V = params["V"]
+    lambdas = params["lambdas"]
+    sigma_perp2 = float(params["sigma_perp2"])
+
+    proj = delta @ V  # (r_eff,)
+    norm2_delta = float(torch.dot(delta, delta).item())
+    norm2_proj = float(torch.dot(proj, proj).item())
+    norm2_perp = max(0.0, norm2_delta - norm2_proj)
+
+    within = float(torch.sum((proj * proj) / lambdas).item())
+    orth = norm2_perp / sigma_perp2
+    return within + orth
+
+
+def _conformal_pvalue(score: float, loo_scores: Sequence[float]) -> float:
+    """Exact finite-sample conformal p-value p(x) = (1 + #{i : s_i >= s(x)}) / (N + 1)."""
+    n = len(loo_scores)
+    ge = sum(1 for v in loo_scores if v >= score)
+    return float(1 + ge) / float(n + 1)
+
+
+class ConformalMahalanobisCertificate:
+    """Published Baseline (Lee et al. 2018 + OAS Shrinkage + Exact LOO Conformal Quantile).
+
+    Operates directly on full-prompt unit-normalized hidden representations WITHOUT
+    Stage A shared-intersection removal, using exact full-rank OAS-shrunk Mahalanobis
+    distance (via thin SVD, zero d x d inversion) and exact Leave-One-Out conformal radii.
+    """
+
+    def __init__(
+        self,
+        *,
+        alpha: float = 0.05,
+        prompt_tokens: Optional[int] = None,
+    ) -> None:
+        if not (0.0 < float(alpha) < 1.0):
+            raise ValueError(f"alpha must be in (0, 1), got {alpha}")
+        self.alpha = float(alpha)
+        self.prompt_tokens = prompt_tokens
+        self.leaf_paths: List[str] = []
+        self.leaf_params: Dict[str, Dict[str, Any]] = {}
+        self.leaf_taus: Dict[str, float] = {}
+        self.loo_scores: Dict[str, List[float]] = {}
+
+    def fit_from_prefix_lists(
+        self,
+        leaf_prefixes: Dict[str, Sequence[torch.Tensor]],
+    ) -> Dict[str, Any]:
+        if not leaf_prefixes:
+            raise ValueError("leaf_prefixes must contain at least one leaf.")
+        parsed_mats: Dict[str, torch.Tensor] = {}
+        for raw_lp, seq_list in leaf_prefixes.items():
+            lp = leaf_path_str(raw_lp)
+            vecs = [_pool_prefix_unit_vec(t, prompt_tokens=self.prompt_tokens) for t in seq_list]
+            if len(vecs) < 4:
+                raise ValueError(f"Leaf {lp!r} needs >= 4 training prompts for LOO OAS calibration, got {len(vecs)}")
+            parsed_mats[lp] = torch.stack(vecs, dim=0)
+
+        self.leaf_paths = sorted(parsed_mats.keys())
+        self.leaf_params.clear()
+        self.leaf_taus.clear()
+        self.loo_scores.clear()
+
+        for lp in self.leaf_paths:
+            mat = parsed_mats[lp]
+            n_c = int(mat.shape[0])
+            self.leaf_params[lp] = _fit_oas_ppca_leaf(mat, ppca_rank=None)
+
+            # Strict Leave-One-Out calibration: refit (mu_c, Sigma_OAS) excluding point i
+            scores_loo: List[float] = []
+            for i in range(n_c):
+                idx_keep = [j for j in range(n_c) if j != i]
+                p_i = _fit_oas_ppca_leaf(mat[idx_keep], ppca_rank=None)
+                scores_loo.append(_score_oas_ppca_point(mat[i], p_i))
+            scores_sorted = sorted(scores_loo)
+            k_idx = min(n_c, int(math.ceil((1.0 - self.alpha) * float(n_c + 1))))
+            self.leaf_taus[lp] = float(scores_sorted[max(0, k_idx - 1)])
+            self.loo_scores[lp] = [round(v, 6) for v in scores_loo]
+
+        return {
+            "router": "standard_lw_mahalanobis",
+            "num_leaves": len(self.leaf_paths),
+            "alpha": self.alpha,
+            "leaf_rho_oas": {lp: round(float(self.leaf_params[lp]["rho_oas"]), 6) for lp in self.leaf_paths},
+            "leaf_taus": {lp: round(v, 6) for lp, v in self.leaf_taus.items()},
+        }
+
+    def score_energies(self, h_seq: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> Dict[str, float]:
+        eff_pt = self.prompt_tokens if prompt_tokens is None else prompt_tokens
+        v_unit = _pool_prefix_unit_vec(h_seq, prompt_tokens=eff_pt)
+        return {
+            lp: round(_score_oas_ppca_point(v_unit, self.leaf_params[lp]), 6)
+            for lp in self.leaf_paths
+        }
+
+    def route_single(self, h_seq: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> RoutingDecision:
+        energies = self.score_energies(h_seq, prompt_tokens=prompt_tokens)
+        ratios = {
+            lp: round(energies[lp] / max(self.leaf_taus[lp], 1e-12), 6)
+            for lp in self.leaf_paths
+        }
+        pvals = {
+            lp: round(_conformal_pvalue(energies[lp], self.loo_scores[lp]), 6)
+            for lp in self.leaf_paths
+        }
+        # Rank primarily by highest conformal p-value, breaking ties by lowest normalized ratio
+        ranked = sorted(self.leaf_paths, key=lambda lp: (-pvals[lp], ratios[lp]))
+        best_lp = ranked[0]
+        second_ratio = ratios[ranked[1]] if len(ranked) > 1 else float("inf")
+        margin = round(second_ratio - ratios[best_lp], 6) if math.isfinite(second_ratio) else 1.0
+        if energies[best_lp] <= self.leaf_taus[best_lp]:
+            return RoutingDecision(
+                leaf_path=best_lp,
+                used_identity_fallback=False,
+                level_scores=[energies, ratios, pvals],
+                selected_margins=[margin],
+            )
+        return RoutingDecision(
+            leaf_path=IDENTITY_ROPE_LEAF,
+            used_identity_fallback=True,
+            level_scores=[energies, ratios, pvals],
+            selected_margins=[margin],
+        )
+
+    def route_batch(self, x: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> List[RoutingDecision]:
+        return [self.route_single(x[b], prompt_tokens=prompt_tokens) for b in range(x.shape[0])]
+
+
+class ConformalStageAPPCACertificate:
+    """Module B v2 Router: Stage A Shared-Intersection Removal + Centered OAS-Shrunk PPCA + Exact LOO Conformal.
+
+    Fixes both mathematical failure modes of v1 (`ConformalOrthogonalResidualCertificate`) with ZERO OOD data:
+      Stage A: Exact >= 2-leaf shared intersection removal via thin SVD of W = [U_1, ..., U_K] / sqrt(K)
+               at exact spectral midpoint gamma = 1.5 / K (strips shared LLM anisotropy cone & QA template).
+      Stage B: Per-leaf centered OAS-shrunk PPCA energy in the Stage-A projected space:
+               s_c(r) = (r - mu_c)^T V_c Lambda_c^{-1} V_c^T (r - mu_c) + ||(I - V_c V_c^T)(r - mu_c)||^2 / sigma_{perp,c}^2.
+               Uses exact Oracle Approximating Shrinkage (Chen et al. 2010 Eq. 23, zero magic constants).
+      Stage C: Strict Leave-One-Out calibration refitting BOTH U_shared^{-i} AND leaf PPCA parameters
+               (mu_c^{-i}, V_c^{-i}, Lambda_c^{-i}, sigma_{perp,c}^{2,-i}) on every held-out training prompt.
+    """
+
+    def __init__(
+        self,
+        *,
+        alpha: float = 0.05,
+        shared_rank: int = 16,
+        ppca_rank: Optional[int] = 16,
+        shared_eig_threshold: Optional[float] = None,
+        prompt_tokens: Optional[int] = None,
+    ) -> None:
+        if not (0.0 < float(alpha) < 1.0):
+            raise ValueError(f"alpha must be in (0, 1), got {alpha}")
+        self.alpha = float(alpha)
+        self.shared_rank = int(shared_rank)
+        self.ppca_rank = None if ppca_rank is None else int(ppca_rank)
+        self.shared_eig_threshold = shared_eig_threshold
+        self.prompt_tokens = prompt_tokens
+
+        self.leaf_paths: List[str] = []
+        self.U_shared: Optional[torch.Tensor] = None
+        self.shared_evals: List[float] = []
+        self.leaf_params: Dict[str, Dict[str, Any]] = {}
+        self.leaf_taus: Dict[str, float] = {}
+        self.loo_scores: Dict[str, List[float]] = {}
+
+    def _shared_from_raw_bases(
+        self, raw_bases: Sequence[torch.Tensor]
+    ) -> Tuple[Optional[torch.Tensor], List[float]]:
+        K = len(raw_bases)
+        if K < 2:
+            return None, []
+        gamma = (1.5 / float(K)) if self.shared_eig_threshold is None else float(self.shared_eig_threshold)
+        W = torch.cat(list(raw_bases), dim=1) / math.sqrt(float(K))
+        U_w, S_w, _ = torch.linalg.svd(W, full_matrices=False)
+        evals = S_w * S_w
+        mask = evals >= gamma
+        U_shared = U_w[:, mask].contiguous() if bool(mask.any().item()) else None
+        return U_shared, [round(float(v), 6) for v in evals.tolist()]
+
+    def _raw_basis(self, mat: torch.Tensor) -> torch.Tensor:
+        r_eff = max(1, min(self.shared_rank, int(mat.shape[0]), int(mat.shape[1])))
+        return _orthonormal_svd_basis(mat.to(dtype=torch.float64), max_rank=r_eff)
+
+    def fit_from_prefix_lists(
+        self,
+        leaf_prefixes: Dict[str, Sequence[torch.Tensor]],
+    ) -> Dict[str, Any]:
+        if not leaf_prefixes:
+            raise ValueError("leaf_prefixes must contain at least one leaf.")
+        parsed_mats: Dict[str, torch.Tensor] = {}
+        for raw_lp, seq_list in leaf_prefixes.items():
+            lp = leaf_path_str(raw_lp)
+            vecs = [_pool_prefix_unit_vec(t, prompt_tokens=self.prompt_tokens) for t in seq_list]
+            if len(vecs) < 4:
+                raise ValueError(f"Leaf {lp!r} needs >= 4 training prompts for LOO Stage-A PPCA, got {len(vecs)}")
+            parsed_mats[lp] = torch.stack(vecs, dim=0)
+
+        self.leaf_paths = sorted(parsed_mats.keys())
+        full_raw_bases = {lp: self._raw_basis(parsed_mats[lp]) for lp in self.leaf_paths}
+        self.U_shared, self.shared_evals = self._shared_from_raw_bases(
+            [full_raw_bases[lp] for lp in self.leaf_paths]
+        )
+
+        self.leaf_params.clear()
+        full_shared_dim = int(self.U_shared.shape[1]) if self.U_shared is not None else 0
+        for lp in self.leaf_paths:
+            R_hat, _ = _project_and_unit_normalize(parsed_mats[lp], self.U_shared)
+            d_eff_full = int(R_hat.shape[1]) - full_shared_dim
+            self.leaf_params[lp] = _fit_oas_ppca_leaf(R_hat, ppca_rank=self.ppca_rank, ambient_dim=d_eff_full)
+
+        # Stage C: Exact Leave-One-Out calibration refitting U_shared^{-i} AND leaf PPCA^{-i}
+        # Cache untouched sibling raw bases U_k (k != lp) for exact bit-identical 4x speedup!
+        self.leaf_taus.clear()
+        self.loo_scores.clear()
+        for lp in self.leaf_paths:
+            mat = parsed_mats[lp]
+            n_c = int(mat.shape[0])
+            other_bases = [full_raw_bases[k] for k in self.leaf_paths if k != lp]
+            scores_loo: List[float] = []
+            for i in range(n_c):
+                idx_keep = [j for j in range(n_c) if j != i]
+                mat_keep = mat[idx_keep]
+                u_lp_i = self._raw_basis(mat_keep)
+                Us_i, _ = self._shared_from_raw_bases(other_bases + [u_lp_i])
+                shared_dim_i = int(Us_i.shape[1]) if Us_i is not None else 0
+                R_keep, _ = _project_and_unit_normalize(mat_keep, Us_i)
+                p_i = _fit_oas_ppca_leaf(
+                    R_keep, ppca_rank=self.ppca_rank, ambient_dim=int(R_keep.shape[1]) - shared_dim_i
+                )
+                r_i, nrm_i = _project_and_unit_normalize(mat[i : i + 1], Us_i)
+                if float(nrm_i.item()) <= 1e-10:
+                    scores_loo.append(float("inf"))
+                else:
+                    scores_loo.append(_score_oas_ppca_point(r_i[0], p_i))
+            finite_sorted = sorted(scores_loo)
+            k_idx = min(n_c, int(math.ceil((1.0 - self.alpha) * float(n_c + 1))))
+            self.leaf_taus[lp] = float(finite_sorted[max(0, k_idx - 1)])
+            self.loo_scores[lp] = [round(v, 6) if math.isfinite(v) else 1e12 for v in scores_loo]
+
+        return {
+            "router": "v2_stageA_ppca_conformal",
+            "num_leaves": len(self.leaf_paths),
+            "alpha": self.alpha,
+            "shared_dim": int(self.U_shared.shape[1]) if self.U_shared is not None else 0,
+            "shared_eig_threshold": (1.5 / float(len(self.leaf_paths)))
+            if (self.shared_eig_threshold is None and len(self.leaf_paths) >= 2)
+            else self.shared_eig_threshold,
+            "top_shared_evals": self.shared_evals[: min(16, len(self.shared_evals))],
+            "leaf_rho_oas": {lp: round(float(self.leaf_params[lp]["rho_oas"]), 6) for lp in self.leaf_paths},
+            "leaf_taus": {lp: round(v, 6) for lp, v in self.leaf_taus.items()},
+        }
+
+    def score_energies(self, h_seq: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> Dict[str, float]:
+        eff_pt = self.prompt_tokens if prompt_tokens is None else prompt_tokens
+        v_unit = _pool_prefix_unit_vec(h_seq, prompt_tokens=eff_pt).unsqueeze(0)
+        r_hat, nrm = _project_and_unit_normalize(v_unit, self.U_shared)
+        if float(nrm.item()) <= 1e-10:
+            return {lp: 1e12 for lp in self.leaf_paths}
+        return {
+            lp: round(_score_oas_ppca_point(r_hat[0], self.leaf_params[lp]), 6)
+            for lp in self.leaf_paths
+        }
+
+    def route_single(self, h_seq: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> RoutingDecision:
+        energies = self.score_energies(h_seq, prompt_tokens=prompt_tokens)
+        ratios = {
+            lp: round(energies[lp] / max(self.leaf_taus[lp], 1e-12), 6)
+            for lp in self.leaf_paths
+        }
+        pvals = {
+            lp: round(_conformal_pvalue(energies[lp], self.loo_scores[lp]), 6)
+            for lp in self.leaf_paths
+        }
+        ranked = sorted(self.leaf_paths, key=lambda lp: (-pvals[lp], ratios[lp]))
+        best_lp = ranked[0]
+        second_ratio = ratios[ranked[1]] if len(ranked) > 1 else float("inf")
+        margin = round(second_ratio - ratios[best_lp], 6) if math.isfinite(second_ratio) else 1.0
+        if energies[best_lp] <= self.leaf_taus[best_lp]:
+            return RoutingDecision(
+                leaf_path=best_lp,
+                used_identity_fallback=False,
+                level_scores=[energies, ratios, pvals],
+                selected_margins=[margin],
+            )
+        return RoutingDecision(
+            leaf_path=IDENTITY_ROPE_LEAF,
+            used_identity_fallback=True,
+            level_scores=[energies, ratios, pvals],
+            selected_margins=[margin],
+        )
+
+    def route_batch(self, x: torch.Tensor, *, prompt_tokens: Optional[int] = None) -> List[RoutingDecision]:
+        return [self.route_single(x[b], prompt_tokens=prompt_tokens) for b in range(x.shape[0])]
+
+
 class SubdomainLeafController(nn.Module):
-    """One completely isolated sub-subdomain plant controller (A_k, B_k, K_k, L_k) + bivector head.
+    """One completely isolated sub-subdomain plant controller + bivector head.
 
     Never shares dynamic parameters with any other sub-subdomain leaf.
     Initialized with biv_up = 0 so every new leaf starts at exact RoPE equivalence (0 loss spike).
+    Supports both Cayley and surjective Exp-Spin(4) (`map_type='exp'`) plus optional
+    continuous-time boundary gate (`boundary_gate=True`) and `dynamics_mode='static'`.
     """
 
     def __init__(
@@ -370,11 +956,16 @@ class SubdomainLeafController(nn.Module):
         bivector_rank: int = 8,
         max_bivector_delta: float = 1.5,
         dynamics_mode: str = "lqr_obltr",
+        map_type: str = "cayley",
+        boundary_gate: bool = False,
+        boundary_gate_bias: float = 2.0,
         controller_kwargs: Optional[Dict[str, float]] = None,
         dtype: Optional[torch.dtype] = None,
         device: Optional[torch.device] = None,
     ) -> None:
         super().__init__()
+        if map_type not in ("cayley", "exp"):
+            raise ValueError(f"Unsupported map_type={map_type!r}; expected 'cayley' or 'exp'.")
         self.leaf_path = leaf_path_str(leaf_path)
         self.d_model = int(d_model)
         self.n_spin4_heads = int(n_spin4_heads)
@@ -382,6 +973,8 @@ class SubdomainLeafController(nn.Module):
         self.bivector_rank = int(bivector_rank)
         self.max_bivector_delta = float(max_bivector_delta)
         self.dynamics_mode = str(dynamics_mode)
+        self.map_type = str(map_type)
+        self.boundary_gate = bool(boundary_gate)
         self.n_gen = self.n_spin4_heads * self.n_spin4_blocks * 6
 
         factory = {"dtype": dtype, "device": device}
@@ -391,6 +984,13 @@ class SubdomainLeafController(nn.Module):
         self.biv_up = nn.Linear(self.bivector_rank, self.n_gen, bias=False, **factory)
         nn.init.normal_(self.biv_down.weight, std=1.0 / math.sqrt(max(self.d_model, 1)))
         nn.init.zeros_(self.biv_up.weight)
+
+        if self.boundary_gate:
+            self.gate_proj = nn.Linear(self.d_model, self.n_spin4_heads, bias=True, **factory)
+            nn.init.zeros_(self.gate_proj.weight)
+            nn.init.constant_(self.gate_proj.bias, -abs(float(boundary_gate_bias)))
+        else:
+            self.gate_proj = None
 
         if self.dynamics_mode == "lqr_obltr":
             self.dynamics_ctrl: Optional[nn.Module] = LieAlgebraLQROBLTRController(
@@ -416,6 +1016,9 @@ class SubdomainLeafController(nn.Module):
         B, T, _ = x.shape
         raw = self.max_bivector_delta * torch.tanh(self.biv_up(self.biv_down(x)))
         delta_perm = raw.reshape(B, T, self.n_spin4_heads, self.n_spin4_blocks, 6).permute(0, 2, 3, 1, 4)
+        if self.gate_proj is not None:
+            g = torch.sigmoid(self.gate_proj(x)).permute(0, 2, 1)[:, :, None, :, None]
+            delta_perm = delta_perm * g
         if self.dynamics_ctrl is not None:
             return self.dynamics_ctrl(delta_perm, prev_state=prev_ctrl_state, return_theta=return_theta)
         if return_theta:
@@ -577,6 +1180,9 @@ class Spin4SubdomainTreeAttention(nn.Module):
         leaf_path: Union[str, Sequence[str]],
         *,
         dynamics_mode: str = "lqr_obltr",
+        map_type: str = "cayley",
+        boundary_gate: bool = False,
+        boundary_gate_bias: float = 2.0,
         controller_kwargs: Optional[Dict[str, float]] = None,
     ) -> SubdomainLeafController:
         """Add a completely isolated sub-subdomain leaf without touching any existing leaf."""
@@ -591,6 +1197,9 @@ class Spin4SubdomainTreeAttention(nn.Module):
             bivector_rank=self.bivector_rank,
             max_bivector_delta=self.max_bivector_delta,
             dynamics_mode=dynamics_mode,
+            map_type=map_type,
+            boundary_gate=boundary_gate,
+            boundary_gate_bias=boundary_gate_bias,
             controller_kwargs=controller_kwargs,
             dtype=self.qkv.weight.dtype,
             device=self.qkv.weight.device,
@@ -673,29 +1282,30 @@ class Spin4SubdomainTreeAttention(nn.Module):
 
         S_l_last: Optional[torch.Tensor] = None
         S_r_last: Optional[torch.Tensor] = None
+        l_map = leaf.map_type
         if kv_cache is None:
             if G == 1:
                 q4 = q_s_lo.reshape(B_sub, hs, T, self.n_spin4_blocks, 4).permute(0, 1, 3, 2, 4)
                 if self.recompute_backward and not use_cache:
-                    q_rot4, k_rot4 = fused_spin4_transport_qk_recompute(delta_u, q4, k4)
+                    q_rot4, k_rot4 = fused_spin4_transport_qk_recompute(delta_u, q4, k4, map_type=l_map)
                 else:
-                    q_rot4, k_rot4, S_l, S_r = fused_spin4_transport_qk(delta_u, q4, k4)
+                    q_rot4, k_rot4, S_l, S_r = fused_spin4_transport_qk(delta_u, q4, k4, map_type=l_map)
                     S_l_last, S_r_last = S_l[..., -1, :], S_r[..., -1, :]
                 q_out[:, :hs, :, rope_dim_split:] = q_rot4.permute(0, 1, 3, 2, 4).reshape(B_sub, hs, T, s4_dim)
                 k_out[:, :hs, :, rope_dim_split:] = k_rot4.permute(0, 1, 3, 2, 4).reshape(B_sub, hs, T, s4_dim)
             else:
                 q4_g = q_s_lo.reshape(B_sub, hs, G, T, self.n_spin4_blocks, 4).permute(0, 1, 2, 4, 3, 5)
                 if self.recompute_backward and not use_cache:
-                    q_rot4_g, k_rot4 = fused_spin4_transport_gqa_recompute(delta_u, q4_g, k4)
+                    q_rot4_g, k_rot4 = fused_spin4_transport_gqa_recompute(delta_u, q4_g, k4, map_type=l_map)
                 else:
-                    _, k_rot4, S_l, S_r = fused_spin4_transport_qk(delta_u, k4, k4)
+                    _, k_rot4, S_l, S_r = fused_spin4_transport_qk(delta_u, k4, k4, map_type=l_map)
                     q_rot4_g = spin4_apply(S_l.unsqueeze(2), S_r.unsqueeze(2), q4_g.to(dtype=S_l.dtype)).to(dtype=q_s_lo.dtype)
                     S_l_last, S_r_last = S_l[..., -1, :], S_r[..., -1, :]
                 k_out[:, :hs, :, rope_dim_split:] = k_rot4.permute(0, 1, 3, 2, 4).reshape(B_sub, hs, T, s4_dim)
                 q_out[:, :q_hs, :, rope_dim_split:] = q_rot4_g.permute(0, 1, 2, 4, 3, 5).reshape(B_sub, q_hs, T, s4_dim)
         else:
             u_both = torch.stack((delta_u[..., :3], delta_u[..., 3:]), dim=0)
-            q_both = cayley_unit_quaternion(u_both)
+            q_both = exp_unit_quaternion(u_both) if l_map == "exp" else cayley_unit_quaternion(u_both)
             S_loc = quat_parallel_prefix(q_both, dim=-2)
             prev_both = torch.stack((kv_cache.last_U_l, kv_cache.last_U_r), dim=0).to(
                 dtype=S_loc.dtype, device=S_loc.device

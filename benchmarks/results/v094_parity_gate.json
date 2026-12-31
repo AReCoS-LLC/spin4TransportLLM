@@ -1,0 +1,156 @@
+{
+  "device": "cuda",
+  "exp_spin4_gate": {
+    "device": "cuda",
+    "mha": {
+      "T16": {
+        "fwd_backend": "triton_single_block_sram_recompute_exp",
+        "bwd_backend": "triton_single_block_sram_recompute_exp",
+        "fwd_max_abs": 2.4e-06,
+        "fwd_rel_l2": 4e-07,
+        "d_gen_max_abs": 1.24e-05,
+        "d_gen_rel_l2": 4e-07,
+        "d_qk_max_abs": 1.7e-06,
+        "d_qk_rel_l2": 4e-07,
+        "passed": true
+      },
+      "T64": {
+        "fwd_backend": "triton_single_block_sram_recompute_exp",
+        "bwd_backend": "triton_single_block_sram_recompute_exp",
+        "fwd_max_abs": 5.6e-06,
+        "fwd_rel_l2": 8e-07,
+        "d_gen_max_abs": 7.34e-05,
+        "d_gen_rel_l2": 1e-06,
+        "d_qk_max_abs": 5.9e-06,
+        "d_qk_rel_l2": 8e-07,
+        "passed": true
+      },
+      "T512": {
+        "fwd_backend": "triton_single_block_sram_recompute_exp",
+        "bwd_backend": "triton_single_block_sram_recompute_exp",
+        "fwd_max_abs": 1.71e-05,
+        "fwd_rel_l2": 2.1e-06,
+        "d_gen_max_abs": 0.0005773,
+        "d_gen_rel_l2": 2.7e-06,
+        "d_qk_max_abs": 1.48e-05,
+        "d_qk_rel_l2": 2.1e-06,
+        "passed": true
+      },
+      "T2048": {
+        "fwd_backend": "triton_single_block_sram_recompute_exp",
+        "bwd_backend": "triton_single_block_sram_recompute_exp",
+        "fwd_max_abs": 3.51e-05,
+        "fwd_rel_l2": 4e-06,
+        "d_gen_max_abs": 0.0018524,
+        "d_gen_rel_l2": 4.3e-06,
+        "d_qk_max_abs": 3.45e-05,
+        "d_qk_rel_l2": 4e-06,
+        "passed": true
+      }
+    },
+    "gqa": {
+      "T16": {
+        "fwd_backend": "triton_gqa_sram_recompute_exp",
+        "bwd_backend": "triton_gqa_sram_recompute_exp",
+        "fwd_max_abs": 3.6e-06,
+        "fwd_rel_l2": 4e-07,
+        "d_gen_max_abs": 2.64e-05,
+        "d_gen_rel_l2": 6e-07,
+        "d_qk_max_abs": 2.9e-06,
+        "d_qk_rel_l2": 4e-07,
+        "passed": true
+      },
+      "T64": {
+        "fwd_backend": "triton_gqa_sram_recompute_exp",
+        "bwd_backend": "triton_gqa_sram_recompute_exp",
+        "fwd_max_abs": 6.1e-06,
+        "fwd_rel_l2": 8e-07,
+        "d_gen_max_abs": 0.0001016,
+        "d_gen_rel_l2": 8e-07,
+        "d_qk_max_abs": 5.5e-06,
+        "d_qk_rel_l2": 8e-07,
+        "passed": true
+      },
+      "T512": {
+        "fwd_backend": "triton_gqa_sram_recompute_exp",
+        "bwd_backend": "triton_gqa_sram_recompute_exp",
+        "fwd_max_abs": 2.21e-05,
+        "fwd_rel_l2": 2.1e-06,
+        "d_gen_max_abs": 0.0008159,
+        "d_gen_rel_l2": 2.4e-06,
+        "d_qk_max_abs": 1.83e-05,
+        "d_qk_rel_l2": 2.1e-06,
+        "passed": true
+      },
+      "T2048": {
+        "fwd_backend": "triton_gqa_sram_recompute_exp",
+        "bwd_backend": "triton_gqa_sram_recompute_exp",
+        "fwd_max_abs": 4.06e-05,
+        "fwd_rel_l2": 3.8e-06,
+        "d_gen_max_abs": 0.0037448,
+        "d_gen_rel_l2": 4.6e-06,
+        "d_qk_max_abs": 3.54e-05,
+        "d_qk_rel_l2": 3.8e-06,
+        "passed": true
+      }
+    },
+    "all_passed": true
+  },
+  "pin4_cases": [
+    {
+      "T": 64,
+      "fwd_backend": "triton_pin4_sram_recompute_exp",
+      "bwd_backend": "triton_pin4_sram_recompute_exp",
+      "max_fwd_err": 2.35124781700069e-06,
+      "rel_bwd_err": 2.8618122651990463e-07,
+      "passed": true
+    },
+    {
+      "T": 512,
+      "fwd_backend": "triton_pin4_sram_recompute_exp",
+      "bwd_backend": "triton_pin4_sram_recompute_exp",
+      "max_fwd_err": 1.191669306466192e-05,
+      "rel_bwd_err": 7.555657071267153e-07,
+      "passed": true
+    },
+    {
+      "T": 2048,
+      "fwd_backend": "triton_pin4_sram_recompute_exp",
+      "bwd_backend": "triton_pin4_sram_recompute_exp",
+      "max_fwd_err": 2.075340233020917e-05,
+      "rel_bwd_err": 2.8190043248051925e-06,
+      "passed": true
+    }
+  ],
+  "decode_cases": [
+    {
+      "G": 1,
+      "isotropic": false,
+      "backend": "triton_decode_step_exp",
+      "max_err": 8.94507204585171e-07,
+      "passed": true
+    },
+    {
+      "G": 1,
+      "isotropic": true,
+      "backend": "triton_decode_step_exp",
+      "max_err": 1.3274839614219047e-06,
+      "passed": true
+    },
+    {
+      "G": 4,
+      "isotropic": false,
+      "backend": "triton_decode_step_exp",
+      "max_err": 1.8649352460098356e-06,
+      "passed": true
+    },
+    {
+      "G": 4,
+      "isotropic": true,
+      "backend": "triton_decode_step_exp",
+      "max_err": 1.8383615153494404e-06,
+      "passed": true
+    }
+  ],
+  "all_passed": true
+}

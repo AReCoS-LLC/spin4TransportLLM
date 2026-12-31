@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Unit tests for 3-line HuggingFace plug-and-play adapters (`hf_adapter.py`) covering
 Qwen2 / Llama AND Google Gemma2 (`head_dim != hidden_size/n_heads`, `query_pre_attn_scalar`,

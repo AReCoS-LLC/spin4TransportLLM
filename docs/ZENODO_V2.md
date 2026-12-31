@@ -38,8 +38,7 @@ This paper studies causal attention whose positional transport is a learned, non
 - Reimplemented baselines: because flash-linear-attention kernels were not installed (fla_status.installed = False), all PaTH, DeltaNet, Gated DeltaNet, and DeltaProduct baselines use our own PyTorch reimplementations rather than official FLA kernels.
 - Small-scale scope: the confirmed Dyck-3 result applies specifically to 2-layer formal stack tracking at ~41k parameters and does not imply general language-modeling superiority. The 124M WikiText-2 run (300-400 steps, PPL > 500) is an undertrained systems smoke test, and the frozen-Qwen2.5 runs are exploratory.
 
-Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed December 26, 2026, Ahmed Hussein).
-Code, raw JSON benchmarks, preregistration, and unit tests: https://github.com/AReCoS-LLC/spin4TransportLLM (AGPL-3.0-only or commercial license).
+Code, raw JSON benchmarks, preregistration, and unit tests: https://github.com/AReCoS-LLC/spin4TransportLLM (Apache-2.0 open-source license).
 
 ---
 

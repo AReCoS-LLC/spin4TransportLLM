@@ -1,0 +1,621 @@
+{
+  "environment": {
+    "timestamp_utc": "2026-12-30T11:52:03Z",
+    "git_commit": "b16bfbef8da6a44f0a4b81bcd74b6f8ca2a3e19e",
+    "git_dirty": false,
+    "config_hash_sha256": null,
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpu_processor": "x86_64",
+    "cpu_count_logical": 12,
+    "torch_num_threads": 6,
+    "torch_version": "2.14.1+cu130",
+    "numpy_version": "2.4.6",
+    "scipy_version": "1.16.3",
+    "transformers_version": "5.24.1",
+    "datasets_version": "5.0.1",
+    "pytest_version": "9.2.0",
+    "triton_version": "3.8.0",
+    "onnxruntime_version": null,
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "NVIDIA L4",
+    "gpu_total_vram_mib": 22563.1,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "parity": {
+    "device": "cuda",
+    "has_triton": true,
+    "chunk_block_t": 512,
+    "cases": [
+      {
+        "mode": "mha",
+        "map_type": "exp",
+        "T": 513,
+        "fwd_backend": "triton_single_block_sram_recompute_exp",
+        "bwd_backend": "triton_single_block_sram_recompute_exp",
+        "max_fwd_err": 1.2925930612750491e-05,
+        "max_bwd_err": 0.0004976511022203312,
+        "rel_bwd_err": 3.0317317551503096e-06,
+        "passed": true
+      },
+      {
+        "mode": "gqa_G4",
+        "map_type": "exp",
+        "T": 513,
+        "fwd_backend": "triton_gqa_sram_recompute_exp",
+        "bwd_backend": "triton_gqa_sram_recompute_exp",
+        "max_fwd_err": 1.884738428817312e-05,
+        "max_bwd_err": 0.0005545171174574648,
+        "rel_bwd_err": 1.6186798380253237e-06,
+        "passed": true
+      },
+      {
+        "mode": "mha",
+        "map_type": "exp",
+        "T": 2049,
+        "fwd_backend": "triton_chunked_512_recompute_exp",
+        "bwd_backend": "triton_chunked_512_recompute_exp",
+        "max_fwd_err": 2.1717325736858584e-05,
+        "max_bwd_err": 0.0011978000228296537,
+        "rel_bwd_err": 3.1250791955474352e-06,
+        "passed": true
+      },
+      {
+        "mode": "gqa_G4",
+        "map_type": "exp",
+        "T": 2049,
+        "fwd_backend": "triton_gqa_chunked_512_recompute_exp",
+        "bwd_backend": "triton_gqa_chunked_512_recompute_exp",
+        "max_fwd_err": 3.0035621164214987e-05,
+        "max_bwd_err": 0.0020904302097903837,
+        "rel_bwd_err": 4.105674152230256e-06,
+        "passed": true
+      },
+      {
+        "mode": "mha",
+        "map_type": "exp",
+        "T": 4097,
+        "fwd_backend": "triton_chunked_512_recompute_exp",
+        "bwd_backend": "triton_chunked_512_recompute_exp",
+        "max_fwd_err": 2.9358630117826134e-05,
+        "max_bwd_err": 0.002423569897061384,
+        "rel_bwd_err": 5.074063383509886e-06,
+        "passed": true
+      },
+      {
+        "mode": "gqa_G4",
+        "map_type": "exp",
+        "T": 4097,
+        "fwd_backend": "triton_gqa_chunked_512_recompute_exp",
+        "bwd_backend": "triton_gqa_chunked_512_recompute_exp",
+        "max_fwd_err": 3.2241210290440137e-05,
+        "max_bwd_err": 0.003164678831637957,
+        "rel_bwd_err": 4.878910556085443e-06,
+        "passed": true
+      },
+      {
+        "mode": "mha",
+        "map_type": "cayley",
+        "T": 513,
+        "fwd_backend": "triton_single_block_sram_recompute",
+        "bwd_backend": "triton_single_block_sram_recompute",
+        "max_fwd_err": 6.290222705374049e-06,
+        "max_bwd_err": 0.00018274147912222816,
+        "rel_bwd_err": 9.512056611788097e-07,
+        "passed": true
+      },
+      {
+        "mode": "gqa_G4",
+        "map_type": "cayley",
+        "T": 513,
+        "fwd_backend": "triton_gqa_sram_recompute",
+        "bwd_backend": "triton_gqa_sram_recompute",
+        "max_fwd_err": 6.290222705374049e-06,
+        "max_bwd_err": 0.0002567431919402452,
+        "rel_bwd_err": 1.0935046406566452e-06,
+        "passed": true
+      },
+      {
+        "mode": "mha",
+        "map_type": "cayley",
+        "T": 2049,
+        "fwd_backend": "triton_chunked_512_recompute",
+        "bwd_backend": "triton_chunked_512_recompute",
+        "max_fwd_err": 1.0796359946940726e-05,
+        "max_bwd_err": 0.0006387042695621403,
+        "rel_bwd_err": 1.745662209280051e-06,
+        "passed": true
+      },
+      {
+        "mode": "gqa_G4",
+        "map_type": "cayley",
+        "T": 2049,
+        "fwd_backend": "triton_gqa_chunked_512_recompute",
+        "bwd_backend": "triton_gqa_chunked_512_recompute",
+        "max_fwd_err": 1.0796359946940726e-05,
+        "max_bwd_err": 0.0011175925088764416,
+        "rel_bwd_err": 2.440311943680366e-06,
+        "passed": true
+      },
+      {
+        "mode": "mha",
+        "map_type": "cayley",
+        "T": 4097,
+        "fwd_backend": "triton_chunked_512_recompute",
+        "bwd_backend": "triton_chunked_512_recompute",
+        "max_fwd_err": 1.6503527060507395e-05,
+        "max_bwd_err": 0.0015127202901084047,
+        "rel_bwd_err": 3.2692896675451602e-06,
+        "passed": true
+      },
+      {
+        "mode": "gqa_G4",
+        "map_type": "cayley",
+        "T": 4097,
+        "fwd_backend": "triton_gqa_chunked_512_recompute",
+        "bwd_backend": "triton_gqa_chunked_512_recompute",
+        "max_fwd_err": 1.5730737359831437e-05,
+        "max_bwd_err": 0.0022553194136776256,
+        "rel_bwd_err": 2.345742514332591e-06,
+        "passed": true
+      }
+    ],
+    "all_passed": true
+  },
+  "systems": {
+    "benchmark": "Module A Item 4 \u2014 Long-Context Chunked Exp-Spin(4) SRAM Recompute & Systems Suite",
+    "device": "cuda",
+    "amp_dtype": "torch.bfloat16",
+    "fla_status": {
+      "installed": true,
+      "version": "0.6.2"
+    },
+    "models": {
+      "rope_fa": {
+        "prefill_fwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": false,
+            "tok_per_s": 269893.1,
+            "ms_per_iter": 7.588,
+            "peak_vram_mib": 386.1,
+            "last_transport_backend": {
+              "forward": "triton_gqa_chunked_512_recompute",
+              "backward": "triton_gqa_chunked_512_recompute"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": false,
+            "tok_per_s": 316472.8,
+            "ms_per_iter": 25.885,
+            "peak_vram_mib": 1127.4,
+            "last_transport_backend": {
+              "forward": "triton_gqa_chunked_512_recompute",
+              "backward": "triton_gqa_chunked_512_recompute"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": false,
+            "tok_per_s": 175416.3,
+            "ms_per_iter": 186.801,
+            "peak_vram_mib": 3568.5,
+            "last_transport_backend": {
+              "forward": "triton_gqa_chunked_512_recompute",
+              "backward": "triton_gqa_chunked_512_recompute"
+            }
+          }
+        ],
+        "prefill_fwd_bwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": true,
+            "tok_per_s": 79489.0,
+            "ms_per_iter": 25.765,
+            "peak_vram_mib": 1172.9,
+            "last_transport_backend": {
+              "forward": "triton_gqa_chunked_512_recompute",
+              "backward": "triton_gqa_chunked_512_recompute"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": true,
+            "tok_per_s": 75557.4,
+            "ms_per_iter": 108.421,
+            "peak_vram_mib": 4117.9,
+            "last_transport_backend": {
+              "forward": "triton_gqa_chunked_512_recompute",
+              "backward": "triton_gqa_chunked_512_recompute"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": true,
+            "tok_per_s": 46448.2,
+            "ms_per_iter": 705.474,
+            "peak_vram_mib": 15886.4,
+            "last_transport_backend": {
+              "forward": "triton_gqa_chunked_512_recompute",
+              "backward": "triton_gqa_chunked_512_recompute"
+            }
+          }
+        ],
+        "decode_tpot": [
+          {
+            "status": "ok",
+            "variant": "rope_fa",
+            "prefill_len": 2048,
+            "decode_steps": 64,
+            "tpot_ms": 6.7523,
+            "decode_tok_per_s": 148.1,
+            "peak_vram_mib": 203.0,
+            "total_kv_active_kib": 19044.0,
+            "total_transport_state_bytes": 0
+          },
+          {
+            "status": "ok",
+            "variant": "rope_fa",
+            "prefill_len": 8192,
+            "decode_steps": 64,
+            "tpot_ms": 6.9143,
+            "decode_tok_per_s": 144.6,
+            "peak_vram_mib": 354.7,
+            "total_kv_active_kib": 74340.0,
+            "total_transport_state_bytes": 0
+          },
+          {
+            "status": "ok",
+            "variant": "rope_fa",
+            "prefill_len": 32768,
+            "decode_steps": 64,
+            "tpot_ms": 6.7588,
+            "decode_tok_per_s": 148.0,
+            "peak_vram_mib": 968.2,
+            "total_kv_active_kib": 295524.0,
+            "total_transport_state_bytes": 0
+          }
+        ]
+      },
+      "exp_spin4_chunked": {
+        "prefill_fwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": false,
+            "tok_per_s": 221847.7,
+            "ms_per_iter": 9.232,
+            "peak_vram_mib": 391.7,
+            "last_transport_backend": {
+              "forward": "triton_single_block_sram_recompute_exp",
+              "backward": "triton_gqa_chunked_512_recompute"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": false,
+            "tok_per_s": 250158.7,
+            "ms_per_iter": 32.747,
+            "peak_vram_mib": 1117.3,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_recompute_exp",
+              "backward": "triton_single_block_sram_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": false,
+            "tok_per_s": 151496.4,
+            "ms_per_iter": 216.296,
+            "peak_vram_mib": 3522.6,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_recompute_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          }
+        ],
+        "prefill_fwd_bwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": true,
+            "tok_per_s": 64429.0,
+            "ms_per_iter": 31.787,
+            "peak_vram_mib": 1269.9,
+            "last_transport_backend": {
+              "forward": "triton_single_block_sram_recompute_exp",
+              "backward": "triton_single_block_sram_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": true,
+            "tok_per_s": 62072.2,
+            "ms_per_iter": 131.975,
+            "peak_vram_mib": 4506.4,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_recompute_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": true,
+            "tok_per_s": 40922.5,
+            "ms_per_iter": 800.732,
+            "peak_vram_mib": 17444.8,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_recompute_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          }
+        ],
+        "decode_tpot": [
+          {
+            "status": "ok",
+            "variant": "exp_spin4_chunked",
+            "prefill_len": 2048,
+            "decode_steps": 64,
+            "tpot_ms": 22.3271,
+            "decode_tok_per_s": 44.8,
+            "peak_vram_mib": 231.8,
+            "total_kv_active_kib": 19044.0,
+            "total_transport_state_bytes": 18432
+          },
+          {
+            "status": "ok",
+            "variant": "exp_spin4_chunked",
+            "prefill_len": 8192,
+            "decode_steps": 64,
+            "tpot_ms": 22.3973,
+            "decode_tok_per_s": 44.6,
+            "peak_vram_mib": 469.3,
+            "total_kv_active_kib": 74340.0,
+            "total_transport_state_bytes": 18432
+          },
+          {
+            "status": "ok",
+            "variant": "exp_spin4_chunked",
+            "prefill_len": 32768,
+            "decode_steps": 64,
+            "tpot_ms": 22.3184,
+            "decode_tok_per_s": 44.8,
+            "peak_vram_mib": 1426.6,
+            "total_kv_active_kib": 295524.0,
+            "total_transport_state_bytes": 18432
+          }
+        ]
+      },
+      "fla_path_noconv": {
+        "prefill_fwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": false,
+            "tok_per_s": 174635.4,
+            "ms_per_iter": 11.727,
+            "peak_vram_mib": 391.7,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": false,
+            "tok_per_s": 213522.8,
+            "ms_per_iter": 38.366,
+            "peak_vram_mib": 1118.3,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": false,
+            "tok_per_s": 104881.4,
+            "ms_per_iter": 312.429,
+            "peak_vram_mib": 3564.5,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          }
+        ],
+        "prefill_fwd_bwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": true,
+            "tok_per_s": 58540.0,
+            "ms_per_iter": 34.985,
+            "peak_vram_mib": 1196.4,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": true,
+            "tok_per_s": 51534.1,
+            "ms_per_iter": 158.963,
+            "peak_vram_mib": 4217.5,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": true,
+            "tok_per_s": 27770.2,
+            "ms_per_iter": 1179.969,
+            "peak_vram_mib": 16301.0,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          }
+        ],
+        "decode_tpot": [
+          {
+            "status": "unsupported_kv_cache",
+            "variant": "fla_path_noconv",
+            "note": "FLA 0.6.2 PaTHAttention incremental KV cache parity not benchmarked here"
+          },
+          {
+            "status": "unsupported_kv_cache",
+            "variant": "fla_path_noconv",
+            "note": "FLA 0.6.2 PaTHAttention incremental KV cache parity not benchmarked here"
+          },
+          {
+            "status": "unsupported_kv_cache",
+            "variant": "fla_path_noconv",
+            "note": "FLA 0.6.2 PaTHAttention incremental KV cache parity not benchmarked here"
+          }
+        ]
+      },
+      "fla_path_conv": {
+        "prefill_fwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": false,
+            "tok_per_s": 143807.7,
+            "ms_per_iter": 14.241,
+            "peak_vram_mib": 391.5,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": false,
+            "tok_per_s": 211593.2,
+            "ms_per_iter": 38.716,
+            "peak_vram_mib": 1118.0,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": false,
+            "tok_per_s": 102493.2,
+            "ms_per_iter": 319.709,
+            "peak_vram_mib": 3564.3,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          }
+        ],
+        "prefill_fwd_bwd": [
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 2048,
+            "measure_bwd": true,
+            "tok_per_s": 52242.8,
+            "ms_per_iter": 39.202,
+            "peak_vram_mib": 1203.7,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 8192,
+            "measure_bwd": true,
+            "tok_per_s": 50851.9,
+            "ms_per_iter": 161.095,
+            "peak_vram_mib": 4253.0,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          },
+          {
+            "status": "ok",
+            "batch_size": 1,
+            "seq_len": 32768,
+            "measure_bwd": true,
+            "tok_per_s": 27191.5,
+            "ms_per_iter": 1205.083,
+            "peak_vram_mib": 16443.5,
+            "last_transport_backend": {
+              "forward": "triton_chunked_512_exp",
+              "backward": "triton_chunked_512_recompute_exp"
+            }
+          }
+        ],
+        "decode_tpot": [
+          {
+            "status": "unsupported_kv_cache",
+            "variant": "fla_path_conv",
+            "note": "FLA 0.6.2 PaTHAttention incremental KV cache parity not benchmarked here"
+          },
+          {
+            "status": "unsupported_kv_cache",
+            "variant": "fla_path_conv",
+            "note": "FLA 0.6.2 PaTHAttention incremental KV cache parity not benchmarked here"
+          },
+          {
+            "status": "unsupported_kv_cache",
+            "variant": "fla_path_conv",
+            "note": "FLA 0.6.2 PaTHAttention incremental KV cache parity not benchmarked here"
+          }
+        ]
+      }
+    }
+  }
+}

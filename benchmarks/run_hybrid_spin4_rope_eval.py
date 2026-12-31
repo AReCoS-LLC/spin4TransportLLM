@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Evaluate Hybrid Spin(4) + RoPE direct-sum head partitioning (`n_spin4_heads=1` of 3 + Taha)
 on the exact same R1/R2/R3 datasets and seeds as `v050_ruler_warmstart_benchmarks.json` and merge it in.

@@ -1,22 +1,54 @@
-# Spin(4) Transport LLM (`spin4TransportLLM` v0.8.3)
+# Spin(4) Transport LLM (`spin4TransportLLM` — Apache-2.0)
 
-**Surjective $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ frame-transport attention for formal state tracking — a drop-in, exactly RoPE-warm-started positional transport, evaluated against reimplemented PaTH, DeltaProduct, Gated/Neg-Eig DeltaNet, RoPE, YaRN and ALiBi under preregistered tests.**
+**Surjective $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ frame-transport attention for formal state tracking and long-context sequence modeling — a drop-in, exactly RoPE-warm-started positional transport with fused Triton SRAM kernels, evaluated against official `FLA 0.6.2` PaTH, RoPE, YaRN, ALiBi, NoPE, and DeltaNet under preregistered tests.**
 
 Developed by **Ahmed Hussein — [AReCoS LLC](https://arecos.net)** (`info@arecos.net`).  
-**Patent Status:** **Patent Pending — U.S. Provisional Application No. 64/235,057 (Filed December 26, 2026, Ahmed Hussein).**
+**License:** **Apache License, Version 2.0 (`LICENSE`)** — permissive open-source license for research, pretraining, and commercial deployment.
 
-[![Patent Pending](https://img.shields.io/badge/Patent%20Pending-US%20Prov.%2064%2F235%2C057-0F2744.svg)](COMMERCIAL_LICENSE.md)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-1F4E9E.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25667835.svg)](https://doi.org/10.5281/zenodo.25667835)
 [![CI](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/AReCoS-LLC/spin4TransportLLM/actions/workflows/ci.yml)
 [![v0.8.3 Paper PDF](https://img.shields.io/badge/v0.8.3%20Paper-Spin4ControlLLM__ArXiv__2026-B42318.svg)](paper/Spin4ControlLLM_ArXiv_2026.pdf)
 [![Colab v0.7.0 L4 GPU Suite](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v070_qwen_and_control_colab.ipynb)
-[![Dual License: AGPL-3.0 OR Commercial](https://img.shields.io/badge/license-AGPL--3.0%20OR%20Commercial-1F4E9E.svg)](COMMERCIAL_LICENSE.md)
 [![Interactive Studio & Plugin](https://img.shields.io/badge/Live%20Studio-GitHub%20Pages-0F766E.svg)](https://arecos-llc.github.io/spin4TransportLLM/)
 [![Free 7-Tool MCP](https://img.shields.io/badge/Free%20MCP-Claude%20%7C%20Gemini%20%7C%20VS%20Code-14212A.svg)](plugin/README.md)
 
 ---
 
-## What's New in v0.8.3 — Preregistered Results (Current)
+## Latest Verified Results (`v0.9.3`–`v0.9.5` & `Item 4/4b`, NVIDIA L4)
+
+> **Scale Disclosure:** All `v0.9.0`–`v0.9.5` real-Python models are `29.94M` total parameters (`19.30M` tied vocab/LM head `50,257 × 384` + `10.64M` non-embedding 6-layer Transformer body) trained on `100M` tokens (`codeparrot-clean`, permissive SPDX filter, SHA-256 locked splits). Do not extrapolate these results to production-scale foundation models without larger-scale testing.
+>
+> **In Progress (`v0.9.6`):** Full `n = 8` evaluation of `FoX-Spin(4)` (`Exp-Spin(4)` + scalar forgetting gate) and its parameter-matched `Pure FoX` (`nope_forget`) control is currently in progress; no `n = 8` claims are made until both runs complete and pass independent statistical audit.
+
+### 1. Real-Python 8-Seed Baselines & Stage-1 Ablations (`v0.9.0`–`v0.9.5`)
+Raw JSONs: [`v090_phase_a_real_code.json`](benchmarks/results/v090_phase_a_real_code.json), [`v092_gated_decoupled_exp_spin4.json`](benchmarks/results/v092_gated_decoupled_exp_spin4.json), [`v093_item1_missing_baselines.json`](benchmarks/results/v093_item1_missing_baselines.json), [`v094_aggregate.json`](benchmarks/results/v094_aggregate.json), [`v095_aggregate.json`](benchmarks/results/v095_aggregate.json).
+
+| Arm | Seeds (`n`) | `1×` PPL | `4× d≥3` Delim | `4×` AST Scope | Train `tok/s` | Status / Finding |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| `v090_rope_cold` (`6/6` RoPE) | 8 | `4.370` | `14.94%` | `9.05%` | `71.3k` | Archived baseline |
+| `v093_nope` (`6/6` NoPE) | 8 | `5.545` | `26.27%` | `13.28%` | `74.6k` | Archived baseline |
+| `v093_rope_yarn` (Zero-Shot YaRN) | 8 | **`4.291`** | `57.54%` | `36.41%` | `71.8k` | Archived baseline |
+| `v092_exp_spin4` (`r=16`, no conv) | 8 | `4.5069` | `65.04%` | `36.71%` | `60.2k` | Best prior `n=8` `Exp-Spin(4)` |
+| `v093_alibi` (`6/6` ALiBi) | 8 | `4.336` | `65.64%` | `36.52%` | `71.5k` | Matches/beats `v0.9.2` |
+| **`v093_fla_path_conv` (Official `FLA 0.6.2`)** | **8** | `4.3035` | **`66.47%`** | **`39.19%`** | `59.3k` | **Best `n=8` real-code baseline** |
+| `v094_so4_ms_iso_conv` (`π/32` clocks) | 3 | `4.4504` | `46.71%` | `25.25%` | `45.4k` | Stopped on 3-seed gate (`π/32` slow-clock `4×` collapse; confirmed `2.18×` delimiter gate selectivity) |
+| `v094_pin4_ms_iso_conv` (Hard-STE `Pin(4)`) | 3 | `10.5364` | `37.05%` | `12.48%` | `44.9k` | **Permanently retired** (disconnected $O(4)$ flips scramble prefix products under SGD) |
+| `v095_so4_uniform_conv_r16` (`LR=1.5e-3`) | 3 | `4.6456` | `64.70%` | `37.14%` | `49.8k` | Stopped on locked 3-seed gate |
+| `v095_so4_uniform_conv_r64` (`LR=1.0e-3`) | 3 | `4.4019` | `64.24%` | `37.98%` | `49.7k` | Stopped on locked 3-seed gate (`-0.105` PPL and `+1.27 pp` scope vs `v0.9.2`; `+1.46 pp` scope vs `ALiBi`) |
+
+### 2. Long-Context `32K` Triton Systems & Fused `T=1` Decode (`Item 4 + Item 4b`, NVIDIA L4 BF16)
+Raw JSONs: [`item4_longctx_systems_l4.json`](benchmarks/results/item4_longctx_systems_l4.json), [`item4b_decode_l4.json`](benchmarks/results/item4b_decode_l4.json), [`v094_parity_gate.json`](benchmarks/results/v094_parity_gate.json).
+- **Triton SRAM Recompute Parity (`15/15` PASS):** `<= 2.08e-5` fwd / `<= 2.82e-6` rel bwd; fused `T=1` decode `<= 1.86e-6` vs FP64.
+- **`T = 32,768` Prefill & Train (`6L, d=384`):** Chunked `Exp-Spin(4)` reaches **`151.5k tok/s`** prefill (**`+47.8%`** faster than official `FLA 0.6.2 PaTH +conv` `102.5k`, `86.4%` of `RoPE+FA` `175.4k`) and **`40.9k tok/s`** fwd+bwd (**`+50.5%`** faster than `FLA-PaTH +conv` `27.2k`, `88.1%` of `RoPE+FA` `46.4k`).
+- **Fused `T = 1` KV-Cache Decode (`64` steps, `18,432 B` `O(1)` transport state):** Runs at **`6.19 / 6.25 / 6.20 ms/tok`** across `2K / 8K / 32K` — a **`3.6×` speedup** over prior eager `Exp-Spin(4)` decode (`22.3 ms/tok`) and `9%–13%` faster than eager `RoPE+FA` (`6.89 / 6.88 / 7.13 ms/tok`), whereas `FLA 0.6.2 PaTH` reports `unsupported_kv_cache`. *Honest caveats:* comparison is against eager-RoPE decode (not CUDA-graphed FlashInfer), and `32K` transient workspace peak VRAM is `+47.8%` (`1,421` vs `962 MiB`).
+
+### 3. Standalone Zero-OOD Conformal Detector (`Module B v2`)
+Raw JSON: [`modb_v2_summary.json`](benchmarks/results/modb_v2_summary.json). While the continual adapter-bank product was **permanently closed** on `Qwen2.5-1.5B-Instruct` (`n = 5`, length-shifted `python_scope` caused `100%` conformal fallback), the standalone **`ConformalStageAPPCACertificate`** (`stageA` shared-subspace removal + OAS-PPCA) outperformed Lee et al. (2018) OAS-Mahalanobis by **`+90.0 pp`** on stripped-header `TruthfulQA-30` (`96.67%` vs `6.67%`) and **`+46.7 pp`** on hard same-format OOD (`80.00%` vs `33.33%`), with `100%` `WT2` fallback and `97.5%` Top-1 across the 4 non-shifted NLP domains.
+
+---
+
+## Earlier Preregistered Milestone (`v0.8.3`)
 
 Current paper: **[Surjective Spin(4) Frame-Transport Attention for Formal State Tracking (`paper/Spin4ControlLLM_ArXiv_2026.pdf`)](paper/Spin4ControlLLM_ArXiv_2026.pdf)** · Preregistration: [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md) · Raw JSONs: [`v081_part2_fair_baselines_5seed.json`](benchmarks/results/v081_part2_fair_baselines_5seed.json), [`v083_dyck3_20seed_and_sanity.json`](benchmarks/results/v083_dyck3_20seed_and_sanity.json)
 
@@ -336,21 +368,21 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
 
 ---
 
-## Commercial Licensing (Paid Architectural Evaluation for Model-Training Teams)
+## Open-Source License (Apache-2.0) & Companion Engineering Suite
 
-`spin4TransportLLM` is dual-licensed by **[AReCoS LLC](https://arecos.net)** (`AGPL-3.0-only OR Commercial`). Full terms and defined deliverables are in [`COMMERCIAL_LICENSE.md`](COMMERCIAL_LICENSE.md).
+`spin4TransportLLM` is released by **[AReCoS LLC](https://arecos.net)** under the permissive **[Apache License, Version 2.0](LICENSE)** for free academic, research, pretraining, and commercial deployment.
 
-| Track | Scope | Licensing |
+| Track | Scope | Access |
 | :--- | :--- | :---: |
-| **Open-Source / Academic** | GNU AGPL-3.0 (`LICENSE`), PyTorch SDK, Triton reference kernel, MCP Workbench & Benchmarks | **Free** |
-| **Paid Architectural Evaluation Pilot** | Defined deliverables & go/no-go GPU scaling benchmark (`RoPE` vs `Abelian` vs `Spin(4)`) on your corpus | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Paid%20Architectural%20Evaluation%20Pilot)** |
-| **Commercial / Enterprise License** | Closed-source pretraining/serving, IP/patent coverage & fused Triton/CUDA backward+forward kernel | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20Commercial%20Enterprise%20License)** |
+| **Open-Source (`Apache-2.0`)** | Full PyTorch SDK, chunked Triton SRAM & `T=1` decode kernels, MCP Workbench, and all raw JSON benchmarks (`LICENSE`) | **Free (Apache-2.0)** |
+| **Custom GPU Pilots & Kernel R&D** | Joint GPU scaling evaluations (`RoPE` vs `FLA-PaTH` vs `Spin(4)`) and custom FlashAttention / Triton kernel engineering | **[Contact `info@arecos.net`](mailto:info@arecos.net?subject=Spin4TransportLLM%20GPU%20Pilot)** |
+| **Companion Product: `orthogAndphysGuardLLM`** | Deterministic 7D SI physical-law verification and gain-scheduled Kalman slow memory governance (separately hosted & licensed) | **[`AReCoS-LLC/orthogAndphysGuardLLM`](https://github.com/AReCoS-LLC/orthogAndphysGuardLLM)** |
 
 ---
 
 ## Cite the Papers
 
-- **Current Paper (`v0.8.3`):** [Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations](paper/Spin4ControlLLM_ArXiv_2026.pdf) — **Concept DOI (all versions): [10.5281/zenodo.25667835](https://doi.org/10.5281/zenodo.25667835)** · **This Version (`v0.8.3` / v2) DOI: [10.5281/zenodo.25703677](https://doi.org/10.5281/zenodo.25703677)** (*Patent Pending: U.S. Provisional Application No. 64/235,057, Filed December 26, 2026, Ahmed Hussein*). *(The earlier Dec 24, 2026 companion preprint, DOI `10.5281/zenodo.25616980`, is superseded; see [`paper/notice/Record3_Superseded_Notice.pdf`](paper/notice/Record3_Superseded_Notice.pdf).)*
+- **Current Paper (`v0.8.3`):** [Surjective Spin(4) Frame-Transport Attention for Formal State Tracking: SO(4) Geometry, Fair Baseline Comparisons, and Control Ablations](paper/Spin4ControlLLM_ArXiv_2026.pdf) — **Concept DOI (all versions): [10.5281/zenodo.25667835](https://doi.org/10.5281/zenodo.25667835)** · **This Version (`v0.8.3` / v2) DOI: [10.5281/zenodo.25703677](https://doi.org/10.5281/zenodo.25703677)**. *(The earlier Dec 24, 2026 companion preprint, DOI `10.5281/zenodo.25616980`, is superseded; see [`paper/notice/Record3_Superseded_Notice.pdf`](paper/notice/Record3_Superseded_Notice.pdf).)*
 
 ```bibtex
 @misc{hussein2026spin4control,
@@ -361,7 +393,7 @@ Reproduce via `python benchmarks/run_all_benchmarks.py` (auto-downloads `Xenova/
   version   = {v0.8.3},
   doi       = {10.5281/zenodo.25703677},
   url       = {https://doi.org/10.5281/zenodo.25703677},
-  note      = {Concept DOI (all versions): 10.5281/zenodo.25667835. Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026). Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
+  note      = {Concept DOI (all versions): 10.5281/zenodo.25667835. License: Apache-2.0. Code: https://github.com/AReCoS-LLC/spin4TransportLLM}
 }
 ```
 

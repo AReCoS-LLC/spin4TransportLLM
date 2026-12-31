@@ -1,6 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
-# Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)
 """3-Line Plug-and-Play HuggingFace Attention Adapters for Qwen2, Llama & Google Gemma2.
 
 Provides zero-spike step-0 RoPE warm-start (`< 1e-12` FP64 parity) around frozen pretrained
@@ -264,8 +263,8 @@ def _apply_spin4_stage2_gqa(
         raise ValueError(f"Unsupported transport_mode={transport_mode!r}; use 'group_scan' or 'direct_rotor'.")
 
     # Option A: Associative non-commutative group prefix scan V_t = prod_{s<=t} q(delta_u_s)
-    if map_type == "cayley" and recompute_backward:
-        return fused_spin4_transport_gqa_recompute(g_lie, q_s4, k_s4)
+    if recompute_backward and map_type in ("cayley", "exp"):
+        return fused_spin4_transport_gqa_recompute(g_lie, q_s4, k_s4, map_type=map_type)
 
     u_l, u_r = g_lie[..., :3], g_lie[..., 3:]
     if map_type == "exp":
@@ -573,6 +572,8 @@ class Spin4HFSubdomainTreeAdapter(nn.Module):
         leaf_path: Union[str, Sequence[str]],
         *,
         dynamics_mode: str = "lqr_obltr",
+        boundary_gate: bool = False,
+        boundary_gate_bias: float = 2.0,
         controller_kwargs: Optional[Dict[str, Any]] = None,
     ) -> SubdomainLeafController:
         key = leaf_key_from_path(leaf_path)
@@ -586,6 +587,9 @@ class Spin4HFSubdomainTreeAdapter(nn.Module):
             bivector_rank=self.bivector_rank,
             max_bivector_delta=self.max_bivector_delta,
             dynamics_mode=dynamics_mode,
+            map_type=self.map_type,
+            boundary_gate=boundary_gate,
+            boundary_gate_bias=boundary_gate_bias,
             controller_kwargs=controller_kwargs,
             dtype=self.qkv.weight.dtype,
             device=self.qkv.weight.device,
@@ -738,10 +742,18 @@ class Spin4HFTreeHandle:
         leaf_path: Union[str, Sequence[str]],
         *,
         dynamics_mode: str = "lqr_obltr",
+        boundary_gate: bool = False,
+        boundary_gate_bias: float = 2.0,
         controller_kwargs: Optional[Dict[str, Any]] = None,
     ) -> None:
         for ad in self.adapters:
-            ad.register_leaf(leaf_path, dynamics_mode=dynamics_mode, controller_kwargs=controller_kwargs)
+            ad.register_leaf(
+                leaf_path,
+                dynamics_mode=dynamics_mode,
+                boundary_gate=boundary_gate,
+                boundary_gate_bias=boundary_gate_bias,
+                controller_kwargs=controller_kwargs,
+            )
 
     def set_active_leaf(self, leaf_path: Optional[Union[str, Sequence[str]]]) -> None:
         for ad in self.adapters:

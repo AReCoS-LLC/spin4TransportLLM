@@ -2,7 +2,7 @@
   "name": "spin4-transport-llm",
   "displayName": "Spin(4) Transport LLM",
   "version": "0.7.0",
-  "description": "Free universal MCP plugin and skill for Control-Theoretic Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention (Patent Pending: U.S. Provisional App. No. 64/235,057), Control-Theory Orthogonal Subspace Filtering, and Cl(N,0) Deterministic Reorganizer (AReCoS LLC). Works with Claude, Gemini / Antigravity, VS Code, Cursor, and Codex.",
+  "description": "Free Apache-2.0 universal MCP plugin and skill for Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention, Orthogonal Subspace Filtering, and Cl(N,0) Deterministic Reorganizer (AReCoS LLC). Works with Claude, Gemini / Antigravity, VS Code, Cursor, and Codex.",
   "author": {
     "name": "Ahmed Hussein (AReCoS LLC)",
     "email": "info@arecos.net",

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Rigorous control-theory & numerical verification for Lie-algebra PID and LQR-OBLTR dynamics,
 sparse boundary gating, frequency-selective block partitioning, recompute SRAM backward,

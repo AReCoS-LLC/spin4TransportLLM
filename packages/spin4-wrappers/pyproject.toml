@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "spin4-wrappers"
 version = "0.8.0"
 description = "Path A Standalone Zero-Retraining Inference Wrappers (Orthogonal Subspace Filter, Taha Least-Curvature Filter & Cl(N,0) Sentence Reorganizer) — Pure NumPy, Zero PyTorch/Path-B Dependencies"
-license = {text = "AGPL-3.0-only OR Commercial"}
+license = {text = "Apache-2.0"}
 authors = [{name = "Ahmed Hussein", email = "info@arecos.net"}]
 requires-python = ">=3.9"
 dependencies = ["numpy>=1.24"]

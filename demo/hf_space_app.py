@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
-# Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)
 """Interactive Gradio App (HuggingFace Spaces Ready) for Spin4TransportLLM v0.7.0.
 
 Runs cleanly on CPU (zero GPU required) with three live interactive engineering tabs:
@@ -235,7 +234,7 @@ def build_demo():
     with gr.Blocks(title="Spin(4) Transport LLM v0.7.0 — Control-Theoretic Geometric Attention") as demo:
         gr.Markdown(
             "# Spin(4) Transport LLM (`v0.7.0`) — Interactive Physics & Control Lab\n"
-            "**Ahmed Hussein · AReCoS LLC** · *Patent Pending: U.S. Provisional Application No. 64/235,057 (Filed Dec. 26, 2026)*  \n"
+            "**Ahmed Hussein · AReCoS LLC** · *Apache-2.0 Open Source*  \n"
             "Explore exact paired unit-quaternion `Spin(4) -> SO(4)` geometry, zero-forgetting `Spin4SubdomainTree` isolation, and multi-scale `LQR–OBLTR` delay stability live on CPU."
         )
         with gr.Tabs():

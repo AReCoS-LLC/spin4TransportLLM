@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Unit tests for isolated hierarchical Spin4SubdomainTree, interaction-picture factorization,
 GQA SRAM-recompute backward, and zero-weight-decay parameter grouping.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Generate clean, reproducible 300-DPI architecture & roadmap figures:
   - fig6_closed_loop_and_research_map.png:
@@ -676,8 +676,8 @@ def build_fig7(out_paths: list[Path]) -> None:
         43.4,
         29.2,
         7.7,
-        "Module C2: Slow Observer Memory Governor",
-        "Gain-Scheduled Luenberger / Subspace Kalman\n(Proposed: Noise Filtering & Fact Consolidation)",
+        "External Slow Memory Governor (Separate Repo)",
+        "Gain-Scheduled Luenberger / Subspace Kalman\n(Hosted separately in orthogAndphysGuardLLM)",
         BLUE_FILL,
         BLUE_LINE,
         BLUE_DEEP,

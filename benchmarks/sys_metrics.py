@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only OR Commercial
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Ahmed Hussein (AReCoS LLC)
 """Shared System RAM (RSS + Worker Processes), GPU VRAM Breakdown, Latency Percentiles,
 Runtime Environment Disclosure, and Deployment Cost Telemetry Harness.

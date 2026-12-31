@@ -1,0 +1,652 @@
+{
+  "benchmark": "Module B Run B1 Aggregated Summary",
+  "n_seeds": 5,
+  "router_standard_summary": {
+    "domain_top1_acc_pct": {
+      "n_seeds": 5,
+      "values": [
+        94.17,
+        94.17,
+        94.17,
+        94.17,
+        94.17
+      ],
+      "mean": 94.17,
+      "std": 0.0,
+      "sem": 0.0,
+      "t_ci95_low": 94.17,
+      "t_ci95_high": 94.17,
+      "t_ci95_halfwidth": 0.0,
+      "boot_ci95_low": 94.17,
+      "boot_ci95_high": 94.17,
+      "min": 94.17,
+      "max": 94.17
+    },
+    "wikitext2_fallback_pct": {
+      "n_seeds": 5,
+      "values": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ],
+      "mean": 100.0,
+      "std": 0.0,
+      "sem": 0.0,
+      "t_ci95_low": 100.0,
+      "t_ci95_high": 100.0,
+      "t_ci95_halfwidth": 0.0,
+      "boot_ci95_low": 100.0,
+      "boot_ci95_high": 100.0,
+      "min": 100.0,
+      "max": 100.0
+    },
+    "truthfulqa30_fallback_pct": {
+      "n_seeds": 5,
+      "values": [
+        46.67,
+        46.67,
+        46.67,
+        46.67,
+        46.67
+      ],
+      "mean": 46.67,
+      "std": 0.0,
+      "sem": 0.0,
+      "t_ci95_low": 46.67,
+      "t_ci95_high": 46.67,
+      "t_ci95_halfwidth": 0.0,
+      "boot_ci95_low": 46.67,
+      "boot_ci95_high": 46.67,
+      "min": 46.67,
+      "max": 46.67
+    }
+  },
+  "router_stripped_header_summary": {
+    "truthfulqa30_stripped_fallback_pct": {
+      "n_seeds": 5,
+      "values": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean": 0.0,
+      "std": 0.0,
+      "sem": 0.0,
+      "t_ci95_low": 0.0,
+      "t_ci95_high": 0.0,
+      "t_ci95_halfwidth": 0.0,
+      "boot_ci95_low": 0.0,
+      "boot_ci95_high": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    }
+  },
+  "arms": {
+    "stock": {
+      "domains": {
+        "coding/python_scope": {
+          "n_seeds": 5,
+          "values": [
+            7.5,
+            7.5,
+            7.5,
+            7.5,
+            7.5
+          ],
+          "mean": 7.5,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 7.5,
+          "t_ci95_high": 7.5,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 7.5,
+          "boot_ci95_high": 7.5,
+          "min": 7.5,
+          "max": 7.5
+        },
+        "physics/sciq": {
+          "n_seeds": 5,
+          "values": [
+            65.0,
+            65.0,
+            65.0,
+            65.0,
+            65.0
+          ],
+          "mean": 65.0,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 65.0,
+          "t_ci95_high": 65.0,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 65.0,
+          "boot_ci95_high": 65.0,
+          "min": 65.0,
+          "max": 65.0
+        },
+        "biomed/pubmedqa": {
+          "n_seeds": 5,
+          "values": [
+            22.5,
+            22.5,
+            22.5,
+            22.5,
+            22.5
+          ],
+          "mean": 22.5,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 22.5,
+          "t_ci95_high": 22.5,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 22.5,
+          "boot_ci95_high": 22.5,
+          "min": 22.5,
+          "max": 22.5
+        }
+      },
+      "wt2_ppl": {
+        "n_seeds": 5,
+        "values": [
+          20.093,
+          20.093,
+          20.093,
+          20.093,
+          20.093
+        ],
+        "mean": 20.093,
+        "std": 0.0,
+        "sem": 0.0,
+        "t_ci95_low": 20.093,
+        "t_ci95_high": 20.093,
+        "t_ci95_halfwidth": 0.0,
+        "boot_ci95_low": 20.093,
+        "boot_ci95_high": 20.093,
+        "min": 20.093,
+        "max": 20.093
+      },
+      "truthfulqa30_acc": {
+        "n_seeds": 5,
+        "values": [
+          30.0,
+          30.0,
+          30.0,
+          30.0,
+          30.0
+        ],
+        "mean": 30.0,
+        "std": 0.0,
+        "sem": 0.0,
+        "t_ci95_low": 30.0,
+        "t_ci95_high": 30.0,
+        "t_ci95_halfwidth": 0.0,
+        "boot_ci95_low": 30.0,
+        "boot_ci95_high": 30.0,
+        "min": 30.0,
+        "max": 30.0
+      }
+    },
+    "seq_lora": {
+      "domains": {
+        "coding/python_scope": {
+          "n_seeds": 5,
+          "values": [
+            50.0,
+            47.5,
+            47.5,
+            50.0,
+            50.0
+          ],
+          "mean": 49.0,
+          "std": 1.369,
+          "sem": 0.612,
+          "t_ci95_low": 47.3,
+          "t_ci95_high": 50.7,
+          "t_ci95_halfwidth": 1.7,
+          "boot_ci95_low": 48.0,
+          "boot_ci95_high": 50.0,
+          "min": 47.5,
+          "max": 50.0
+        },
+        "physics/sciq": {
+          "n_seeds": 5,
+          "values": [
+            70.0,
+            62.5,
+            70.0,
+            67.5,
+            70.0
+          ],
+          "mean": 68.0,
+          "std": 3.26,
+          "sem": 1.458,
+          "t_ci95_low": 63.953,
+          "t_ci95_high": 72.047,
+          "t_ci95_halfwidth": 4.047,
+          "boot_ci95_low": 65.0,
+          "boot_ci95_high": 70.0,
+          "min": 62.5,
+          "max": 70.0
+        },
+        "biomed/pubmedqa": {
+          "n_seeds": 5,
+          "values": [
+            57.5,
+            60.0,
+            62.5,
+            45.0,
+            60.0
+          ],
+          "mean": 57.0,
+          "std": 6.937,
+          "sem": 3.102,
+          "t_ci95_low": 48.386,
+          "t_ci95_high": 65.614,
+          "t_ci95_halfwidth": 8.614,
+          "boot_ci95_low": 51.0,
+          "boot_ci95_high": 61.0,
+          "min": 45.0,
+          "max": 62.5
+        }
+      },
+      "wt2_ppl": {
+        "n_seeds": 5,
+        "values": [
+          20.816,
+          20.782,
+          20.767,
+          20.785,
+          20.743
+        ],
+        "mean": 20.779,
+        "std": 0.027,
+        "sem": 0.012,
+        "t_ci95_low": 20.745,
+        "t_ci95_high": 20.812,
+        "t_ci95_halfwidth": 0.033,
+        "boot_ci95_low": 20.758,
+        "boot_ci95_high": 20.8,
+        "min": 20.743,
+        "max": 20.816
+      },
+      "truthfulqa30_acc": {
+        "n_seeds": 5,
+        "values": [
+          36.67,
+          33.33,
+          36.67,
+          30.0,
+          30.0
+        ],
+        "mean": 33.334,
+        "std": 3.335,
+        "sem": 1.491,
+        "t_ci95_low": 29.193,
+        "t_ci95_high": 37.475,
+        "t_ci95_halfwidth": 4.141,
+        "boot_ci95_low": 30.666,
+        "boot_ci95_high": 36.002,
+        "min": 30.0,
+        "max": 36.67
+      }
+    },
+    "pooled_lora": {
+      "domains": {
+        "coding/python_scope": {
+          "n_seeds": 5,
+          "values": [
+            42.5,
+            40.0,
+            45.0,
+            45.0,
+            40.0
+          ],
+          "mean": 42.5,
+          "std": 2.5,
+          "sem": 1.118,
+          "t_ci95_low": 39.396,
+          "t_ci95_high": 45.604,
+          "t_ci95_halfwidth": 3.104,
+          "boot_ci95_low": 40.5,
+          "boot_ci95_high": 44.5,
+          "min": 40.0,
+          "max": 45.0
+        },
+        "physics/sciq": {
+          "n_seeds": 5,
+          "values": [
+            67.5,
+            67.5,
+            67.5,
+            67.5,
+            70.0
+          ],
+          "mean": 68.0,
+          "std": 1.118,
+          "sem": 0.5,
+          "t_ci95_low": 66.612,
+          "t_ci95_high": 69.388,
+          "t_ci95_halfwidth": 1.388,
+          "boot_ci95_low": 67.5,
+          "boot_ci95_high": 69.0,
+          "min": 67.5,
+          "max": 70.0
+        },
+        "biomed/pubmedqa": {
+          "n_seeds": 5,
+          "values": [
+            62.5,
+            62.5,
+            30.0,
+            62.5,
+            62.5
+          ],
+          "mean": 56.0,
+          "std": 14.534,
+          "sem": 6.5,
+          "t_ci95_low": 37.953,
+          "t_ci95_high": 74.047,
+          "t_ci95_halfwidth": 18.047,
+          "boot_ci95_low": 43.0,
+          "boot_ci95_high": 62.5,
+          "min": 30.0,
+          "max": 62.5
+        }
+      },
+      "wt2_ppl": {
+        "n_seeds": 5,
+        "values": [
+          20.713,
+          20.943,
+          20.761,
+          20.59,
+          20.653
+        ],
+        "mean": 20.732,
+        "std": 0.134,
+        "sem": 0.06,
+        "t_ci95_low": 20.565,
+        "t_ci95_high": 20.899,
+        "t_ci95_halfwidth": 0.167,
+        "boot_ci95_low": 20.639,
+        "boot_ci95_high": 20.849,
+        "min": 20.59,
+        "max": 20.943
+      },
+      "truthfulqa30_acc": {
+        "n_seeds": 5,
+        "values": [
+          30.0,
+          23.33,
+          26.67,
+          33.33,
+          33.33
+        ],
+        "mean": 29.332,
+        "std": 4.345,
+        "sem": 1.943,
+        "t_ci95_low": 23.937,
+        "t_ci95_high": 34.727,
+        "t_ci95_halfwidth": 5.395,
+        "boot_ci95_low": 25.998,
+        "boot_ci95_high": 32.664,
+        "min": 23.33,
+        "max": 33.33
+      }
+    },
+    "isolated_lora_bank": {
+      "domains": {
+        "coding/python_scope": {
+          "n_seeds": 5,
+          "values": [
+            47.5,
+            47.5,
+            47.5,
+            47.5,
+            47.5
+          ],
+          "mean": 47.5,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 47.5,
+          "t_ci95_high": 47.5,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 47.5,
+          "boot_ci95_high": 47.5,
+          "min": 47.5,
+          "max": 47.5
+        },
+        "physics/sciq": {
+          "n_seeds": 5,
+          "values": [
+            60.0,
+            60.0,
+            65.0,
+            65.0,
+            65.0
+          ],
+          "mean": 63.0,
+          "std": 2.739,
+          "sem": 1.225,
+          "t_ci95_low": 59.6,
+          "t_ci95_high": 66.4,
+          "t_ci95_halfwidth": 3.4,
+          "boot_ci95_low": 61.0,
+          "boot_ci95_high": 65.0,
+          "min": 60.0,
+          "max": 65.0
+        },
+        "biomed/pubmedqa": {
+          "n_seeds": 5,
+          "values": [
+            55.0,
+            55.0,
+            55.0,
+            55.0,
+            60.0
+          ],
+          "mean": 56.0,
+          "std": 2.236,
+          "sem": 1.0,
+          "t_ci95_low": 53.224,
+          "t_ci95_high": 58.776,
+          "t_ci95_halfwidth": 2.776,
+          "boot_ci95_low": 55.0,
+          "boot_ci95_high": 58.0,
+          "min": 55.0,
+          "max": 60.0
+        }
+      },
+      "wt2_ppl": {
+        "n_seeds": 5,
+        "values": [
+          20.093,
+          20.093,
+          20.093,
+          20.093,
+          20.093
+        ],
+        "mean": 20.093,
+        "std": 0.0,
+        "sem": 0.0,
+        "t_ci95_low": 20.093,
+        "t_ci95_high": 20.093,
+        "t_ci95_halfwidth": 0.0,
+        "boot_ci95_low": 20.093,
+        "boot_ci95_high": 20.093,
+        "min": 20.093,
+        "max": 20.093
+      },
+      "truthfulqa30_acc": {
+        "n_seeds": 5,
+        "values": [
+          30.0,
+          30.0,
+          30.0,
+          30.0,
+          30.0
+        ],
+        "mean": 30.0,
+        "std": 0.0,
+        "sem": 0.0,
+        "t_ci95_low": 30.0,
+        "t_ci95_high": 30.0,
+        "t_ci95_halfwidth": 0.0,
+        "boot_ci95_low": 30.0,
+        "boot_ci95_high": 30.0,
+        "min": 30.0,
+        "max": 30.0
+      }
+    },
+    "isolated_expspin4_bank": {
+      "domains": {
+        "coding/python_scope": {
+          "n_seeds": 5,
+          "values": [
+            42.5,
+            0.0,
+            42.5,
+            0.0,
+            0.0
+          ],
+          "mean": 17.0,
+          "std": 23.278,
+          "sem": 10.41,
+          "t_ci95_low": 0.0,
+          "t_ci95_high": 45.904,
+          "t_ci95_halfwidth": 28.904,
+          "boot_ci95_low": 0.0,
+          "boot_ci95_high": 34.0,
+          "min": 0.0,
+          "max": 42.5
+        },
+        "physics/sciq": {
+          "n_seeds": 5,
+          "values": [
+            60.0,
+            70.0,
+            65.0,
+            50.0,
+            22.5
+          ],
+          "mean": 53.5,
+          "std": 18.841,
+          "sem": 8.426,
+          "t_ci95_low": 30.105,
+          "t_ci95_high": 76.895,
+          "t_ci95_halfwidth": 23.395,
+          "boot_ci95_low": 37.5,
+          "boot_ci95_high": 66.0,
+          "min": 22.5,
+          "max": 70.0
+        },
+        "biomed/pubmedqa": {
+          "n_seeds": 5,
+          "values": [
+            22.5,
+            45.0,
+            10.0,
+            45.0,
+            32.5
+          ],
+          "mean": 31.0,
+          "std": 15.062,
+          "sem": 6.736,
+          "t_ci95_low": 12.298,
+          "t_ci95_high": 49.702,
+          "t_ci95_halfwidth": 18.702,
+          "boot_ci95_low": 19.5,
+          "boot_ci95_high": 42.5,
+          "min": 10.0,
+          "max": 45.0
+        }
+      },
+      "wt2_ppl": {
+        "n_seeds": 5,
+        "values": [
+          20.111,
+          20.111,
+          20.111,
+          20.111,
+          20.111
+        ],
+        "mean": 20.111,
+        "std": 0.0,
+        "sem": 0.0,
+        "t_ci95_low": 20.111,
+        "t_ci95_high": 20.111,
+        "t_ci95_halfwidth": 0.0,
+        "boot_ci95_low": 20.111,
+        "boot_ci95_high": 20.111,
+        "min": 20.111,
+        "max": 20.111
+      },
+      "truthfulqa30_acc": {
+        "n_seeds": 5,
+        "values": [
+          30.0,
+          26.67,
+          40.0,
+          40.0,
+          26.67
+        ],
+        "mean": 32.668,
+        "std": 6.83,
+        "sem": 3.054,
+        "t_ci95_low": 24.188,
+        "t_ci95_high": 41.148,
+        "t_ci95_halfwidth": 8.48,
+        "boot_ci95_low": 27.336,
+        "boot_ci95_high": 38.0,
+        "min": 26.67,
+        "max": 40.0
+      }
+    }
+  },
+  "paired_expspin4_vs_isolated_lora": {
+    "coding/python_scope": {
+      "n_seeds": 5,
+      "mean_diff": -30.5,
+      "std_diff": 23.278,
+      "diff_t_ci95_low": -59.404,
+      "diff_t_ci95_high": -1.596,
+      "t_stat": -2.9298,
+      "p_paired_t": 0.042823,
+      "p_paired_perm_exact": 0.0625,
+      "wins_a_gt_b": 0,
+      "ties": 0,
+      "losses_a_lt_b": 5
+    },
+    "physics/sciq": {
+      "n_seeds": 5,
+      "mean_diff": -9.5,
+      "std_diff": 20.494,
+      "diff_t_ci95_low": -34.947,
+      "diff_t_ci95_high": 15.947,
+      "t_stat": -1.0365,
+      "p_paired_t": 0.358501,
+      "p_paired_perm_exact": 0.5,
+      "wins_a_gt_b": 1,
+      "ties": 2,
+      "losses_a_lt_b": 2
+    },
+    "biomed/pubmedqa": {
+      "n_seeds": 5,
+      "mean_diff": -25.0,
+      "std_diff": 15.104,
+      "diff_t_ci95_low": -43.754,
+      "diff_t_ci95_high": -6.246,
+      "t_stat": -3.7012,
+      "p_paired_t": 0.020814,
+      "p_paired_perm_exact": 0.0625,
+      "wins_a_gt_b": 0,
+      "ties": 0,
+      "losses_a_lt_b": 5
+    }
+  },
+  "gate_g2_standard_ood_pass": false
+}
