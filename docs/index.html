@@ -151,8 +151,8 @@
             <div class="lbl">Compute overhead of Spin(4) on top of Pure FoX at <code>Qwen2.5-1.5B</code> &amp; <code>T = 32K</code></div>
           </div>
           <div class="kpi">
-            <div class="num">12.6&times; &ndash; 16.3&times;</div>
-            <div class="lbl">Better 8K/16K Python PPL than Pure FoX on <code>Qwen2.5-1.5B</code> 20M-token Canary</div>
+            <div class="num">2.77 &rarr; 2.76 PPL</div>
+            <div class="lbl">Zero 2K&rarr;16K (8&times;) PPL drop on <code>Qwen2.5-1.5B</code> 100M uptrain (<code>2.46&times;</code> better than Pure FoX at 8K)</div>
           </div>
         </div>
       </div>
@@ -241,23 +241,23 @@
 
     <section id="qwen15b">
       <div class="wrap">
-        <h2>Qwen2.5-1.5B Attention-Swap Uptraining (<code>A100-40GB</code>)</h2>
-        <p class="sub">All 28 RoPE layers replaced with identity-initialized <code>FoX-Spin(4)</code> vs. <code>Pure FoX</code> (exact <code>0.0</code> step-0 diff, <code>+0.24%</code> params, <code>+36 MiB</code> VRAM), trained at <code>T = 2048</code> and evaluated zero-shot at <code>2K / 8K / 16K</code>. Phase 2 Canary (<code>20M</code> tokens) verified; Phase 3 (<code>100M</code> tokens) in progress.</p>
+        <h2>Qwen2.5-1.5B Attention-Swap Uptraining (<code>100M</code> Tokens, <code>A100</code>)</h2>
+        <p class="sub">All 28 RoPE layers replaced with identity-initialized <code>FoX-Spin(4)</code> vs. <code>Pure FoX</code> (exact <code>0.0</code> step-0 diff, <code>+0.24%</code> params, <code>+36 MiB</code> VRAM), uptrained for <code>100M</code> tokens (1 clean epoch, <code>22,770</code> unique Python repos, <code>0</code> overlap) at <code>T = 2048</code> and evaluated zero-shot at <code>2K / 8K / 16K</code>.</p>
         <div class="tbl-wrap">
           <table>
             <thead>
               <tr>
-                <th>Metric (<code>Qwen2.5-1.5B</code>, 20M Canary)</th>
+                <th>Metric (<code>Qwen2.5-1.5B</code>, 100M Tokens)</th>
                 <th>Pure FoX (NoPE + FoX)</th>
                 <th>FoX-Spin(4) (Ours)</th>
-                <th>Native RoPE (18T Pretrained Ref)</th>
+                <th>Native RoPE (18T Pretrained Ceiling)</th>
               </tr>
             </thead>
             <tbody>
-              <tr class="win"><td>Held-Out Python PPL (2K / 8K / 16K)</td><td>6.11 / 41.37 / 64.96</td><td>3.02 / 3.27 / 4.00</td><td>2.70 / 2.40 / 2.44</td></tr>
-              <tr><td>Multi-Key NIAH Exact Match 2K (n = 50)</td><td>0.0%</td><td><strong>44.0%</strong></td><td>92.0%</td></tr>
-              <tr><td>Python AST d&ge;3 (2K / 8K / 16K)</td><td>62.3% / 38.2% / 31.9%</td><td><strong>78.1% / 75.2% / 73.4%</strong></td><td>80.5% / 80.3% / 80.1%</td></tr>
-              <tr><td>Python AST Scope (2K / 8K / 16K)</td><td>65.4% / 42.6% / 39.7%</td><td><strong>79.4% / 73.4% / 72.5%</strong></td><td>82.4% / 82.0% / 81.3%</td></tr>
+              <tr class="win"><td>Held-Out Python PPL (2K / 8K / 16K)</td><td>3.06 / 6.30 / 6.53</td><td>2.77 / 2.56 / 2.76</td><td>2.61 / 2.36 / 2.35</td></tr>
+              <tr><td>Python AST d&ge;3 (2K / 8K / 16K)</td><td>77.9% / 65.7% / 64.0%</td><td><strong>80.1% / 79.6% / 78.5%</strong></td><td>80.9% / 80.8% / 80.6%</td></tr>
+              <tr><td>Python AST Scope (2K / 8K / 16K)</td><td>79.7% / 63.9% / 60.1%</td><td><strong>81.5% / 78.3% / 77.6%</strong></td><td>85.7% / 83.4% / 82.9%</td></tr>
+              <tr><td>Multi-Key NIAH Exact (2K / 8K / 16K, n = 50)</td><td>78% / 0% / 0%</td><td><strong>84% / 16% / 2%</strong></td><td>90% / 80% / 98%</td></tr>
             </tbody>
           </table>
         </div>

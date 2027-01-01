@@ -63,20 +63,18 @@ All kernels pass strict CUDA FP32 (`<= 1e-5` fwd, `<= 5e-5` bwd) and BF16 (`<= 2
 
 ---
 
-### 3. Production-Scale `Qwen2.5-1.5B` Attention-Swap Uptraining (`NVIDIA A100-40GB`)
+### 3. Production-Scale `Qwen2.5-1.5B` Attention-Swap Uptraining (`NVIDIA A100`, `100M` Tokens/Arm)
 
-Replacing native RoPE across all 28 layers of `Qwen/Qwen2.5-1.5B` (`1.54B` params, `GQA G = 6`, `D_h = 128`) with identity-initialized **`FoX-Spin(4)`** vs. **`Pure FoX`** (`0.0` exact step-0 logit difference, `+0.24%` params, `+36 MiB` VRAM), uptrained at `T = 2048` on disjoint Python repositories and evaluated zero-shot at **`2K (1×) / 8K (4×) / 16K (8×)`**:
+Replacing native RoPE across all 28 layers of `Qwen/Qwen2.5-1.5B` (`1.54B` params, `GQA G = 6`, `D_h = 128`) with identity-initialized **`FoX-Spin(4)`** vs. **`Pure FoX`** (`0.0` exact step-0 logit difference, `+0.24%` params, `+36 MiB` VRAM), uptrained for `100M` tokens (`1,525` steps, `1` clean epoch across `22,770` unique permissive Python repos, `0` repo overlap) at `T = 2048` and evaluated zero-shot at **`2K (1×) / 8K (4×) / 16K (8×)`**:
 
-#### Phase 2 Canary (`20M` Tokens/Arm — Verified; Full `100M`-Token Phase 3 In Progress)
-
-| Metric (`Qwen2.5-1.5B`, `20M` tokens @ `T = 2048`) | `Pure FoX` (`NoPE + FoX`) | **`FoX-Spin(4)` (`SO(4) + FoX`)** | `Native RoPE` *(18T pretrained ref)* | **`FoX-Spin(4)` vs. `Pure FoX`** |
+| Metric (`Qwen2.5-1.5B`, `100M` tokens @ `T = 2048`) | `Pure FoX` (`NoPE + FoX`) | **`FoX-Spin(4)` (`SO(4) + FoX`)** | `Native RoPE` *(18T Pretrained Ceiling)* | **`FoX-Spin(4)` vs. `Pure FoX`** |
 |---|---:|---:|---:|---|
-| **Held-Out Python PPL (`2K / 8K / 16K`)** | `6.11 / 41.37 / 64.96` | **`3.02 / 3.27 / 4.00`** | `2.70 / 2.40 / 2.44` | **`2.0× / 12.6× / 16.3×` better** |
-| **Multi-Key NIAH Exact Match `2K` (`n = 50`)** | `0.0%` | **`44.0%`** | `92.0%` | **`+44.0 pp`** |
-| **Python AST `d >= 3` (`2K / 8K / 16K`)** | `62.3% / 38.2% / 31.9%` | **`78.1% / 75.2% / 73.4%`** | `80.5% / 80.3% / 80.1%` | **`+15.7 / +37.0 / +41.5 pp`** |
-| **Python AST Scope (`2K / 8K / 16K`)** | `65.4% / 42.6% / 39.7%` | **`79.4% / 73.4% / 72.5%`** | `82.4% / 82.0% / 81.3%` | **`+14.0 / +30.8 / +32.9 pp`** |
+| **Held-Out Python PPL (`2K / 8K / 16K`)** | `3.06 / 6.30 / 6.53` | **`2.77 / 2.56 / 2.76`** | `2.61 / 2.36 / 2.35` | **ZERO `2K→16K` drop · `2.46× / 2.36×` better at `8K/16K`** |
+| **Python AST `d >= 3` (`2K / 8K / 16K`)** | `77.9% / 65.7% / 64.0%` | **`80.1% / 79.6% / 78.5%`** | `80.9% / 80.8% / 80.6%` | **`+2.2 / +14.0 / +14.5 pp`** *(within `0.8–2.1 pp` of 18T RoPE!)* |
+| **Python AST Scope (`2K / 8K / 16K`)** | `79.7% / 63.9% / 60.1%` | **`81.5% / 78.3% / 77.6%`** | `85.7% / 83.4% / 82.9%` | **`+1.8 / +14.4 / +17.5 pp`** |
+| **Multi-Key NIAH Exact (`2K / 8K / 16K`, `n = 50`)** | `78% / 0% / 0%` *(tok: `89/4/12%`)* | **`84% / 16% / 2%`** *(tok: `91/53/16%`)* | `90% / 80% / 98%` | **`+6 / +16 / +2 pp` exact (`+49 pp` token acc at `8K`)** |
 
-*Note: `Native RoPE` starts from 18 Trillion tokens of RoPE pretraining, whereas both `Pure FoX` and `FoX-Spin(4)` start from bit-identical step-0 NoPE (`loss = 9.2525`). Full `100M`-token Phase 3 results will be added right before the public v1.0 release.*
+*Note: `Native RoPE` starts from 18 Trillion tokens of native `32K` RoPE pretraining, whereas both `Pure FoX` and `FoX-Spin(4)` start from bit-identical step-0 NoPE (`loss = 9.2525`). At the `20M`-token Canary checkpoint (`qwen1p5b_canary_*.json`), `FoX-Spin(4)` already outperformed `100M`-token `Pure FoX` (`3.02 / 3.27 / 4.00` vs. `3.06 / 6.30 / 6.53` PPL).*
 
 ---
 
@@ -124,7 +122,7 @@ out = fused_forget_flash_attention(q, k, v, A_fg, causal=True)
 
 ## Honest Scope & Limitations
 
-- **From-scratch pretraining scale:** Full multi-seed from-scratch pretraining is verified at `30M` parameters (`100M` tokens/seed, `n = 8` seeds). At `1.5B` scale (`Qwen2.5-1.5B`), we provide `32K` Triton systems benchmarks and attention-swap uptraining (`20M` canary verified, `100M` full run in progress), not `20B–100B`-token from-scratch pretraining.
+- **From-scratch pretraining scale:** Full multi-seed from-scratch pretraining is verified at `30M` parameters (`100M` tokens/seed, `n = 8` seeds). At `1.5B` scale (`Qwen2.5-1.5B`), we provide `32K` Triton systems benchmarks and `100M`-token attention-swap uptraining (`2K / 8K / 16K`), where `8K/16K` exact-match NIAH (`16% / 2%`) still trails the `18T`-pretrained native `32K` RoPE ceiling (`80% / 98%`) despite cleanly beating `Pure FoX` (`0% / 0%`). From-scratch `1B–7B` pretraining on `20B–100B+` tokens remains open for community H100/TPU evaluation.
 - **Decode launch overhead:** At `B = 1` eager PyTorch decode on `1.5B`, `FoX-Spin(4)` (`39.3 ms/tok`) is flat `O(1)` across `2K–32K` but ~`11 ms` slower than cuDNN RoPE (`28.2 ms/tok`) due to per-layer Python kernel-launch overhead (eliminable via CUDA Graphs / `torch.compile`).
 - **Community scaling invitation:** Everything in this repository — PyTorch modules, pure-Triton forward/backward/decode kernels, and benchmark harnesses — is released under **Apache-2.0** so researchers with H100/TPU clusters can evaluate `1B–7B` from-scratch pretraining directly.
 
