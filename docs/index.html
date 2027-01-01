@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spin(4) Transport LLM — Non-Commutative Clifford Frame-Transport Attention | AReCoS LLC</title>
-  <meta name="description" content="Drop-in RoPE-initialized non-commutative Clifford Spin(4) / SO(4) frame-transport attention and zero-retraining LLM output filtering, with measured results and limitations. Free MCP plugin for Claude, Gemini, VS Code, and Codex." />
-  <meta property="og:title" content="Spin(4) Transport LLM — Non-Commutative Clifford Attention for LLMs" />
-  <meta property="og:description" content="Strictly separated zero-retraining orthogonal LLM wrappers (Path A) and paired unit-quaternion Spin(4) frame-transport attention (Path B) with full systems, memory, KV-cache, and reproducibility benchmarks." />
+  <title>FoX-Spin(4) — Non-Commutative SO(4) Frame-Transport Attention with Scalar Forgetting Gate</title>
+  <meta name="description" content="Apache-2.0 PyTorch + Pure-Triton FlashAttention-2 implementation of FoX-Spin(4): non-commutative SO(4) frame-transport attention with an FP32 scalar forgetting gate. Beats Pure FoX 8/8 and FLA-PaTH +conv at 30M, scales to 32K at 1.5B with 3.8-4.2% overhead." />
+  <meta property="og:title" content="FoX-Spin(4) — Non-Commutative SO(4) Attention + Scalar Forgetting Gate (Apache-2.0)" />
+  <meta property="og:description" content="Beats Pure FoX 8/8 (p_perm = 0.00781) and FLA 0.6.2 PaTH +conv on 4x Python AST scope, with standalone Pure-Triton FlashAttention-2 up to 32K and Qwen2.5-1.5B scaling." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://arecos-llc.github.io/spin4TransportLLM/" />
-  <meta property="og:image" content="https://arecos-llc.github.io/spin4TransportLLM/banner.png" />
   <style>
     :root {
       --navy: #0F2744;
@@ -23,17 +22,10 @@
       --line: #E2E8EE;
       --surface: #F7FAFC;
       --white: #FFFFFF;
-      --red: #B42318;
-      --red-bg: #FEF3F2;
-      --red-line: #FECDCA;
       --green: #067647;
       --green-bg: #ECFDF3;
       --green-line: #ABEFC6;
-      --amber: #B54708;
-      --amber-bg: #FFFAEB;
-      --amber-line: #FEDF89;
       --shadow-sm: 0 2px 10px rgba(15, 39, 68, 0.05);
-      --shadow-md: 0 12px 32px rgba(15, 39, 68, 0.08);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -45,1609 +37,258 @@
       line-height: 1.65;
       -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
-
-    /* Sticky Header */
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
     header {
       position: sticky; top: 0; z-index: 40;
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line);
     }
-    .nav {
-      display: flex; justify-content: space-between; align-items: center;
-      height: 66px; gap: 16px;
-    }
-    .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
-    .brand-dot {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: linear-gradient(135deg, var(--blue), var(--teal));
-      display: inline-block;
-    }
-    .brand a { text-decoration: none; }
-    .brand .prod { color: var(--navy); }
-    .brand .org { color: var(--slate); font-weight: 500; }
-    .brand .org:hover { color: var(--blue); }
+    .nav { display: flex; justify-content: space-between; align-items: center; height: 64px; gap: 16px; }
+    .brand { font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; color: var(--navy); text-decoration: none; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--blue), var(--teal)); }
     .nav-links { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-    .nav-links a {
-      text-decoration: none; color: var(--slate); font-size: 0.91rem; font-weight: 500;
-      transition: color 0.15s ease;
-    }
+    .nav-links a { text-decoration: none; color: var(--slate); font-size: 0.92rem; font-weight: 500; }
     .nav-links a:hover { color: var(--navy); }
-
-    /* Buttons */
+    .hero { padding: 64px 0 48px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%); }
+    .pill-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .pill {
+      display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: var(--blue-soft); color: var(--blue); border: 1px solid #D5E4FA;
+    }
+    .pill.green { background: var(--green-bg); color: var(--green); border-color: var(--green-line); }
+    h1 { font-size: clamp(2rem, 4vw, 2.85rem); line-height: 1.15; letter-spacing: -0.025em; color: var(--navy); margin-bottom: 16px; }
+    .lead { font-size: 1.1rem; color: var(--slate); max-width: 780px; margin-bottom: 24px; }
+    .eq-box {
+      background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--blue);
+      border-radius: 8px; padding: 16px 20px; margin: 22px 0 28px; font-family: var(--mono); font-size: 0.95rem; color: var(--navy); overflow-x: auto;
+    }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 12px 22px; border-radius: 8px; font-weight: 600; font-size: 0.95rem;
-      text-decoration: none; border: 1px solid transparent; cursor: pointer;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 8px;
+      font-weight: 600; font-size: 0.94rem; text-decoration: none; border: 1px solid transparent;
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn-primary { background: var(--navy); color: var(--white); box-shadow: 0 6px 18px rgba(15, 39, 68, 0.18); }
+    .btn-primary { background: var(--navy); color: var(--white); }
     .btn-primary:hover { background: var(--blue); }
-    .btn-teal { background: var(--teal); color: var(--white); box-shadow: 0 6px 18px rgba(15, 118, 110, 0.18); }
-    .btn-teal:hover { background: #0D635C; }
     .btn-outline { background: var(--white); color: var(--navy); border-color: #CBD5E1; }
-    .btn-outline:hover { border-color: var(--navy); background: var(--surface); }
-    .btn-sm { padding: 8px 14px; font-size: 0.85rem; border-radius: 6px; }
-
-    /* Hero */
-    .hero {
-      background: linear-gradient(180deg, #F5F9FD 0%, #FFFFFF 100%);
-      padding: 74px 0 62px;
-      text-align: center;
-    }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      background: var(--white); border: 1px solid var(--line);
-      color: var(--teal); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em;
-      text-transform: uppercase; padding: 5px 14px; border-radius: 999px;
-      margin-bottom: 20px; box-shadow: var(--shadow-sm);
-    }
-    h1 {
-      font-size: clamp(2.1rem, 4.3vw, 3.05rem);
-      line-height: 1.14; color: var(--navy); letter-spacing: -0.03em;
-      max-width: 860px; margin: 0 auto 18px; font-weight: 800;
-    }
-    .hero-sub {
-      max-width: 740px; margin: 0 auto 34px;
-      font-size: 1.12rem; color: var(--slate); line-height: 1.62;
-    }
-    .hero-diagram-card {
-      max-width: 980px; margin: 0 auto 32px;
-      background: var(--white); border-radius: 16px;
-      box-shadow: var(--shadow-md); padding: 24px 22px 18px;
-      border: 1px solid rgba(15, 39, 68, 0.07);
-    }
-    .cta-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
-    .proof-strip {
-      display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center;
-      gap: 10px 22px; margin-top: 26px; padding: 11px 22px;
-      background: var(--white); border: 1px solid var(--line); border-radius: 999px;
-      box-shadow: var(--shadow-sm); font-size: 0.85rem; color: var(--slate);
-    }
-    .proof-strip strong { color: var(--navy); font-weight: 700; }
-    .proof-sep { color: #CBD5E1; }
-
-    @keyframes flowDash { to { stroke-dashoffset: -24; } }
-    @keyframes softPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
-    .flow-line { stroke-dasharray: 6 6; animation: flowDash 1.4s linear infinite; }
-    .pulse-badge { animation: softPulse 2.8s ease-in-out infinite; }
-    @media (prefers-reduced-motion: reduce) { .flow-line, .pulse-badge { animation: none; } }
-
-    /* Sections */
-    section.band { padding: 72px 0; }
-    section.band.alt { background: var(--surface); }
-    .section-head { max-width: 760px; margin-bottom: 34px; }
-    .section-kicker {
-      font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--teal); margin-bottom: 8px;
-    }
-    h2 {
-      font-size: clamp(1.55rem, 2.6vw, 2.05rem); line-height: 1.22;
-      color: var(--navy); letter-spacing: -0.02em; margin-bottom: 12px; font-weight: 750;
-    }
-    h3 { font-size: 1.06rem; color: var(--navy); margin-bottom: 6px; font-weight: 700; }
-    .lead { color: var(--slate); font-size: 1rem; }
-
-    /* Interactive Surfaces */
-    .studio-card {
-      background: var(--white); border-radius: 16px; padding: 28px;
-      box-shadow: var(--shadow-md); border: 1px solid rgba(15, 39, 68, 0.07);
-    }
-    .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-    .preset-btn {
-      padding: 8px 14px; border-radius: 999px; border: 1px solid #D5DFE8;
-      background: var(--white); color: var(--slate); font-size: 0.84rem; font-weight: 600;
-      cursor: pointer; transition: all 0.15s ease;
-    }
-    .preset-btn:hover { border-color: var(--blue); color: var(--navy); }
-    .preset-btn.active { background: var(--navy); color: var(--white); border-color: var(--navy); }
-
-    .controls-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px; align-items: center; margin-bottom: 18px;
-      background: var(--surface); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line);
-    }
-    .ctrl-label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
-    input[type="range"] { width: 100%; accent-color: var(--teal); }
-    select.ui-select {
-      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px;
-      border: 1.5px solid #94A3B8; font-size: 16px; font-weight: 600;
-      color: #0F2744; background-color: #FFFFFF;
-    }
-
-    .token-ribbon { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
-    .tok-chip {
-      padding: 6px 10px; border-radius: 8px; font-family: var(--mono); font-size: 0.85rem;
-      font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-    }
-    .tok-chip.subj { background: var(--teal-soft); border-color: #99F6E4; color: var(--teal); }
-    .tok-chip.verb { background: var(--blue-soft); border-color: #BFDBFE; color: var(--blue); }
-    .tok-chip.dist { background: var(--red-bg); border-color: var(--red-line); color: var(--red); }
-    .tok-chip.clause { background: var(--amber-bg); border-color: var(--amber-line); color: var(--amber); }
-
-    .compare-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 18px; margin-bottom: 18px;
-    }
-    .compare-col {
-      border-radius: 12px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line);
-    }
-    .compare-col.spin4-pane { background: var(--white); border: 1.5px solid #99F6E4; }
-    .pane-kicker {
-      font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--muted); margin-bottom: 8px;
-    }
-    .status-badge {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 10px;
-    }
-    .status-badge.ok { background: var(--green-bg); color: var(--green); }
-    .status-badge.err { background: var(--red-bg); color: var(--red); }
-    .status-badge.warn { background: var(--amber-bg); color: var(--amber); }
-
-    .bar-row { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 0.84rem; }
-    .bar-lbl { width: 118px; font-weight: 600; color: var(--navy); font-family: var(--mono); }
-    .bar-track { flex: 1; height: 12px; background: #E2E8EE; border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
-    .bar-val { width: 54px; text-align: right; font-family: var(--mono); font-weight: 700; font-size: 0.82rem; }
-
-    /* Grids & Cards */
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 18px; }
-    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; margin-bottom: 26px; }
-    .metric-card, .tool-card {
-      background: var(--white); border-radius: 14px; padding: 22px;
-      box-shadow: var(--shadow-sm); border: 1px solid rgba(15, 39, 68, 0.07);
-    }
-    .metric-val { font-size: 1.95rem; font-weight: 800; color: var(--navy); letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 6px; }
-    .metric-card.teal .metric-val { color: var(--teal); }
-    .metric-title { font-size: 0.93rem; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
-    .metric-cond { font-size: 0.82rem; color: var(--slate); line-height: 1.5; }
-    .metric-card, .tool-card { min-width: 0; }
-    .tool-card h3 code { font-size: 0.9rem; overflow-wrap: break-word; }
-    .metric-val { overflow-wrap: anywhere; }
-
-    /* Tabs & Code */
-    .tab-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .btn-outline:hover { background: var(--surface); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 34px; }
+    .kpi { background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 18px; box-shadow: var(--shadow-sm); }
+    .kpi .num { font-size: 1.6rem; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
+    .kpi .lbl { font-size: 0.86rem; color: var(--slate); margin-top: 4px; }
+    section { padding: 52px 0; border-bottom: 1px solid var(--line); }
+    h2 { font-size: 1.65rem; color: var(--navy); letter-spacing: -0.015em; margin-bottom: 10px; }
+    .sub { color: var(--slate); margin-bottom: 24px; max-width: 780px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+    .card h3 { font-size: 1.05rem; color: var(--navy); margin-bottom: 8px; }
+    .card p { font-size: 0.94rem; color: var(--slate); }
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.91rem; }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+    th { background: var(--surface); color: var(--navy); font-weight: 600; white-space: nowrap; }
+    tr.win { background: var(--teal-soft); font-weight: 600; }
+    tr.win td { color: var(--navy); }
+    code { font-family: var(--mono); font-size: 0.88em; background: #F1F5F9; padding: 2px 5px; border-radius: 4px; }
     pre {
-      background: #0F2033; color: #E6EDF3; padding: 16px 18px; border-radius: 10px;
-      overflow-x: auto; font-size: 0.84rem; line-height: 1.55; font-family: var(--mono);
+      background: #0F172A; color: #E2E8F0; border-radius: 10px; padding: 18px 20px;
+      overflow-x: auto; font-family: var(--mono); font-size: 0.87rem; line-height: 1.55;
     }
-    .code-wrap { position: relative; }
-    .copy-btn {
-      position: absolute; top: 10px; right: 10px;
-      background: rgba(255,255,255,0.12); color: #E6EDF3; border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 6px; padding: 5px 10px; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+    pre code { background: transparent; padding: 0; color: inherit; }
+    .note {
+      margin-top: 16px; padding: 14px 18px; border-radius: 8px;
+      background: var(--blue-soft); border: 1px solid #D5E4FA; font-size: 0.92rem; color: var(--ink);
     }
-    .copy-btn:hover { background: rgba(255,255,255,0.22); }
-
-    /* Technical Drawers */
-    details.tech-drawer {
-      background: var(--white); border-radius: 12px; margin-bottom: 12px;
-      border: 1px solid var(--line); box-shadow: var(--shadow-sm); overflow: hidden;
-    }
-    details.tech-drawer summary {
-      padding: 16px 20px; font-weight: 700; font-size: 0.95rem; color: var(--navy);
-      cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center;
-    }
-    details.tech-drawer summary::after { content: "+"; font-size: 1.25rem; color: var(--teal); font-weight: 700; }
-    details.tech-drawer[open] summary::after { content: "−"; }
-    details.tech-drawer[open] summary { border-bottom: 1px solid var(--line); background: #FAFBFD; }
-    .drawer-body { padding: 18px 20px; overflow-x: auto; }
-
-    table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 0.85rem; }
-    th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; }
-    th { background: var(--surface); font-weight: 700; color: var(--navy); }
-    tr.highlight td { background: var(--teal-soft); font-weight: 600; }
-    .meta-note { font-size: 0.83rem; color: var(--slate); margin-top: 8px; }
-    .meta-note a { color: var(--blue); }
-
-    /* Enterprise Pricing Cards */
-    .pricing-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; margin-top: 20px; }
-    .tier {
-      background: var(--white); border-radius: 16px; padding: 28px 26px;
-      box-shadow: var(--shadow-sm); border: 1px solid var(--line);
-      display: flex; flex-direction: column; justify-content: space-between;
-    }
-    .tier.featured {
-      background: linear-gradient(180deg, #0F2744 0%, #14365E 100%);
-      color: var(--white); border-color: var(--navy); box-shadow: var(--shadow-md);
-    }
-    .tier.featured h3, .tier.featured .price { color: var(--white); }
-    .tier.featured .tier-sub, .tier.featured li { color: #D1E1F2; }
-    .tier-badge {
-      display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.06em; padding: 3px 10px; border-radius: 999px; margin-bottom: 12px;
-      background: rgba(15, 118, 110, 0.25); color: #5EEAD4;
-    }
-    .price { font-size: 1.75rem; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; margin: 6px 0 4px; }
-    .tier-sub { font-size: 0.86rem; color: var(--slate); margin-bottom: 16px; }
-    .tier ul { list-style: none; margin: 0 0 24px; }
-    .tier li { font-size: 0.89rem; color: var(--slate); padding: 6px 0 6px 20px; position: relative; }
-    .tier li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 800; }
-    .tier.featured li::before { color: #5EEAD4; }
-    .tier.featured .btn-teal { background: #14B8A6; color: #0B1F33; }
-    .tier.featured .btn-teal:hover { background: #2DD4BF; }
-
-    .oss-strip {
-      margin-top: 22px; text-align: center; font-size: 0.9rem; color: var(--slate);
-      background: var(--white); padding: 14px 18px; border-radius: 10px; border: 1px solid var(--line);
-    }
-    .oss-strip a { color: var(--blue); font-weight: 600; text-decoration: none; }
-
-    footer {
-      border-top: 1px solid var(--line); padding: 32px 0; text-align: center;
-      color: var(--slate); font-size: 0.88rem; background: var(--white);
-    }
-    footer a { color: var(--blue); text-decoration: none; margin: 0 6px; }
-
-    @media (max-width: 780px) {
-      .wrap { padding: 0 16px; }
-      .nav { height: auto; padding: 12px 0; flex-direction: column; align-items: flex-start; gap: 8px; }
-      .hero { padding: 48px 0 42px; }
-      .cta-row .btn { width: 100%; }
-      .proof-strip { border-radius: 14px; gap: 6px 12px; font-size: 0.81rem; }
-      .proof-sep { display: none; }
-      section.band { padding: 48px 0; }
-      .studio-card { padding: 18px 16px; }
-    }
+    footer { padding: 36px 0; color: var(--muted); font-size: 0.88rem; }
+    footer a { color: var(--blue); text-decoration: none; }
   </style>
 </head>
 <body>
   <header>
     <div class="wrap nav">
-      <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <a class="prod" href="https://github.com/AReCoS-LLC/spin4TransportLLM">Spin(4) Transport LLM</a>
-        <span style="color:#CBD5E1;">&middot;</span>
-        <a class="org" href="https://arecos.net">AReCoS LLC</a>
-      </div>
-      <div class="nav-links">
-        <a href="#paths">2 Product Paths</a>
-        <a href="#reorganizer">Path A: Wrappers</a>
-        <a href="#interactive">Path B: Spin(4)</a>
-        <a href="#plugin">Free MCP</a>
-        <a href="#benchmarks">Evidence</a>
-        <a href="#roadmap">Roadmap</a>
-        <a href="#licensing">Licensing</a>
-        <a href="paper/">Paper</a>
-      </div>
+      <a class="brand" href="#"><span class="brand-dot"></span>FoX-Spin(4)</a>
+      <nav class="nav-links">
+        <a href="#why">Mechanism</a>
+        <a href="#factorial">30M Factorial</a>
+        <a href="#systems">32K Triton</a>
+        <a href="#qwen15b">1.5B Scaling</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="https://github.com/AReCoS-LLC/spin4TransportLLM" target="_blank" rel="noopener">GitHub</a>
+      </nav>
     </div>
   </header>
 
   <main>
-    <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow">v0.8.3 &middot; Apache-2.0 Open Source &middot; <a href="https://doi.org/10.5281/zenodo.25667835" style="color:inherit;text-decoration:underline;">Concept DOI 10.5281/zenodo.25667835</a> (<a href="https://doi.org/10.5281/zenodo.25703677" style="color:inherit;text-decoration:underline;">v2: 25703677</a>) &middot; Surjective Exp-Spin(4) &middot; Preregistered Evaluation</div>
-        <h1>Surjective Spin(4) Frame-Transport Attention for Formal State Tracking.</h1>
-        <p class="hero-sub">
-          A drop-in positional transport that starts exactly as RoPE and learns non-commutative 4D rotations, <code>Exp-Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code>.<br/>
-          <strong>Confirmed (v0.8.3, preregistered, 20 seeds):</strong> on 2-layer Dyck-3 stack tracking (~41k parameters), Exp-Spin(4) reaches <code>96.68%</code> out-of-distribution vs. <code>85.11%</code> for a tuned PaTH baseline, winning 19 of 20 seeds (exact permutation <code>p = 5.7&times;10<sup>&minus;6</sup></code>).<br/>
-          <strong>Rejected:</strong> the 4-state LQR&ndash;OBLTR control layer &mdash; a matched-parameter 1-pole decay matches or beats it. <strong>Scope:</strong> formal tasks at small scale with reimplemented baselines; no language-modelling claim yet.
+        <div class="pill-row">
+          <span class="pill green">Apache License 2.0</span>
+          <span class="pill">Pure-Triton FlashAttention-2 (Zero fla Dependency)</span>
+          <span class="pill">30M From-Scratch + Qwen2.5-1.5B</span>
+        </div>
+        <h1>FoX-Spin(4): Non-Commutative <code>SO(4)</code> Attention with Scalar Forgetting Gate</h1>
+        <p class="lead">
+          A FlashAttention-factorable causal attention mechanism combining surjective <code>Spin(4) &rarr; SO(4)</code> 4D frame transport with an FP32 cumulative scalar forgetting gate. Tracks non-commutative nested structure while cleanly erasing stale context &mdash; with <code>O(T)</code> memory up to <code>32K</code> and <code>O(1)</code> persistent decode state.
         </p>
-
-        <!-- Animated Workflow SVG -->
-        <div class="hero-diagram-card" aria-label="Spin(4) clause parallel transport vs Abelian RoPE diagram">
-          <svg viewBox="0 0 960 198" width="100%" role="img" aria-label="Comparing Abelian SO(2) RoPE linear drift against exact Spin(4) clause push and pop cancellation">
-            <defs>
-              <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1F4E9E"/>
-              </marker>
-              <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
-              </marker>
-              <marker id="arrNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F2744"/>
-              </marker>
-            </defs>
-
-            <!-- Step 1: RoPE Step-0 Base -->
-            <rect x="10" y="20" width="210" height="130" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-            <text x="26" y="44" font-size="11" font-weight="700" fill="#1F4E9E" letter-spacing="0.06em">1. EXACT RoPE STEP-0</text>
-            <rect x="22" y="57" width="186" height="32" rx="6" fill="#FFFFFF" stroke="#BFDBFE"/>
-            <text x="115" y="77" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11.2" font-weight="700" fill="#0F2744">SO(2)×SO(2) ⊂ SO(4)</text>
-            <text x="26" y="110" font-size="11" fill="#526370">W_up = 0 with exact tan(ω/2)</text>
-            <text x="26" y="127" font-size="11" fill="#526370">bias: identical to RoPE (&lt;1e-11).</text>
-
-            <line x1="220" y1="85" x2="250" y2="85" stroke="#1F4E9E" stroke-width="2.2" class="flow-line" marker-end="url(#arrBlue)"/>
-
-            <!-- Step 2: Clause Push -->
-            <rect x="256" y="20" width="214" height="130" rx="12" fill="#FFFAEB" stroke="#FEDF89" stroke-width="1.8"/>
-            <circle cx="274" cy="40" r="5" fill="#B54708" class="pulse-badge"/>
-            <text x="286" y="44" font-size="11" font-weight="700" fill="#B54708" letter-spacing="0.06em">2. CLAUSE PUSH q(+u)</text>
-            <rect x="268" y="57" width="190" height="32" rx="6" fill="#FFFFFF" stroke="#FEDF89"/>
-            <text x="363" y="77" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="#7A2E0E">U_t = U_{t-1} · q(+u_t)</text>
-            <text x="272" y="110" font-size="11" fill="#7A2E0E">Nested distractors rotate into</text>
-            <text x="272" y="127" font-size="11" fill="#7A2E0E">orthogonal 4D planes (0% erasure).</text>
-
-            <line x1="470" y1="85" x2="500" y2="85" stroke="#0F766E" stroke-width="2.2" class="flow-line" marker-end="url(#arrTeal)"/>
-
-            <!-- Step 3: Exact Pop Cancellation -->
-            <rect x="506" y="20" width="214" height="130" rx="12" fill="#ECFDF8" stroke="#99F6E4" stroke-width="1.8"/>
-            <text x="522" y="44" font-size="11" font-weight="700" fill="#0F766E" letter-spacing="0.06em">3. CLAUSE POP q(−u)</text>
-            <rect x="518" y="57" width="190" height="32" rx="6" fill="#FFFFFF" stroke="#99F6E4"/>
-            <text x="613" y="77" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11.2" font-weight="700" fill="#0F2744">q(+u) · q(−u) = 1</text>
-            <text x="522" y="110" font-size="11" fill="#115E59">Exact rational Cayley inverse</text>
-            <text x="522" y="127" font-size="11" fill="#115E59">cancels nesting with zero solve().</text>
-
-            <line x1="720" y1="85" x2="750" y2="85" stroke="#0F2744" stroke-width="2.2" class="flow-line" marker-end="url(#arrNavy)"/>
-
-            <!-- Step 4: Outer Frame Restored -->
-            <rect x="756" y="20" width="194" height="130" rx="12" fill="#ECFDF3" stroke="#ABEFC6" stroke-width="1.8"/>
-            <circle cx="774" cy="40" r="5" fill="#067647" class="pulse-badge"/>
-            <text x="786" y="44" font-size="11" font-weight="700" fill="#067647" letter-spacing="0.06em">4. RELATIVE FRAME</text>
-            <text x="772" y="74" font-size="12" font-weight="800" fill="#067647">q_iᵀ (U_iᵀ U_j) k_j</text>
-            <text x="772" y="96" font-size="10.8" fill="#054F31">Outer subject &amp; verb stay</text>
-            <text x="772" y="112" font-size="10.8" fill="#054F31">aligned across arbitrary</text>
-            <text x="772" y="128" font-size="10.8" fill="#054F31">clause depth &amp; reordering.</text>
-
-            <text x="480" y="182" text-anchor="middle" font-size="11.2" fill="#6E808E">
-              Double cover Spin(4) ≅ SU(2)_L × SU(2)_R → SO(4)  ·  R(v) = q_L v conj(q_R)  ·  O(log T) parallel prefix scan
-            </text>
-          </svg>
+        <div class="eq-box">
+          S_{i,j} = (U_i q_i)^T (U_j k_j) / sqrt(d) &minus; (A_i &minus; A_j), &nbsp; j &le; i &nbsp;|&nbsp; U_t &isin; SO(4) &cong; (SU(2)_L &times; SU(2)_R)/{&plusmn;1}, &nbsp; A_t = &Sigma; softplus(g_u)
         </div>
-
         <div class="cta-row">
-          <a class="btn btn-teal" href="#paths">Compare Both Paths</a>
-          <a class="btn btn-primary" href="paper/Spin4ControlLLM_ArXiv_2026.pdf">v0.8.3 Paper PDF</a>
-          <a class="btn btn-outline" href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v070_qwen_and_control_colab.ipynb">Colab v0.7.0 L4 GPU Suite</a>
-          <a class="btn btn-outline" href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md">Reproducibility Protocol</a>
-          <a class="btn btn-outline" href="#plugin">Free 7-Tool MCP</a>
+          <a class="btn btn-primary" href="https://github.com/AReCoS-LLC/spin4TransportLLM" target="_blank" rel="noopener">View Source on GitHub</a>
+          <a class="btn btn-outline" href="#quickstart">PyTorch / Triton Quickstart</a>
         </div>
-
-        <div class="proof-strip" id="heroProofStrip" aria-label="Verified benchmark highlights">
-          <span><strong>Non-Solvable A<sub>5</sub> Frontier:</strong> Surjective <code>Exp-Spin(4)</code> (<code>10.4k</code> p) <code>100.0 / 99.7 / 89.7 / 54.0%</code> vs. RoPE / ALiBi / Mamba-style analog <code>~20%</code></span>
-          <span class="proof-sep">&middot;</span>
-          <span><strong>NVIDIA L4 Fused SRAM vs. our earlier version:</strong> MHA <code>9.19&times;</code> (<code>&minus;55.6%</code> VRAM) &middot; GQA <code>G=7</code> <code>8.35&times;</code> (<code>&minus;47.8%</code> VRAM) &middot; 124M sparse <code>1.053&times;</code> RoPE step time (<code>5.3%</code> slower)</span>
-          <span class="proof-sep">&middot;</span>
-          <span><strong>Qwen2.5-0.5B Tree (L4):</strong> <code>51.7%</code> three-domain mean (Pooled LoRA <code>55.0%</code>, Seq. LoRA <code>45.0%</code>; one seed) &middot; <code>100%</code> router &middot; no forgetting by construction &middot; stock <code>20.09</code> WT2</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- TWO INDEPENDENT PRODUCT PATHS -->
-    <section class="band alt" id="paths">
-      <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">Two Independent Deployment &amp; Commercial Paths</div>
-          <h2>Deploy Around Existing LLMs Today &mdash; Or Train New Models With Spin(4)</h2>
-          <p class="lead">
-            Teams deploying existing pretrained models do <strong>not</strong> need to replace attention weights or retrain. Choose the path that matches your stack.
-          </p>
-          <p class="lead"><strong>Evidence status (v0.8.3):</strong> Path B's geometry result is confirmed only on formal Dyck-3 stack tracking at small scale. Path A wrapper results come from small, unpreregistered tests and have not been independently validated; treat them as exploratory.</p>
-        </div>
-
-        <div class="compare-grid" style="margin-bottom:0;">
-          <div class="studio-card" style="border-top:4px solid var(--teal);">
-            <div class="pane-kicker" style="color:var(--teal);">Path A &middot; Zero Retraining &middot; Deployable Today</div>
-            <h3 style="margin-bottom:8px;">Orthogonal LLM Wrappers (Data Prep + Topic Filtering)</h3>
-            <p class="meta-note" style="margin-bottom:14px;">For engineering, clinical, and enterprise teams running <strong>existing pretrained LLMs</strong> (HuggingFace <code>transformers</code>, ONNX Runtime, vLLM, or custom logit pipelines).</p>
-            <table>
-              <tbody>
-                <tr><td><strong>Closed-Loop &amp; Taha&ndash;Gauss Filter</strong></td><td><code>subspace_filter.py</code> &mdash; Gram-Schmidt + Fisher-Rao Band-Pass/Notch <code>LogitsProcessor</code> (HuggingFace + vLLM, <code>&le;2.90e-16</code> decoupling), zero-oracle LOO Fisher LDA topic gate, &amp; zero-leakage Newton gain calibration (<code>&minus;95.9%</code> to <code>&minus;100%</code> WT2 neutral KL)</td></tr>
-                <tr><td><strong>Closed-Vocab Schema Reorganizer</strong></td><td><code>reorganizer.py</code> &mdash; JSON domain rule packs, negation-scope safety (<code>not</code>/<code>never</code>/<code>no</code>), &amp; batch CLI (<code>183.6 &mu;s/sent</code>; closed-vocabulary schemas only)</td></tr>
-                <tr><td><strong>Compatibility</strong></td><td>Any HF / ONNX / PyTorch LLM (zero weight edits), Python 3.9+, NumPy/PyTorch</td></tr>
-                <tr><td><strong>Quick Install</strong></td><td><code>pip install -e . &amp;&amp; python -m spin4_transport curate --help</code></td></tr>
-              </tbody>
-            </table>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-              <a class="btn btn-teal btn-sm" href="#reorganizer">Try Schema Demo</a>
-              <a class="btn btn-outline btn-sm" href="#benchmarks">Path A Benchmarks</a>
-              <a class="btn btn-outline btn-sm" href="#licensing">Wrapper Licensing</a>
-            </div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="num">8 / 8 Seeds</div>
+            <div class="lbl">Undefeated over Pure FoX on 1x PPL, 4x d&ge;3 &amp; 4x AST Scope (<code>p_perm = 0.0078</code>)</div>
           </div>
-
-          <div class="studio-card" style="border-top:4px solid var(--blue);">
-            <div class="pane-kicker" style="color:var(--blue);">Path B &middot; Model-Training Teams &middot; Research Architecture</div>
-            <h3 style="margin-bottom:8px;">Spin(4) Paired Unit-Quaternion Frame-Transport Attention</h3>
-            <p class="meta-note" style="margin-bottom:14px;">For foundation-model and vertical-LM teams <strong>training or continually pretraining</strong> custom Transformer weights.</p>
-            <table>
-              <tbody>
-                <tr><td><strong>Exact SO(4) Double Cover</strong></td><td><code>spin4.py</code> &amp; <code>attention.py</code> &mdash; paired unit quaternions <code>(q<sub>L</sub>, q<sub>R</sub>) &isin; SU(2)<sub>L</sub>&times;SU(2)<sub>R</sub></code> (distinct from SE(3) dual quaternions), <code>3.33e-16</code> GPT-2 768d RoPE warm-start</td></tr>
-                <tr><td><strong>Exact Lie-Adjoint + KV-Cache + GQA</strong></td><td><code>triton_kernel.py</code> &amp; <code>attention.py</code> &mdash; chunked Triton (<code>T&gt;2048&rarr;128K+</code>), preallocated/paged <code>Spin4KVCache</code> (<code>&minus;98.3%</code> copy traffic, <code>&lt;1e-12</code> FP64; constant transport state, complete KV cache remains <code>O(T)</code>), GQA/MQA, &amp; hybrid <code>Spin(4)&oplus;RoPE</code> heads</td></tr>
-                <tr><td><strong>Honest 124M T4 GPU Costs</strong></td><td><code>B=8, T=256</code>: RoPE <code>557.90</code> PPL (<code>2,672 tok/s</code>, <code>3,912.5 MiB</code>); unreg. Spin(4) <code>574.75</code> (<code>1,768 tok/s</code>, <code>1.51&times;</code> slower, <code>4,460.9 MiB</code>); Spin(4)+Taha <code>560.91</code> (<code>1,700 tok/s</code>, <code>1.57&times;</code> slower, <code>4,859.7 MiB</code>; fused curvature is <code>1.22&times;</code> faster in v0.6.0)</td></tr>
-                <tr><td><strong>Reproducible GPU Suite</strong></td><td>1-click <a href="https://colab.research.google.com/github/AReCoS-LLC/spin4TransportLLM/blob/main/notebooks/spin4_v060_full_systems_colab.ipynb">Colab v0.6.0 GPU notebook</a> + <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md"><code>REPRODUCIBILITY.md</code></a></td></tr>
-              </tbody>
-            </table>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-              <a class="btn btn-primary btn-sm" href="#interactive">Try Spin(4) Demo</a>
-              <a class="btn btn-outline btn-sm" href="#benchmarks">Path B Benchmarks</a>
-              <a class="btn btn-outline btn-sm" href="#licensing">Evaluation Pilot</a>
-            </div>
+          <div class="kpi">
+            <div class="num">40.21% vs 39.19%</div>
+            <div class="lbl">Beats official FLA 0.6.2 PaTH +conv on 4x Python AST Scope (<code>7/8</code>, <code>p = 0.0215</code>)</div>
+          </div>
+          <div class="kpi">
+            <div class="num">+3.8% &ndash; 4.2%</div>
+            <div class="lbl">Compute overhead of Spin(4) on top of Pure FoX at <code>Qwen2.5-1.5B</code> &amp; <code>T = 32K</code></div>
+          </div>
+          <div class="kpi">
+            <div class="num">12.6&times; &ndash; 16.3&times;</div>
+            <div class="lbl">Better 8K/16K Python PPL than Pure FoX on <code>Qwen2.5-1.5B</code> 20M-token Canary</div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- INTERACTIVE STUDIO 1: LIVE SPIN(4) vs ABELIAN RoPE CLAUSE EXPLORER -->
-    <section class="band" id="interactive">
+    <section id="why">
       <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">Path B &middot; Interactive Geometric Mechanism Demonstration</div>
-          <h2>Why Non-Commutative Spin(4) Isolates Nested Distractors Where Abelian RoPE Drifts</h2>
-          <p class="lead">
-            Runs exact <strong>paired unit-quaternion</strong> <code>Spin(4) &cong; SU(2)<sub>L</sub> &times; SU(2)<sub>R</sub> &rarr; SO(4)</code> parallel transport live in your browser (mathematically distinct from rigid-body SE(3) dual quaternions).
-            <strong>Scope note:</strong> This demonstration uses explicit clause open/close boundaries and exact inverse closing rotations <code>q(&minus;u)</code> to illustrate the geometric mechanism, and does not claim commutativity alone explains all RoPE language errors; see <a href="#benchmarks" style="color:var(--blue);font-weight:600;">Verified Evidence</a> below for end-to-end learned-model evaluations without explicit clause markers.
-          </p>
-        </div>
-
-        <div class="studio-card">
-          <div class="preset-row">
-            <button class="preset-btn active" onclick="loadClausePreset('comma_dist', this)">Comma Distractor (&ldquo;John, who hates cake, drinks&rdquo;)</button>
-            <button class="preset-btn" onclick="loadClausePreset('subj_rel', this)">Subject Relative (&ldquo;The dog that chased the cat bit&rdquo;)</button>
-            <button class="preset-btn" onclick="loadClausePreset('depth2', this)">Depth-2 Center-Embedded</button>
-            <button class="preset-btn" onclick="loadClausePreset('fronted', this)">Fronted Clause (OOD Order)</button>
+        <h2>Why Both Halves Are Required</h2>
+        <p class="sub">Neither scalar forgetting nor pure orthogonal transport is sufficient alone; combining them produces strict super-additive gains while staying FlashAttention-factorable.</p>
+        <div class="card-grid">
+          <div class="card">
+            <h3>1. Scalar Forgetting Alone (Pure FoX)</h3>
+            <p>Cumulative 1D log-decay <code>&minus;(A_i &minus; A_j)</code> cleanly erases stale context across resets, but a scalar cannot represent non-commutative nested stack order (<code>[ ( {</code> vs. <code>{ ( [</code>). Loses <code>8/8</code> to FoX-Spin(4) at <code>30M</code> and collapses at <code>8K/16K</code> on <code>1.5B</code>.</p>
           </div>
-
-          <div class="controls-grid">
-            <div>
-              <label class="ctrl-label" for="omegaSlider">Base Positional Step &omega;: <span id="omegaVal">0.45</span> rad</label>
-              <input id="omegaSlider" type="range" min="0.10" max="0.90" step="0.05" value="0.45" oninput="updateTransportStudio()" />
-            </div>
-            <div>
-              <label class="ctrl-label" for="pushSlider">Clause-Push Bivector &Vert;u_open&Vert;: <span id="pushVal">1.00</span></label>
-              <input id="pushSlider" type="range" min="0.00" max="2.00" step="0.05" value="1.00" oninput="updateTransportStudio()" />
-            </div>
-            <div>
-              <label style="font-size:0.88rem; font-weight:600; color:var(--navy); display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input id="popToggle" type="checkbox" checked onchange="updateTransportStudio()" style="width:18px;height:18px;" />
-                Apply exact clause pop <code>q(−u)</code> on exit
-              </label>
-            </div>
+          <div class="card">
+            <h3>2. Pure Orthogonal Transport Alone (SO(4))</h3>
+            <p>Surjective <code>Exp-Spin(4)</code> tracks nested structure via 4D rotations, but <code>det(U_t) &equiv; +1</code> preserves norms forever so stale past tokens leak once orthogonal axes fill up. Loses <code>8/8</code> to FoX-Spin(4) on real Python code.</p>
           </div>
-
-          <div id="clauseTokens" class="token-ribbon"></div>
-
-          <div class="compare-grid">
-            <div class="compare-col">
-              <div class="pane-kicker">Standard Abelian RoPE &mdash; SO(2) Linear Distance</div>
-              <div id="ropeBadge" class="status-badge err">DISTRACTOR CLOSER THAN SUBJECT</div>
-              <div id="ropeBars"></div>
-              <p class="meta-note" id="ropeNote"></p>
-            </div>
-            <div class="compare-col spin4-pane">
-              <div class="pane-kicker">Non-Commutative Spin(4) Paired Unit-Quaternion Transport</div>
-              <div id="spin4Badge" class="status-badge ok">SUBJECT ALIGNED &middot; DISTRACTOR ORTHOGONAL</div>
-              <div id="spin4Bars"></div>
-              <p class="meta-note" id="spin4Note"></p>
-            </div>
-          </div>
-
-          <div id="tokenAlignTableBox" style="overflow-x:auto;"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- INTERACTIVE STUDIO 1B: CLIFFORD Cl(N,0) CLOSED-VOCABULARY SCHEMA REORGANIZER -->
-    <section class="band alt" id="reorganizer">
-      <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">Path A &middot; Closed-Vocabulary Clifford Cl(N,0) Domain Schema Reorganizer</div>
-          <h2>Clean &amp; Reorganize Structured Domain Records Before Training or Inference</h2>
-          <p class="lead">
-            <strong>Honest scope:</strong> Designed for <em>closed-vocabulary structured domain schemas</em> (e.g., HVAC/control commands, industrial logs, and custom enterprise JSON rule packs like <code>examples/hvac_domain_rules.json</code>) &mdash; <strong>not</strong> an open-domain English grammar or tense corrector. When a record has <code>&lt;B<sub>in</sub>&dagger; D<sub>struct</sub>&gt;<sub>0</sub> = 0</code>, minimal-swap Clifford search recovers the unique canonical structure (<code>+1.0</code>), flags Agent&harr;Patient swaps as <code>AMBIGUOUS_CANDIDATES</code> without silently flipping meaning, passes unseen words/grammars through honestly (<code>UNKNOWN_VOCABULARY</code> / <code>UNSUPPORTED_STRUCTURE</code>), and rejects proven schema garbage.
-          </p>
-        </div>
-
-        <div class="studio-card">
-          <div class="preset-row">
-            <button class="preset-btn active" onclick="loadReorgPreset('John drinks water the', this)">Scrambled: &ldquo;John drinks water the&rdquo;</button>
-            <button class="preset-btn" onclick="loadReorgPreset('Maryam morning wakes up in the', this)">Phrasal: &ldquo;Maryam morning wakes up in the&rdquo;</button>
-            <button class="preset-btn" onclick="loadReorgPreset('The sends pump water tank to the', this)">Engineering: &ldquo;The sends pump water tank to the&rdquo;</button>
-            <button class="preset-btn" onclick="loadReorgPreset('The pump sends water to the tank', this)">Valid: &ldquo;The pump sends water to the tank&rdquo;</button>
-            <button class="preset-btn" onclick="loadReorgPreset('John drinks brick the', this)">Garbage: &ldquo;John drinks brick the&rdquo;</button>
-          </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
-            <input id="reorgInput" type="text" value="John drinks water the" placeholder="Type any sentence to test Clifford Cl(N,0) reorganization..." aria-label="Scrambled sentence"
-              onkeydown="if(event.key==='Enter') runBrowserReorganizer()"
-              style="flex:1; min-width:260px; padding:12px 14px; border-radius:10px; border:1.5px solid #CBD5E1; font-family:var(--mono); font-size:1.02rem; font-weight:600; color:var(--navy);" />
-            <button class="btn btn-primary btn-sm" onclick="runBrowserReorganizer()">Reorganize via Cl(N,0)</button>
-            <button class="btn btn-teal btn-sm" onclick="focusCustomReorg()">Try Your Own Sentence</button>
-          </div>
-          <div class="compare-grid" style="margin-bottom:0;">
-            <div class="compare-col">
-              <div class="pane-kicker">Input Clifford Inner Product &lt;B<sub>in</sub>&dagger; D<sub>struct</sub>&gt;<sub>0</sub></div>
-              <div id="reorgInBadge" class="status-badge err">SCORE = 0.0 (MALFORMED ORDER)</div>
-              <div id="reorgInDetail" style="font-family:var(--mono); font-size:0.88rem; color:var(--navy);"></div>
-            </div>
-            <div class="compare-col spin4-pane">
-              <div class="pane-kicker">Clifford Minimal-Swap Outcome &amp; LLM Flag</div>
-              <div id="reorgOutBadge" class="status-badge ok">REORGANIZED_UNIQUE (+1.0)</div>
-              <div id="reorgOutDetail" style="font-family:var(--mono); font-size:0.95rem; font-weight:700; color:var(--teal); margin-bottom:6px;"></div>
-              <div id="reorgOutNote" class="meta-note" style="margin-top:0;"></div>
-            </div>
+          <div class="card">
+            <h3>3. FoX-Spin(4) (Orthogonal + Forget Gate)</h3>
+            <p>Pairs 4D non-commutative rotation with FP32 scalar forgetting inside SRAM tiles. Zero-atomic backward exploits exact softmax row-shift invariance (<code>dA_i &equiv; 0</code>; only <code>dA_j = +&Sigma;_i dS_{i,j}</code> accumulates in registers).</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- INTERACTIVE STUDIO 2: INVARIANTS & RoPE-TO-SPIN(4) OVERHEAD CALCULATOR -->
-    <section class="band" id="math-lab">
+    <section id="factorial">
       <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">First-Principles Mathematics &amp; Architecture Audit</div>
-          <h2>Verify Spin(4) Invariants &amp; Calculate Exact RoPE Migration Overhead</h2>
-          <p class="lead">
-            Inspect exact <code>SO(4)</code> orthogonality, non-commutativity, and open/close cancellation live &mdash; and check how few parameters a low-rank <code>Spin(4)</code> bivector head adds to GPT-2, Llama-3, or custom Transformers without shrinking FFN width.
-          </p>
+        <h2>30M From-Scratch 2 &times; 2 Causal Factorial (<code>n = 8</code> Seeds)</h2>
+        <p class="sub">Matched <code>10.64M</code> body / <code>29.94M</code> total params, <code>100M</code> permissive Python tokens/seed, per-model LR sweeps, <code>T = 512</code> train &rarr; <code>2048</code> (4&times;) extrapolation on NVIDIA L4.</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Architecture (<code>n = 8</code>)</th>
+                <th>Spin(4)</th>
+                <th>Forget Gate</th>
+                <th>1&times; Val PPL (&darr;)</th>
+                <th>4&times; d&ge;3 Delim (&uarr;)</th>
+                <th>4&times; AST Scope (&uarr;)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>NoPE</td><td>No</td><td>No</td><td>5.5451</td><td>26.27%</td><td>13.28%</td></tr>
+              <tr><td>RoPE + YaRN</td><td>No</td><td>No</td><td>4.4920</td><td>57.54%</td><td>28.90%</td></tr>
+              <tr><td>ALiBi</td><td>No</td><td>No</td><td>4.3357</td><td>65.64%</td><td>36.52%</td></tr>
+              <tr><td>Exp-Spin(4) only (v0.9.2)</td><td>Yes</td><td>No</td><td>4.5069</td><td>65.04%</td><td>36.71%</td></tr>
+              <tr><td>Pure FoX only (nope_forget)</td><td>No</td><td>Yes</td><td>4.4021</td><td>65.74%</td><td>38.00%</td></tr>
+              <tr><td>Official FLA 0.6.2 PaTH +conv</td><td>&mdash;</td><td>&mdash;</td><td>4.3035</td><td>66.47%</td><td>39.19%</td></tr>
+              <tr class="win"><td>FoX-Spin(4) (Ours)</td><td>Yes</td><td>Yes</td><td>4.2979</td><td>67.18%</td><td>40.21%</td></tr>
+            </tbody>
+          </table>
         </div>
-
-        <div class="compare-grid">
-          <!-- Left: Live Spin(4) Algebra Invariant Check -->
-          <div class="studio-card">
-            <h3>Live Spin(4) Paired Unit-Quaternion Invariant Lab</h3>
-            <p class="meta-note" style="margin-bottom:14px;">Adjust left/right <code>su(2)</code> bivector coordinates and verify exact <code>SO(4)</code> preservation in browser JS:</p>
-            <div class="controls-grid" style="grid-template-columns:1fr 1fr; margin-bottom:14px;">
-              <div>
-                <label class="ctrl-label" for="uL2">Cross-plane u_L2: <span id="uL2Val">0.60</span></label>
-                <input id="uL2" type="range" min="-1.5" max="1.5" step="0.05" value="0.60" oninput="updateMathLab()" />
-              </div>
-              <div>
-                <label class="ctrl-label" for="uR3">Cross-plane u_R3: <span id="uR3Val">-0.45</span></label>
-                <input id="uR3" type="range" min="-1.5" max="1.5" step="0.05" value="-0.45" oninput="updateMathLab()" />
-              </div>
-            </div>
-            <div id="mathLabMetrics" class="grid-4" style="grid-template-columns:1fr 1fr; gap:10px;"></div>
-          </div>
-
-          <!-- Right: RoPE -> Spin(4) Parameter Overhead Calculator -->
-          <div class="studio-card">
-            <h3>RoPE &rarr; Spin(4) Architecture Overhead Calculator</h3>
-            <p class="meta-note" style="margin-bottom:12px;">Select a Transformer scale (low-rank bivector bottleneck, full FFN width preserved):</p>
-            <select id="archPreset" class="ui-select" onchange="updateOverheadCalc()" style="margin-bottom:14px;">
-              <option value="gpt2_124m">GPT-2 Small (12L, d=768, H=12, V=50k, r=16)</option>
-              <option value="llama_1b">Llama-Scale 1B (16L, d=2048, H=32, V=128k, r=24)</option>
-              <option value="llama_8b" selected>Llama-3 8B Scale (32L, d=4096, H=32, V=128k, r=32)</option>
-              <option value="frontier_70b">70B Foundation Scale (80L, d=8192, H=64, V=128k, r=32)</option>
-            </select>
-            <div id="overheadReadout" class="grid-4" style="grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;"></div>
-            <p class="meta-note">Because <code>W_up = 0</code> with exact <code>tan(&omega;/2)</code> bias, existing RoPE checkpoints can also be warm-started into <code>Spin(4)</code> with zero step-0 loss spike.</p>
-          </div>
+        <div class="note">
+          <strong>Paired significance (<code>n = 8</code>):</strong> vs. Pure FoX: <code>&minus;0.1042</code> PPL (<code>8/8</code>, <code>p = 8.0&times;10<sup>&minus;5</sup></code>), <code>+1.44 pp</code> 4&times; d&ge;3 (<code>8/8</code>, <code>p = 5.3&times;10<sup>&minus;5</sup></code>), <code>+2.21 pp</code> 4&times; AST scope (<code>8/8</code>, <code>p = 0.00374</code>, exact <code>p_perm = 0.00781</code>). vs. FLA 0.6.2 PaTH +conv: <code>+1.02 pp</code> 4&times; AST scope (<code>7/8</code>, <code>p_t = 0.0215</code>, <code>p_perm = 0.0391</code>).
         </div>
       </div>
     </section>
 
-    <!-- FREE UNIVERSAL MCP PLUGIN SECTION -->
-    <section class="band alt" id="plugin">
+    <section id="systems">
       <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">Free Developer MCP Workbench &middot; Claude, Gemini, VS Code &amp; Codex</div>
-          <h2>Download the Free Universal MCP Plugin &amp; Add It in 30 Seconds</h2>
-          <p class="lead">
-            Zero-dependency Python MCP server (<code>python -m spin4_transport mcp</code>) supporting both <code>Content-Length</code> and newline JSON-RPC 2.0 framing, plus <code>SKILL.md</code> and ready-to-paste configs.
-            <strong>Important clarification:</strong> Installing this MCP plugin does <em>not</em> modify Claude&rsquo;s, Gemini&rsquo;s, or VS Code&rsquo;s own internal attention; it verifies Spin(4) invariants, audits model configs, runs mechanism/reorganizer demos, and generates PyTorch/Triton code for teams training their own models.
-          </p>
-        </div>
-
-        <div class="studio-card">
-          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; margin-bottom:18px;">
-            <div class="tab-row" style="margin-bottom:0;">
-              <button class="preset-btn active" onclick="showPluginTab('claude_code', this)">Claude Code</button>
-              <button class="preset-btn" onclick="showPluginTab('claude_desktop', this)">Claude Desktop</button>
-              <button class="preset-btn" onclick="showPluginTab('gemini', this)">Gemini / Antigravity</button>
-              <button class="preset-btn" onclick="showPluginTab('vscode', this)">VS Code / Cursor / Codex</button>
-            </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <a class="btn btn-teal btn-sm" href="spin4-transport-plugin.zip" download>Download Free Plugin (.zip)</a>
-              <a class="btn btn-outline btn-sm" href="https://github.com/AReCoS-LLC/spin4TransportLLM/tree/main/plugin">Browse plugin/ on GitHub</a>
-            </div>
-          </div>
-
-          <div class="code-wrap">
-            <button class="copy-btn" onclick="copyPluginSnippet()">Copy</button>
-            <pre id="pluginSnippet"></pre>
-          </div>
-
-          <div class="grid-4" style="margin-top:20px;">
-            <div class="tool-card">
-              <h3><code>verify_<wbr>spin4_<wbr>invariants</code></h3>
-              <p class="metric-cond">Runs live FP64 checks with strict pass/fail thresholds (<code>&le; 1e-11</code>) for SO(4) isometry, det=+1, cancellation &amp; RoPE match.</p>
-            </div>
-            <div class="tool-card">
-              <h3><code>audit_<wbr>rope_<wbr>to_<wbr>spin4</code></h3>
-              <p class="metric-cond">Computes exact parameter overhead % and zero-shrinkage migration plan for any Transformer config.</p>
-            </div>
-            <div class="tool-card">
-              <h3><code>simulate_<wbr>clause_<wbr>transport</code></h3>
-              <p class="metric-cond">Mathematical mechanism demonstration contrasting Abelian SO(2) RoPE vs. Spin(4) with explicit clause open/close boundaries.</p>
-            </div>
-            <div class="tool-card">
-              <h3><code>reorganize_<wbr>scrambled_<wbr>sentence</code></h3>
-              <p class="metric-cond">Checks Clifford Cl(N,0) structure; reorganizes scrambled prompts via min-swap search or flags ambiguity/garbage (plus <code>generate_dropin_snippet</code>).</p>
-            </div>
-          </div>
+        <h2>Pure-Triton 32K Systems Benchmark (Zero <code>fla</code> Dependency)</h2>
+        <p class="sub">Single NVIDIA L4 (<code>22.6 GiB</code>), BF16, strict FP32/BF16 forward &amp; backward parity verified against FP64 dense references (<code>3.7&times;10<sup>&minus;7</sup></code> KV-cache parity), zero OOM to <code>T = 32,768</code>.</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Scale &amp; Benchmark (<code>T = 32,768</code>)</th>
+                <th>RoPE + FA2 (cuDNN)</th>
+                <th>FLA PaTH +conv</th>
+                <th>Pure FoX (Triton)</th>
+                <th>FoX-Spin(4) (Triton)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>30M Prefill 32K</td><td>183.6k tok/s (3.57 GiB)</td><td>102.5k tok/s</td><td>146.5k tok/s (3.57 GiB)</td><td><strong>123.2k tok/s (3.52 GiB)</strong></td></tr>
+              <tr><td>30M Train 32K</td><td>47.9k tok/s (15.89 GiB)</td><td>27.2k tok/s</td><td>36.5k tok/s (15.87 GiB)</td><td><strong>31.8k tok/s (18.02 GiB)</strong></td></tr>
+              <tr class="win"><td>1.5B (28L, GQA G=6, D_h=128) Prefill 32K</td><td>8,852 tok/s (8.22 GiB)</td><td>&mdash;</td><td>6,308 tok/s (8.25 GiB)</td><td>6,070 tok/s (8.04 GiB)</td></tr>
+              <tr class="win"><td>1.5B (28L, GQA G=6, D_h=128) Train 32K</td><td>2,067 tok/s (9.71 GiB)</td><td>&mdash;</td><td>1,486 tok/s (9.91 GiB)</td><td>1,423 tok/s (10.32 GiB)</td></tr>
+              <tr><td>1.5B T=1 Decode TPOT (2K / 8K / 32K)</td><td>28.2 / 28.3 / 28.2 ms</td><td>&mdash;</td><td>26.7 / 26.4 / 26.9 ms</td><td><strong>39.4 / 40.3 / 39.3 ms (O(1))</strong></td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <!-- VERIFIED BENCHMARKS & HONEST EVIDENCE -->
-    <section class="band" id="benchmarks">
+    <section id="qwen15b">
       <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">Verified Reproducible Benchmarks</div>
-          <h2>Measured Results &mdash; Including Honest Scope and Tradeoffs</h2>
-          <p class="lead">
-            The v0.8.3 cards are the current, preregistered results (<a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v083_dyck3_20seed_and_sanity.json" style="color:var(--blue);font-weight:600;"><code>v083_dyck3_20seed_and_sanity.json</code></a>, <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v081_part2_fair_baselines_5seed.json" style="color:var(--blue);font-weight:600;"><code>v081_part2_fair_baselines_5seed.json</code></a>). Older drawers are historical and exploratory; their control-layer, Path A and A<sub>5</sub> claims are superseded. Historical v0.7.0 figures come from the raw JSONs linked in the first section below. The v0.2.0 figures (Benchmarks 1&ndash;3) match <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json" style="color:var(--blue);font-weight:600;"><code>benchmarks/results/spin4_benchmarks.json</code></a> verbatim (3 random seeds, CPU single-thread, zero oracle, strictly controlled FFN width).
-          </p>
+        <h2>Qwen2.5-1.5B Attention-Swap Uptraining (<code>A100-40GB</code>)</h2>
+        <p class="sub">All 28 RoPE layers replaced with identity-initialized <code>FoX-Spin(4)</code> vs. <code>Pure FoX</code> (exact <code>0.0</code> step-0 diff, <code>+0.24%</code> params, <code>+36 MiB</code> VRAM), trained at <code>T = 2048</code> and evaluated zero-shot at <code>2K / 8K / 16K</code>. Phase 2 Canary (<code>20M</code> tokens) verified; Phase 3 (<code>100M</code> tokens) in progress.</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric (<code>Qwen2.5-1.5B</code>, 20M Canary)</th>
+                <th>Pure FoX (NoPE + FoX)</th>
+                <th>FoX-Spin(4) (Ours)</th>
+                <th>Native RoPE (18T Pretrained Ref)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="win"><td>Held-Out Python PPL (2K / 8K / 16K)</td><td>6.11 / 41.37 / 64.96</td><td>3.02 / 3.27 / 4.00</td><td>2.70 / 2.40 / 2.44</td></tr>
+              <tr><td>Multi-Key NIAH Exact Match 2K (n = 50)</td><td>0.0%</td><td><strong>44.0%</strong></td><td>92.0%</td></tr>
+              <tr><td>Python AST d&ge;3 (2K / 8K / 16K)</td><td>62.3% / 38.2% / 31.9%</td><td><strong>78.1% / 75.2% / 73.4%</strong></td><td>80.5% / 80.3% / 80.1%</td></tr>
+              <tr><td>Python AST Scope (2K / 8K / 16K)</td><td>65.4% / 42.6% / 39.7%</td><td><strong>79.4% / 73.4% / 72.5%</strong></td><td>82.4% / 82.0% / 81.3%</td></tr>
+            </tbody>
+          </table>
         </div>
-
-        <!-- BENCHMARK_CARDS_START -->
-        <div class="metric-grid" id="benchMetricCards">
-          <div class="metric-card teal">
-            <div class="metric-val">96.68% vs. 85.11%</div>
-            <div class="metric-title">Dyck-3 Tiebreaker vs. Tuned PaTH (v0.8.3)</div>
-            <div class="metric-cond">Preregistered single comparison, 20 new seeds, 500 items/length, both models at an interior LR (<code>1.2e-2</code>): Exp-Spin(4) <code>[94.78, 98.58]</code> vs. PaTH (no conv) <code>[84.01, 86.21]</code> out-of-distribution, 19/20 seeds, paired <code>t = 9.59</code>. 2-layer, ~41k parameters.</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-val">Row 3 &rarr; Row 2</div>
-            <div class="metric-title">Preregistered Decision Table</div>
-            <div class="metric-cond">The 5-seed, 53-test v0.8.1 comparison landed in Row 3 (PaTH lead not significant after Holm, <code>p = 0.704</code>); the preregistered 20-seed tiebreaker confirmed Row 2: geometry advantage on Dyck-3, control layer rejected.</div>
-          </div>
-          <div class="metric-card teal">
-            <div class="metric-val">100.0% (no controller)</div>
-            <div class="metric-title">Control Layer Falsified (v0.8.1)</div>
-            <div class="metric-cond">On MQAR a matched-parameter 1-pole exponential decay reaches <code>100.0%</code>, matching 1-scale LQR&ndash;OBLTR (<code>99.9%</code>); on noisy-filler Dyck-3 static transport (<code>73.9%</code>) beats every fixed-Riccati controller (<code>63.9&ndash;71.0%</code>).</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-val">~22% on S<sub>5</sub> swaps</div>
-            <div class="metric-title">Known Boundary: Odd Permutations</div>
-            <div class="metric-cond">Pure SO(4) has determinant +1 and cannot represent odd permutations (<code>21.5&ndash;22.8%</code> out-of-distribution). All baselines are our own PyTorch reimplementations; results cover formal tasks at small scale only.</div>
-          </div>
-        </div>
-        <!-- BENCHMARK_CARDS_END -->
-
-        <!-- BENCHMARK_DRAWERS_START -->
-        <details class="tech-drawer">
-          <summary>Historical (exploratory, superseded) &mdash; v0.7.0 Verification &mdash; Surjective A<sub>5</sub>, Multi-Scale Delay d&le;128 &amp; Live NVIDIA L4 Qwen2.5 Suite</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>v0.7.0 Benchmark Suite</th><th>Hardware / Parity</th><th>Headline Verified Result (Verbatim from Raw JSONs)</th></tr>
-              </thead>
-              <tbody>
-                <tr class="highlight"><td><strong>Online Non-Solvable A<sub>5</sub> &sub; SO(4)</strong></td><td>3 seeds, strict param parity (<code>10.4k&ndash;11.1k</code> p)</td><td><strong>Surjective Exp-Spin(4) (10,352 p): 100.0% ID / 99.7% 2&times; / 89.7% 4&times; / 54.0% 8&times; (81.1&plusmn;4.8% OOD)</strong> vs. RoPE <code>20.5%</code>, ALiBi <code>18.6%</code>, NoPE <code>19.9%</code>, Mamba-style diagonal SSM (our own analog) <code>19.8%</code>, Abelian SO(2) <code>20.2%</code>, Blocked Cayley <code>25.7%</code>.</td></tr>
-                <tr><td><strong>Dirac IP Holonomy &amp; Delay d&le;128</strong></td><td>FP64 exact CARE/FARE &amp; discrete <code>z<sup>&minus;d</sup></code></td><td>4D holonomy error at <code>T=4096</code> cut <code>141&times;</code> (<code>0.9593 &rarr; 0.0068</code>). Multi-Scale Bank (<code>S&isin;{1,4,16,40}</code>): invariant PM <code>66.95&deg;</code>, GM <code>15.88 dB</code>, Schur-stable across <strong>all d=0..128</strong> (<code>&rho;(128)=0.99967 &lt; 1</code>); discrete Smith predictor <code>&rho;=0.5159</code>.</td></tr>
-                <tr class="highlight"><td><strong>NVIDIA L4 Triton SRAM &amp; 124M Speed</strong></td><td>NVIDIA L4 (<code>Triton 3.8.0</code>, <code>PyTorch 2.14.1</code>)</td><td><strong>MHA: 9.19&times; faster than our own earlier frame-storing version</strong> (<code>7.67&rarr;0.83 ms</code>), <code>&minus;55.6%</code> VRAM (<code>157.5&rarr;70.0 MiB</code>). <strong>GQA G=7: 8.35&times; faster</strong>, <code>&minus;47.8%</code> VRAM (<code>136.4&rarr;71.2 MiB</code>), <code>0.0</code> fwd err. That version ran its backward pass in unfused PyTorch, so these are combined fusion and recomputation gains, not speedups over RoPE. <strong>124M Fast Sparse Spin(4): 17,803.2 tok/s (1.053&times; RoPE step time, 5.3% slower, +1.27% VRAM)</strong>; unfused PyTorch-LTI OBLTR: <code>5,369.7 tok/s</code> (<code>3.49&times;</code> RoPE step time).</td></tr>
-                <tr><td><strong>Qwen2.5-0.5B-Instruct (Depth-2/3 &amp; 3-Domain Tree)</strong></td><td>NVIDIA L4, frozen base (<code>95.3k</code> vs <code>101.4k</code> LoRA)</td><td><strong>Depth-3 (3 seeds):</strong> OBLTR <code>98.89&plusmn;0.79%</code> (WT2 <code>19.68</code>) and Q+V LoRA <code>97.22&plusmn;3.93%</code> (WT2 <code>20.00</code>) are within seed-to-seed spread. <strong>Depth-2: LoRA is better</strong>, <code>100.0%</code> vs. OBLTR <code>77.2&plusmn;21.7%</code>. <strong>Part 4B Tree (one seed, small test sets):</strong> Router <code>100.0%</code> domain / <code>100.0%</code> neutral WT2 (TQA fallback <code>0.0%</code>, TQA <code>16.7%</code> vs. <code>33.3%</code> unadapted); <strong>Pooled LoRA has the best average, 55.0%</strong> (WT2 <code>23.49</code>), then Isolated Tree <code>51.7%</code> (PubMedQA <code>60.0%</code>; SciQ <code>60.0%</code> vs. <code>65.0%</code> unadapted; no forgetting by construction, stock <code>20.09</code> WT2), Seq. LoRA <code>45.0%</code> (PubMedQA <code>15.0%</code>, WT2 <code>23.31</code>), Naive Blend <code>41.7%</code>.</td></tr>
-                <tr class="highlight"><td><strong>Part 4C (1K&ndash;8K Injection &amp; KV) &amp; Path A Qwen2.5-1.5B</strong></td><td>NVIDIA L4 (<code>T=512..8192</code>; <code>V=151,936</code>)</td><td><strong>Injection (1K/4K):</strong> Zero-Shot <code>6.25%/0.0%</code>; Q+V LoRA <code>100.0%/100.0%</code> (<code>0.0%</code> hijack at both lengths); <strong>MS-OBLTR 100.0% (0.0% hijack) / 62.5% (6.25% hijack)</strong>. <strong>KV Scaling:</strong> constant <code>2,048 B</code> ctrl state (<code>2,056&times;</code> smaller than <code>4.21 MB</code> full KV at <code>8K</code>), flat TPOT <code>8.68&ndash;8.81 ms</code>, about <code>11&times;</code> slower than RoPE's <code>0.77&ndash;0.78 ms</code> (short-<code>T</code> Option-A LITM <code>72.2%&rarr;5.6%</code> motivates Option-B Direct Rotor). <strong>Path A Qwen2.5-1.5B:</strong> <code>SciQ-150</code> <code>86.67%&rarr;88.00%</code> (2 more questions right), <code>TruthfulQA-80</code> <code>26.25%&rarr;27.50%</code> (1 more; no accuracy regression on either question set).</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note"><strong>Honest boundary disclosure:</strong> On extreme <code>D4/D6</code> Dyck-3, ALiBi leads at <code>53.1% / 42.6%</code> (mean <code>47.9%</code>) vs. RoPE <code>31.5%</code>, Diag-SSM <code>11.6%</code>, and RoPE-hybrid <code>Spin(4)</code> <code>28.2%</code>. Language-model results use at most three seeds and small test sets, so no significance is claimed for differences of a few points. Raw JSONs: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v070_phase2_a5_exp_spin4_benchmarks.json"><code>v070_phase2_a5_exp_spin4_benchmarks.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_v070_qwen_and_control_results.json"><code>gpu_v070_qwen_and_control_results.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_v070_phase2_qwen_tree_and_longctx.json"><code>gpu_v070_phase2_qwen_tree_and_longctx.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_v070_pathA_qwen25_1p5b_instruct.json"><code>gpu_v070_pathA_qwen25_1p5b_instruct.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>v0.6.0 Systems, Memory, KV-Cache Profiling, Equal-Compute &amp; Extended Path A Evaluation (Pinned Config)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Suite / Model (Pinned Config: <code>systems_eval_v060.json</code>)</th><th>Quality Metric</th><th>Throughput / Latency</th><th>Memory (RSS / Component / Copy)</th><th>Backend Disclosed</th></tr>
-              </thead>
-              <tbody>
-                <tr class="highlight"><td><strong>Path A2: GPT-2 / DistilGPT-2</strong> (<code>SciQ-150</code>, <code>PubMedQA-80</code>, <code>WT2-50</code>, <code>TruthfulQA-80</code>)</td><td>WT2 KL <strong>&minus;89.5% to &minus;95.6%</strong>; SciQ +0.6/+2.0 pts; <strong>0.0 TruthfulQA drop</strong></td><td>+5.29 ms (+3.2% Euc) / +7.41 ms (+4.5% Taha) on GPT-2</td><td><strong>6.13 MiB</strong> live subspace RAM (load RSS 503 MiB)</td><td><code>onnxruntime_cpu</code></td></tr>
-                <tr><td><strong>Path A1: Clifford Cl(N,0) Reorganizer</strong></td><td>100% recovery &amp; role-swap safety; 0% false garbage</td><td><strong>248.6 &mu;s</strong> median (508.4 &mu;s p95)</td><td>216.3 MiB process RSS</td><td><code>python_cpu</code></td></tr>
-                <tr class="highlight"><td><strong>Path B KV-Cache</strong> (<code>preallocated</code> vs <code>cat</code>, B=4, P=256, G=64, 4L GQA)</td><td>Parity <code>1.19e-6</code> FP32 (<code>&lt;1e-12</code> FP64); 8K drift <code>1.19e-7</code></td><td>Fused curvature <strong>1.22&times; faster</strong> (401.9&rarr;328.8 ms)</td><td><strong>5.0 vs 292.5 MiB copied (&minus;98.3%)</strong>; 8 vs 520 allocs; KV <code>O(T)</code></td><td><code>pytorch_cpu_fallback</code></td></tr>
-                <tr><td><strong>Path B Eq-Token vs Eq-Compute</strong> (<code>153.6k</code> TinyStories BPE, 3 seeds)</td><td>EqTok: RoPE <code>29.10</code>, Hybrid <code>29.17</code>, Spin4+Taha <code>29.29&plusmn;0.77</code><br/>EqComp (CPU): RoPE <code>29.10</code> vs Hybrid <code>75.19</code> / Spin4 <code>85.09</code></td><td>RoPE <code>8,103</code> vs Hybrid <code>3,209</code> (<code>2.53&times;</code>) / Spin4+Taha <code>2,643 tok/s</code> (<code>3.07&times;</code>)</td><td>Peak Train RSS: 357.3&ndash;404.8 MiB (124M CPU transport buf: <code>31.5 MiB</code>)</td><td><code>pytorch_cpu_fallback</code></td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note"><strong>Full artifacts &amp; independent replication:</strong> <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/REPRODUCIBILITY.md"><code>REPRODUCIBILITY.md</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/configs/systems_eval_v060.json"><code>systems_eval_v060.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_kvcache_profile_and_8k_drift.json"><code>v060_kvcache_profile_and_8k_drift.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_layer_vs_fullmodel_and_wrappers.json"><code>v060_layer_vs_fullmodel_and_wrappers.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_equal_token_vs_equal_compute.json"><code>v060_equal_token_vs_equal_compute.json</code></a> &middot; <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v060_pathA_extended_public.json"><code>v060_pathA_extended_public.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Benchmark 1 &mdash; Parameter-Matched OOD Syntax + Strict Abelian Non-Commutativity Ablation (N=360, 3 Seeds)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Variant</th><th>Params</th><th>Unseen ID Mix</th><th>OOD Depth-2 Center</th><th>OOD Fronted Clause</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>abs_tx</code> (boosted FFN)</td><td>48,368</td><td>100.0% &plusmn; 0.0%</td><td>80.3% &plusmn; 20.8%</td><td>0.0% &plusmn; 0.0%</td></tr>
-                <tr><td><code>rope_tx</code> (boosted FFN &ge; Spin(4))</td><td>47,216</td><td>95.4% &plusmn; 6.4%</td><td>79.5% &plusmn; 26.2%</td><td>26.0% &plusmn; 19.4%</td></tr>
-                <tr><td><code>abelian_so2_tx</code> (exact param match, commutative)</td><td>47,136</td><td>93.2% &plusmn; 7.6%</td><td><strong>88.0% &plusmn; 14.5%</strong></td><td>24.8% &plusmn; 14.4%</td></tr>
-                <tr class="highlight"><td><code>spin4_tx</code> (non-commutative Spin(4))</td><td>47,136</td><td><strong>97.6% &plusmn; 3.2%</strong></td><td>85.0% &plusmn; 14.9%</td><td><strong>45.3% &plusmn; 21.7%</strong></td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note">Extra commutative parameters alone (<code>abelian_so2_tx</code>: <code>24.8%</code>) gave zero OOD fronted-clause gain over RoPE (<code>26.0%</code>); enabling non-commutative Spin(4) cross-planes lifted OOD fronted accuracy to <code>45.3%</code> (<code>1.83&times;</code>). Individual seeds &amp; failure examples: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/spin4_benchmarks.json"><code>spin4_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Benchmark 2 &mdash; Parameter-Matched Nested-Clause Distractor Hallucination (N=140, Zero Hard Mask, 3 Seeds)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Variant</th><th>Params</th><th>Unseen ID Exact / Halluc.</th><th>OOD Long-Clause Exact</th><th>OOD Long-Clause Halluc.</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>abs_tx</code></td><td>46,112</td><td>100.0% / 0.0%</td><td>32.2% &plusmn; 10.8%</td><td>57.6% &plusmn; 5.4%</td></tr>
-                <tr><td><code>rope_tx</code> (boosted FFN &ge; Spin(4))</td><td>44,960</td><td>99.7% / 0.0%</td><td>37.5% &plusmn; 14.9%</td><td>56.1% &plusmn; 7.6%</td></tr>
-                <tr class="highlight"><td><code>abelian_so2_tx</code> (exact param match, commutative)</td><td>44,880</td><td>100.0% / 0.0%</td><td><strong>48.9% &plusmn; 7.0%</strong></td><td><strong>48.1% &plusmn; 4.4%</strong></td></tr>
-                <tr><td><code>spin4_tx</code> (non-commutative Spin(4))</td><td>44,880</td><td>100.0% / 0.0%</td><td>44.7% &plusmn; 4.8%</td><td>54.5% &plusmn; 4.6%</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note"><strong>Honest ablation insight:</strong> Both data-dependent phase models outperform fixed-frequency RoPE (<code>37.5%</code>), with <code>abelian_so2_tx</code> leading on simple distractor skipping while non-commutative <code>spin4_tx</code> leads on unseen clause reordering (Bench 1).</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Benchmark 3 &mdash; Real Open-Domain TinyStories with Standard GPT-2 BPE Tokenizer (20k BPE Tokens, 3 Seeds)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Variant</th><th>Params</th><th>Best Val PPL</th><th>Ep 2</th><th>Ep 6</th><th>Ep 12</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>abs_tx</code></td><td>91,040</td><td>53.36 &plusmn; 0.09</td><td>269.38</td><td>76.87</td><td>53.36</td></tr>
-                <tr><td><code>rope_tx</code> (boosted FFN &ge; Spin(4))</td><td>89,888</td><td><strong>42.41 &plusmn; 1.16</strong></td><td>205.47</td><td>52.15</td><td>42.77</td></tr>
-                <tr><td><code>abelian_so2_tx</code> (exact param match)</td><td>89,808</td><td>42.70 &plusmn; 0.03</td><td>218.13</td><td>53.43</td><td>42.70</td></tr>
-                <tr class="highlight"><td><code>spin4_tx</code> (non-commutative Spin(4))</td><td>89,808</td><td>43.95 &plusmn; 0.16</td><td>212.40</td><td>53.37</td><td>43.95</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note">Uses standard <code>Xenova/gpt2</code> BPE tokenization (top-1024 active subword IDs for CPU softmax). <code>spin4_tx</code> cuts perplexity by <code>&minus;17.6%</code> vs <code>abs_tx</code>, while <code>rope_tx</code> leads at <code>42.41</code> and <code>abelian_so2_tx</code> matches closely at <code>42.70 &plusmn; 0.03</code>. Run 124M GPU scaling via <code>benchmarks/gpu_scaling_124m.py</code>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Benchmark W1 (v0.3.0) &mdash; Clifford Cl(N,0) Reorganizer vs. 3 Conventional Baselines (110 Multi-Category Sentences)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Method</th><th>Valid Preserved</th><th>Scrambled Recovery</th><th>Role-Swap Safe</th><th>Garbage Recall</th><th>Out-of-Scope False Garbage (&darr;)</th><th>Latency</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>pos_slot_unconstrained</code> (coarse POS)</td><td>100.0%</td><td>48.6%</td><td>0.0%</td><td>30.0%</td><td>95.0%</td><td>447.3 &mu;s</td></tr>
-                <tr><td><code>bigram_markov_reranker</code> (statistical LM)</td><td>95.0%</td><td>97.1%</td><td>0.0%</td><td>50.0%</td><td>50.0%</td><td>22,599.8 &mu;s</td></tr>
-                <tr><td><code>naive_perm_filter</code> (O(n!) brute force)</td><td>90.0%</td><td>88.6%</td><td>0.0%</td><td>100.0%</td><td>100.0%</td><td>34,292.7 &mu;s</td></tr>
-                <tr class="highlight"><td><code>clifford_cln0_reorganizer</code> (AReCoS v0.4.0)</td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>0.0%</strong></td><td><strong>183.6 &mu;s (187&times; faster)</strong></td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note">Evaluated across 110 sentences (20 valid, 35 scrambled SVO/engineering-PP/phrasal, 15 symmetric Agent&harr;Patient swaps, 20 semantic garbage, 20 valid unseen English). Supports versioned JSON domain rule packs (<code>examples/hvac_domain_rules.json</code>) and batch JSON/Markdown curation reports (<code>python -m spin4_transport curate</code>). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/wrapper_benchmarks.json"><code>wrapper_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Benchmark W2 (v0.3.0) &mdash; Real Pretrained GPT-2 (124M, Zero Retraining) 3-Domain Closed-Loop Band-Pass &amp; Notch Filter</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Domain (Gram-Schmidt <code>||U_i&dagger; U_j||_F</code>)</th><th>Raw GPT-2 PPL / Beam / Rep12</th><th>Open-Loop &lambda;=7 PPL / Rep12 (Ringing!)</th><th>Best Closed-Loop PPL / Beam</th><th>Closed-Loop &lambda;=8 Beam / Rep12</th></tr>
-              </thead>
-              <tbody>
-                <tr class="highlight"><td><strong>Thermo / HVAC-R</strong> (<code>2.90e-16</code>)</td><td>180.62 / 607.7 / 0.14</td><td>192.14 / <strong>0.69</strong> (<em>&ldquo;temperature of the...&rdquo;</em>)</td><td><strong>153.18 (&minus;15.2%)</strong> / 208.0</td><td><strong>98.0 (&minus;83.9%)</strong> / <strong>0.03</strong></td></tr>
-                <tr class="highlight"><td><strong>Aerospace / Control</strong> (<code>2.28e-16</code>)</td><td>482.25 / 824.1 / 0.14</td><td>563.99 / <strong>0.64</strong> (<em>&ldquo;rate of the rate...&rdquo;</em>)</td><td><strong>431.17 (&minus;10.6%)</strong> / 390.7</td><td><strong>126.2 (&minus;84.7%)</strong> / <strong>0.06</strong></td></tr>
-                <tr class="highlight"><td><strong>Biomedical / Clinical</strong> (<code>2.54e-16</code>)</td><td>54.46 / 499.9 / 0.14</td><td>79.05 / <strong>0.75</strong> (<em>&ldquo;level of the level...&rdquo;</em>)</td><td><strong>53.45 (&minus;1.9%)</strong> / 205.8</td><td><strong>60.7 (&minus;87.9%)</strong> / <strong>0.03</strong></td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note">Runs directly around pretrained <code>Xenova/gpt2</code> (50,257 BPE vocab, zero weight changes) via <code>OrthogonalSubspaceFilter.as_torch_logits_processor()</code>. Closed-loop entropy-margin scheduling + viscoelastic passband damping eliminates open-loop high-Q ringing across all 3 domains (<code>0.64&ndash;0.75 &rarr; 0.03&ndash;0.06</code>) while focusing neutral continuations onto domain physics (e.g., <em>&ldquo;ratio of the temperature to humidity...&rdquo;</em>, <em>&ldquo;rate of the velocity change...&rdquo;</em>).</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Benchmark T1 &amp; T2 (v0.3.1) &mdash; Zero-Oracle Subspace Tokens, Unrelated-Prose Audit &amp; Taha&ndash;Hertz Least-Curvature Spin(4)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Zero-Oracle GPT-2 124M Subspace Audit</th><th>Top Discovered Passband Tokens (<code>g<sub>top</sub></code>)</th><th>Top Discovered Notch Tokens (<code>g<sub>not</sub></code>)</th><th>Always-On Unrelated Prose PPL (Raw=91.36)</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><strong>Thermo / HVAC-R</strong></td><td><code>temperature, density, coefficient, voltage, frequency, velocity</code></td><td><code>thriller, shootout, documentary, comeback, scorer</code></td><td>116.05 (Taha&ndash;Gauss: 122.41)</td></tr>
-                <tr><td><strong>Aerospace / Control</strong></td><td><code>velocity, displacement, angular, acceleration, components</code></td><td><code>goodies, salads, sauces, veggies, tacos, pies</code></td><td>137.19 (Taha&ndash;Gauss: 162.28)</td></tr>
-                <tr><td><strong>Biomedical / Clinical</strong></td><td><code>concentrations, ase, metabolism, ogenic, lact</code></td><td><code>investor, earnings, Merrill, Fiscal, holdings</code></td><td>136.59 (Taha&ndash;Gauss: 168.64)</td></tr>
-              </tbody>
-            </table>
-            <table>
-              <thead>
-                <tr><th>Path B Taha&ndash;Hertz Curvature (3 Seeds, <code>N=360</code>)</th><th>Steps to 90% Unseen ID (&darr;)</th><th>OOD Fronted Acc.</th><th>Geodesic Curv. Energy</th><th>TinyStories BPE PPL</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>rope_tx</code> (param-matched baseline)</td><td>60.0</td><td>17.8% &plusmn; 13.5%</td><td>0.00000 (fixed)</td><td><strong>40.95 &plusmn; 1.01</strong></td></tr>
-                <tr><td><code>spin4_unreg</code> (non-commutative Spin(4))</td><td>46.7 (&minus;22.2%)</td><td><strong>48.3% &plusmn; 35.2%</strong></td><td>0.10095</td><td>43.71 &plusmn; 0.06</td></tr>
-                <tr class="highlight"><td><code>spin4_taha_curv</code> (+ Taha&ndash;Hertz curvature)</td><td><strong>36.7 (&minus;38.8% vs RoPE)</strong></td><td>42.2% &plusmn; 16.6% (2.37&times;)</td><td><strong>0.01658 (6.1&times; lower)</strong></td><td>43.46 &plusmn; 0.43</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note"><strong>Honest findings:</strong> (1) Leaving any Band-Pass filter always-on degrades unrelated general-English prose (<code>91.36 &rarr; 116&ndash;168</code>), so Band-Pass filters must be engaged per domain session or gated by a topic router. (2) Adding Taha&ndash;Hertz geodesic curvature cuts training steps to 90% ID accuracy by <code>&minus;38.8%</code> vs. RoPE and halves OOD fronted seed variance, while our learned-boundary audit without oracle markers confirms separation is distributed across all 4 coordinates/layers rather than trivial single-axis <code>e<sub>0</sub></code> cancellation. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/taha_least_curvature_benchmarks.json"><code>taha_least_curvature_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer" open>
-          <summary>Milestone 5A (v0.5.0) &mdash; RULER 6.8&times; Extrapolation, Nested Lexical Scope &amp; Zero-Spike RoPE&rarr;Spin(4) Continual Warm-Start</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Model / Warm-Start Branch</th><th>Params / |&Delta;CE<sub>0</sub>|</th><th>R1 2&times; (T&le;170)</th><th>R1 4&times; (T&le;342)</th><th>R2 D2-Out</th><th>R2 D2-Mid</th><th>R2 Long-In</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>rope_tx</code> (&ge; Spin(4))</td><td>42,414</td><td>85.3% &plusmn; 2.1%</td><td>82.7% &plusmn; 3.6%</td><td>9.8% &plusmn; 9.0%</td><td><strong>80.7% &plusmn; 15.5%</strong></td><td>47.0% &plusmn; 5.1%</td></tr>
-                <tr><td><code>alibi_tx</code> (&ge; Spin(4))</td><td>42,414</td><td><strong>98.8% &plusmn; 1.6%</strong></td><td><strong>96.3% &plusmn; 3.6%</strong></td><td><strong>90.7% &plusmn; 13.2%</strong></td><td>4.7% &plusmn; 6.6%</td><td><strong>95.5% &plusmn; 6.4%</strong></td></tr>
-                <tr><td><code>abelian_so2_tx</code> (exact)</td><td>42,344</td><td>28.7% &plusmn; 3.1%</td><td>32.0% &plusmn; 10.2%</td><td>59.7% &plusmn; 19.7%</td><td>67.5% &plusmn; 22.7%</td><td>51.7% &plusmn; 4.9%</td></tr>
-                <tr><td><code>spin4_tx</code> (non-comm.)</td><td>42,344</td><td>39.8% &plusmn; 4.2%</td><td>28.2% &plusmn; 1.7%</td><td>48.7% &plusmn; 11.8%</td><td>59.5% &plusmn; 12.1%</td><td>42.7% &plusmn; 11.4%</td></tr>
-                <tr><td><code>spin4_taha_curv</code> (&lambda;<sub>c</sub>=0.02)</td><td>42,344</td><td>44.7% &plusmn; 8.8%</td><td>33.5% &plusmn; 5.3%</td><td>47.0% &plusmn; 5.6%</td><td>47.8% &plusmn; 24.4%</td><td>41.5% &plusmn; 10.2%</td></tr>
-                <tr class="highlight"><td><code>hybrid_spin4_rope</code> (H<sub>s</sub>=1)</td><td><strong>41,480</strong></td><td>60.5% &plusmn; 12.8%</td><td>60.2% &plusmn; 13.5%</td><td>30.0% &plusmn; 26.8%</td><td>79.3% &plusmn; 14.2%</td><td>63.3% &plusmn; 4.7%</td></tr>
-              </tbody>
-            </table>
-            <table>
-              <thead>
-                <tr><th>R3 Continual Warm-Start (+100 Steps)</th><th>Step-0 |&Delta;CE<sub>0</sub>|</th><th>Base Retention</th><th>OOD Depth-2 Outer</th><th>OOD Depth-2 Middle</th><th>OOD Long-Inner</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>continued_rope</code></td><td><code>0.00</code></td><td>98.2% &plusmn; 1.4%</td><td>55.2% &plusmn; 14.1%</td><td>49.8% &plusmn; 12.5%</td><td>52.5% &plusmn; 4.3%</td></tr>
-                <tr><td><code>warmstart_abelian</code></td><td><code>5.96e-08</code></td><td>98.7% &plusmn; 1.6%</td><td>48.7% &plusmn; 10.4%</td><td>57.3% &plusmn; 5.9%</td><td><strong>65.0% &plusmn; 1.9%</strong></td></tr>
-                <tr><td><code>warmstart_hybrid_spin4_rope</code></td><td><code>5.96e-08</code></td><td><strong>99.7% &plusmn; 0.5%</strong></td><td>56.5% &plusmn; 5.3%</td><td>68.0% &plusmn; 3.3%</td><td>44.7% &plusmn; 6.8%</td></tr>
-                <tr class="highlight"><td><strong><code>warmstart_spin4_taha</code></strong></td><td><strong><code>5.96e-08</code></strong></td><td><strong>99.0% &plusmn; 0.4%</strong></td><td><strong>72.7% &plusmn; 17.6%</strong></td><td><strong>77.8% &plusmn; 4.6%</strong></td><td>45.2% &plusmn; 10.5%</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note"><strong>Key commercial proof:</strong> Cloning a pretrained RoPE checkpoint via <code>from_rope_weights()</code> introduces zero step-0 loss spike (<code>|&Delta;CE<sub>0</sub>| = 5.96e-08</code>), retains <code>99.0%</code> base accuracy, and lifts Depth-2 Outer by <code>+17.5 pts</code> (<code>+24.0</code> vs. Abelian) and Depth-2 Middle by <code>+28.0 pts</code> (<code>+20.5</code> vs. Abelian). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v050_ruler_warmstart_benchmarks.json"><code>v050_ruler_warmstart_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Milestone 5B (v0.5.0) &mdash; Real Public Enterprise Benchmarks (SciQ, PubMedQA &amp; WikiText-2; Zero Retraining)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Model / Public Dataset (d&prime;, &lambda;*)</th><th>Raw In-PPL / Beam</th><th>Lam4.5 CG In-PPL / Beam</th><th>Newton CG In-PPL / Beam</th><th>Taha CG In-PPL</th><th>WT2 Neutral: Raw / AO &rarr; NwCG</th><th>SciQ MCQA-60</th></tr>
-              </thead>
-              <tbody>
-                <tr class="highlight"><td><code>GPT-2</code> / <code>SciQ</code> (0.95, &lambda;*=0.00)</td><td>39.03 / 292</td><td>41.66 / 243</td><td><strong>39.03</strong> / 292</td><td>39.11</td><td>108.3 / 127.0 &rarr; <strong>108.3 (&minus;100% KL)</strong></td><td>35.0%</td></tr>
-                <tr><td><code>GPT-2</code> / <code>PubMedQA</code> (2.26, &lambda;*=1.28)</td><td>47.49 / 320</td><td>53.22 / 209</td><td>47.92 / 287</td><td><strong>47.73</strong></td><td>108.3 / 129.2 &rarr; <strong>110.0 (&minus;95.9% KL)</strong></td><td>&mdash;</td></tr>
-                <tr class="highlight"><td><code>DistilGPT-2</code> / <code>SciQ</code> (0.88, &lambda;*=0.00)</td><td>52.27 / 271</td><td>56.86 / 223</td><td><strong>52.27</strong> / 271</td><td>52.60</td><td>149.8 / 182.1 &rarr; <strong>149.8 (&minus;100% KL)</strong></td><td><strong>38.3% Taha</strong> (raw 35.0%)</td></tr>
-                <tr><td><code>DistilGPT-2</code> / <code>PubMedQA</code> (1.84, &lambda;*=0.66)</td><td>73.90 / 274</td><td>84.83 / 175</td><td><strong>74.04</strong> / 260</td><td>74.43</td><td>149.8 / 185.5 &rarr; <strong>151.0 (&minus;99.1% KL)</strong></td><td>&mdash;</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note">Zero-leakage convex Newton calibration (<code>calibrate_optimal_gain_newton()</code>) automatically prevents PPL overshoot on broad Wikipedia-adjacent benchmarks (<code>SciQ</code>) while cutting WikiText-2 neutral KL by <code>&minus;95.9%</code> to <code>&minus;100.0%</code> across both models. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v050_public_qa_pathA_benchmarks.json"><code>v050_public_qa_pathA_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Milestone 4A (v0.4.0) &mdash; Zero-Oracle LOO Fisher LDA Topic Gate on Real GPT-2 (124M, &minus;85% to &minus;92% Unrelated KL)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Domain (LOO d&prime;)</th><th>Mode</th><th>In-Topic PPL / Beam</th><th>Unrel-4 PPL (KL nats)</th><th>Unrel-8 PPL</th><th>KL Drop vs. Always-On</th></tr>
-              </thead>
-              <tbody>
-                <tr><td>Thermo / HVAC-R (2.50)</td><td>Always-On Euc &lambda;=5</td><td>153.18 / 208.0</td><td>116.05 (0.102)</td><td>137.26</td><td>&mdash;</td></tr>
-                <tr class="highlight"><td><strong>Thermo / HVAC-R (2.50)</strong></td><td>Causal-Gated Euc &lambda;=5</td><td><strong>156.83 (&minus;13.2%)</strong> / 253.7</td><td><strong>98.97 (0.016)</strong></td><td><strong>117.56</strong></td><td><strong>&minus;84.7%</strong></td></tr>
-                <tr><td>Aerospace / Control (2.98)</td><td>Always-On Euc &lambda;=5</td><td>434.36 / 243.4</td><td>137.19 (0.176)</td><td>166.37</td><td>&mdash;</td></tr>
-                <tr class="highlight"><td><strong>Aerospace / Control (2.98)</strong></td><td>Causal-Gated Euc &lambda;=5</td><td><strong>444.06 (&minus;7.9%)</strong> / 321.9</td><td><strong>99.16 (0.017)</strong></td><td><strong>120.68</strong></td><td><strong>&minus;90.4%</strong></td></tr>
-                <tr><td>Biomedical / Clinical (2.39)</td><td>Always-On Euc &lambda;=5</td><td>55.88 / 118.0</td><td>136.59 (0.188)</td><td>153.16</td><td>&mdash;</td></tr>
-                <tr class="highlight"><td><strong>Biomedical / Clinical (2.39)</strong></td><td>Causal-Gated Euc &lambda;=5</td><td><strong>55.47</strong> / 157.3 (&minus;68.5%)</td><td><strong>100.06 (0.022)</strong></td><td><strong>117.45</strong></td><td><strong>&minus;88.1%</strong></td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note">Raw GPT-2 baseline: <code>Unrel-4 = 91.36</code>, <code>Unrel-8 = 107.85</code>. Taha&ndash;Gauss Fisher-Rao causal gating cuts unrelated KL by <code>&minus;85.1%</code> (Thermo), <code>&minus;91.5%</code> (Aerospace), and <code>&minus;89.2%</code> (Biomedical). Full-prefix prompt gates: <code>0.89&ndash;0.99</code> in-topic vs. <code>0.004&ndash;0.249</code> across all 8 unrelated neutral sentences. Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/v040_topic_gate_benchmarks.json"><code>v040_topic_gate_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer">
-          <summary>Milestone 4B (v0.4.0) &mdash; BLiMP / SyntaxGym Linguistic Suite + ALiBi Baseline (3 Seeds, Strict Parameter Parity)</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>Model</th><th>L1 OOD 3-Attr</th><th>L2 OOD Deep</th><th>L2 OOD Front</th><th>L3 OOD Depth-2</th><th>L4 OOD Front</th><th>L4 Front+PP+Rel</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>rope_tx</code> (&ge; Spin(4))</td><td><strong>99.3% &plusmn; 0.2%</strong></td><td>82.7% &plusmn; 23.1%</td><td><strong>50.0% &plusmn; 0.0%</strong></td><td>77.5% &plusmn; 13.5%</td><td>53.2% &plusmn; 24.0%</td><td>60.0% &plusmn; 29.2%</td></tr>
-                <tr><td><code>alibi_tx</code> (&ge; Spin(4))</td><td><strong>99.3% &plusmn; 0.9%</strong></td><td>87.7% &plusmn; 12.8%</td><td>34.4% &plusmn; 24.4%</td><td><strong>93.5% &plusmn; 3.6%</strong></td><td>3.2% &plusmn; 4.5%</td><td>22.5% &plusmn; 5.3%</td></tr>
-                <tr><td><code>abelian_so2_tx</code> (exact)</td><td>83.7% &plusmn; 8.6%</td><td>90.2% &plusmn; 13.8%</td><td>16.7% &plusmn; 23.6%</td><td>76.5% &plusmn; 15.1%</td><td>42.0% &plusmn; 14.1%</td><td>44.2% &plusmn; 8.3%</td></tr>
-                <tr class="highlight"><td><code>spin4_tx</code> (non-comm.)</td><td>81.3% &plusmn; 5.4%</td><td><strong>99.2% &plusmn; 0.9%</strong></td><td>5.7% &plusmn; 8.0%</td><td>64.0% &plusmn; 25.8%</td><td><strong>63.2% &plusmn; 32.0%</strong></td><td><strong>67.8% &plusmn; 29.6%</strong></td></tr>
-                <tr><td><code>spin4_taha_curv</code> (&lambda;<sub>c</sub>=0.02)</td><td>82.2% &plusmn; 16.0%</td><td>95.1% &plusmn; 6.9%</td><td>14.6% &plusmn; 17.4%</td><td>82.7% &plusmn; 22.1%</td><td>37.2% &plusmn; 19.3%</td><td>49.3% &plusmn; 25.0%</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note"><strong>Honest tradeoffs:</strong> Fixed monotone biases (<code>RoPE</code>/<code>ALiBi</code>) win flat 3-attractor agreement (<code>99.3%</code>), and <code>ALiBi</code> leads depth-2 nesting (<code>93.5%</code>) while collapsing on unseen clause reordering (<code>3.2% / 22.5%</code>). Non-commutative <code>Spin(4)</code> leads deep negation scope (<code>99.2%</code>) and both unseen clause-reordering splits (<code>63.2% / 67.8%</code>). 124M <code>std=0.02</code> step-0 init verified across all 5 models (<code>10.75&ndash;10.85</code> vs <code>ln(50257)=10.8249</code>, zero FP16/FP32 overflow). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/linguistic_suite_benchmarks.json"><code>linguistic_suite_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-
-        <details class="tech-drawer" open>
-          <summary>Benchmark W3 &amp; GPU (v0.4.0) &mdash; Live 124M NVIDIA Tesla T4 WikiText-2 Convergence (5 Models) &amp; Fused Triton Parity</summary>
-          <div class="drawer-body">
-            <table>
-              <thead>
-                <tr><th>124M Model (Tesla T4, B=8, T=256, 819.2k WikiText-2 BPE Tokens)</th><th>Step 0 PPL</th><th>Step 200</th><th>Step 300</th><th>Step 400 PPL (CE)</th><th>Throughput / Peak VRAM</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>alibi_tx</code> (123.62M, ALiBi)</td><td>58,402.9</td><td><strong>652.23</strong></td><td><strong>541.55</strong></td><td><strong>500.83 (6.2163)</strong></td><td>2,634.5 tok/s (1.01&times;) / 3,913.3 MB</td></tr>
-                <tr><td><code>abelian_so2_tx</code> (124.00M, commutative)</td><td>58,222.3</td><td>721.68</td><td>605.67</td><td>553.19 (6.3157)</td><td>1,773.8 tok/s (1.51&times;) / 4,461.8 MB</td></tr>
-                <tr><td><code>rope_tx</code> (123.62M, standard RoPE)</td><td>57,995.3</td><td>742.60</td><td>614.67</td><td>557.90 (6.3242)</td><td><strong>2,672.1 tok/s (1.00&times;)</strong> / <strong>3,912.5 MB</strong></td></tr>
-                <tr class="highlight"><td><strong><code>spin4_taha_curv</code> (124.00M, Spin(4)+Taha)</strong></td><td>58,222.3</td><td>723.92</td><td>609.90</td><td><strong>560.91 (6.3296)</strong></td><td>1,699.5 tok/s (1.57&times;) / 4,859.7 MB</td></tr>
-                <tr><td><code>spin4_tx</code> (124.00M, unregularized Spin(4))</td><td>58,222.3</td><td>754.78</td><td>633.03</td><td>574.75 (6.3539)</td><td>1,768.0 tok/s (1.51&times;) / 4,460.9 MB</td></tr>
-              </tbody>
-            </table>
-            <p class="meta-note"><strong>Verified Triton &amp; Warm-Start Invariants:</strong> Live Tesla T4 Triton FP32 parity: <code>1.76e-06</code> (fwd Q) / <code>1.72e-05</code> (bwd gen) / <code>1.67e-06</code> (bwd Q), <code>7.16&times;</code> slower in isolated single-layer timing (<code>17.43 ms</code> vs <code>2.44 ms</code> RoPE); exact FP64 Lie-adjoint backward parity: <code>1.24e-14</code> (<code>gen</code>) / <code>8.88e-16</code> (<code>Q,K</code>); GPT-2 768d warm-start fidelity: <code>3.33e-16</code>. <strong>Honest 124M paired costs:</strong> <code>rope_tx</code> <code>557.90</code> PPL at <code>2,672.1 tok/s</code> (<code>1.00&times;</code>, <code>3,912.5 MiB</code>); unregularized <code>spin4_tx</code> <code>574.75</code> PPL at <code>1,768.0 tok/s</code> (<code>1.51&times;</code> slower / <code>&minus;33.8%</code>, <code>4,460.9 MiB</code> / <code>+14.0%</code>); and <code>spin4_taha_curv</code> <code>560.91</code> PPL at <code>1,699.5 tok/s</code> (<code>1.57&times;</code> slower / <code>&minus;36.4%</code>, <code>4,859.7 MiB</code> / <code>+24.2%</code> under the v0.4.0 separate curvature pass, now fused <code>1.22&times;</code> faster in v0.6.0). Raw JSON: <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/benchmarks/results/gpu_124m_benchmarks.json"><code>gpu_124m_benchmarks.json</code></a>.</p>
-          </div>
-        </details>
-        <!-- BENCHMARK_DRAWERS_END -->
       </div>
     </section>
 
-    <!-- ENTERPRISE LICENSING (CONTACT US — NO SELF-SERVE CHECKOUT) -->
-    <!-- PROPOSED ARCHITECTURE & ROADMAP (FUTURE DIRECTION) -->
-    <section class="band alt" id="roadmap">
+    <section id="quickstart">
       <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">Proposed Future Direction &middot; Not Yet Validated</div>
-          <h2>Proposed Closed-Loop Architecture &amp; Four-Stage Learning Roadmap</h2>
-          <p class="lead">
-            <strong>Scope:</strong> these two figures are design proposals, not results. The only confirmed findings are the v0.8.3 results above (Dyck-3 geometry advantage at small scale; inner LQR&ndash;OBLTR control layer rejected).
-            The proposal keeps lightweight SO(4) transport (optionally with a 1-pole decay) in the fast inner loop and moves verification and memory governance to an outer supervisor. Every stage is gated by go/no-go tests against bulk training, Branch-Train-Merge, LoRA and RAG before any large-scale compute.
-          </p>
-        </div>
-        <figure style="margin:0 0 28px;">
-          <a href="assets/fig6_closed_loop_and_research_map.png"><img src="assets/fig6_closed_loop_and_research_map.png" alt="Proposed two-timescale closed-loop LLM architecture compared with today's open-loop production models and current research directions (future direction, not yet validated)" style="width:100%;height:auto;border:1px solid #D0D5DD;border-radius:6px;background:#FFFFFF;" loading="lazy"/></a>
-          <figcaption class="lead" style="font-size:0.92rem;margin-top:8px;"><strong>Figure 1 &mdash; Proposed architectural positioning (not yet validated at LM scale).</strong> Open-loop production LLMs today (grey), active research directions (amber), and the proposed two-timescale closed-loop stack (blue). <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/paper/fig6_closed_loop_and_research_map.pdf">Vector PDF</a></figcaption>
-        </figure>
-        <figure style="margin:0;">
-          <a href="assets/fig7_staged_learning_roadmap.png"><img src="assets/fig7_staged_learning_roadmap.png" alt="Proposed runtime architecture and gated four-stage continual-learning roadmap (future direction, not yet validated)" style="width:100%;height:auto;border:1px solid #D0D5DD;border-radius:6px;background:#FFFFFF;" loading="lazy"/></a>
-          <figcaption class="lead" style="font-size:0.92rem;margin-top:8px;"><strong>Figure 2 &mdash; Proposed runtime architecture and gated four-stage learning roadmap (not yet validated at LM scale).</strong> Stage 1 orthogonal domain partitioning, Stage 2 locked domain learners, Stage 3 recursive subdomain branching, Stage 4 passive cross-domain assembly, each behind an explicit go/no-go gate. <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/paper/fig7_staged_learning_roadmap.pdf">Vector PDF</a></figcaption>
-        </figure>
-      </div>
-    </section>
+        <h2>Quickstart</h2>
+        <p class="sub">Install locally and drop <code>FoX-Spin(4)</code> or the standalone Triton FlashAttention-2 forget-gate kernel into any PyTorch model.</p>
+<pre><code>pip install -e .
 
-    <section class="band" id="licensing">
-      <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">Permissive Apache-2.0 Open Source</div>
-          <h2>Open-Source Attention Architecture &middot; Enterprise R&amp;D Collaboration</h2>
-          <p class="lead">
-            <code>spin4TransportLLM</code> is open-source under <strong>Apache License 2.0</strong> for unconstrained research, pretraining, and commercial deployment. Contact AReCoS LLC directly for private GPU evaluation pilots, custom Triton/CUDA kernel engineering, or our companion licensed verification suite.
-          </p>
-        </div>
+# Drop-in FoX-Spin(4) attention layer (PyTorch + Pure-Triton FA2)
+from spin4_transport import Spin4FrameTransportAttention
 
-        <div class="pricing-3">
-          <div class="tier">
-            <div>
-              <h3>Open-Source &amp; Commercial Use</h3>
-              <div class="price">Free (Apache-2.0)</div>
-              <div class="tier-sub">Apache License 2.0 &middot; Permissive commercial &amp; academic rights</div>
-              <ul>
-                <li>Complete PyTorch &amp; NumPy <code>spin4_transport</code> SDK</li>
-                <li>Free 7-tool MCP workbench (Claude, Gemini, Code)</li>
-                <li>Sample HVAC JSON rule pack + Free Colab GPU notebooks</li>
-                <li>Full reproducible CPU/GPU benchmark suite &amp; <a href="paper/Spin4ControlLLM_ArXiv_2026.pdf">current paper PDF</a></li>
-              </ul>
-            </div>
-            <a class="btn btn-outline" style="width:100%;" href="https://github.com/AReCoS-LLC/spin4TransportLLM">Clone on GitHub</a>
-          </div>
-
-          <div class="tier">
-            <div>
-              <span class="tier-badge" style="background:#CCFBF1;color:#0F766E;">Companion Product &middot; Licensed</span>
-              <h3>Orthog-PhysGuard &amp; Memory Governor</h3>
-              <div class="price">Companion Suite</div>
-              <div class="tier-sub">Deterministic engineering verification &amp; closed-loop governance</div>
-              <ul>
-                <li>7D SI physical law &amp; Cl(N,0) unit verification MCP</li>
-                <li>Gain-scheduled Kalman slow memory governor</li>
-                <li>Hosted separately in <code>orthogAndphysGuardLLM</code></li>
-                <li>HF / ONNX / vLLM integration &amp; SLA support</li>
-              </ul>
-            </div>
-            <a class="btn btn-primary" style="width:100%;" href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Explore Orthog-PhysGuard</a>
-          </div>
-
-          <div class="tier featured">
-            <div>
-              <span class="tier-badge">Path B &middot; Model-Training Teams</span>
-              <h3>Custom GPU Pilots &amp; Kernels</h3>
-              <div class="price">Contact Us</div>
-              <div class="tier-sub">Joint GPU evaluation pilots &amp; fused Triton/CUDA engineering</div>
-              <ul>
-                <li>Mutual NDA &amp; RoPE warm-start wiring (Megatron / HF)</li>
-                <li>Joint GPU scaling study (RoPE vs PaTH vs Spin(4))</li>
-                <li>Custom fused FlashAttention + Triton/CUDA kernels</li>
-                <li>Dedicated architectural R&amp;D with AReCoS LLC</li>
-              </ul>
-            </div>
-            <a class="btn btn-teal" style="width:100%;" href="mailto:info@arecos.net?subject=Spin4TransportLLM%20Path%20B%20Architectural%20Pilot">Contact info@arecos.net</a>
-          </div>
-        </div>
-
-        <div class="oss-strip">
-          Looking for deterministic engineering &amp; 7D SI physical verification around existing LLMs?
-          Explore our companion product: <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/"><strong>Orthog-PhysGuard (orthogAndphysGuardLLM)</strong></a>.
-        </div>
+attn = Spin4FrameTransportAttention(
+    d_model=512, n_heads=8, causal=True,
+    bivector_rank=64, boundary_gate=True,
+    interaction_picture=True, zero_carrier_structural=True,
+    map_type="exp", gen_conv_kernel_size=4,
+    use_forget_gate=True, forget_gate_bias=-4.0,
+).cuda()
+y = attn(x)</code></pre>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap">
-      &copy; 2026 Ahmed Hussein &middot;
-      <strong>License: Apache-2.0</strong> &middot;
-      <a href="https://doi.org/10.5281/zenodo.25667835">Concept DOI 10.5281/zenodo.25667835</a> (<a href="https://doi.org/10.5281/zenodo.25703677">v0.8.3: 10.5281/zenodo.25703677</a>) &middot;
-      <a href="https://arecos.net">AReCoS LLC</a> &middot;
-      <a href="mailto:info@arecos.net">info@arecos.net</a> &middot;
-      <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/LICENSE">Apache-2.0 License</a> &middot;
-      <a href="https://arecos-llc.github.io/orthogAndphysGuardLLM/">Orthog-PhysGuard</a>
+      <p><strong>FoX-Spin(4) (<code>spin4TransportLLM</code>)</strong> &middot; Licensed under <a href="https://github.com/AReCoS-LLC/spin4TransportLLM/blob/main/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a> &middot; Author: Ahmed Hussein.</p>
     </div>
   </footer>
-
-  <script>
-    // =========================================================================
-    // 1. EXACT SPIN(4) PAIRED UNIT-QUATERNION ALGEBRA ENGINE (REAL CLIENT-SIDE MATH)
-    // =========================================================================
-    function quatMul(a, b) {
-      return [
-        a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
-        a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
-        a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
-        a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0]
-      ];
-    }
-    function quatConj(q) { return [q[0], -q[1], -q[2], -q[3]]; }
-    function quatNorm(q) { return Math.hypot(q[0], q[1], q[2], q[3]); }
-    function cayleyUnitQuat(u) {
-      const inv = 1.0 / Math.sqrt(1.0 + u[0]*u[0] + u[1]*u[1] + u[2]*u[2]);
-      return [inv, u[0]*inv, u[1]*inv, u[2]*inv];
-    }
-    function spin4Apply(qL, qR, v) { return quatMul(quatMul(qL, v), quatConj(qR)); }
-    function dot4(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]; }
-    function spin4ToMatrix(qL, qR) {
-      const cols = [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]].map(e => spin4Apply(qL, qR, e));
-      return [0,1,2,3].map(r => [0,1,2,3].map(c => cols[c][r]));
-    }
-    function matOrthErr(M) {
-      let s = 0;
-      for (let i = 0; i < 4; i++) {
-        for (let j = 0; j < 4; j++) {
-          let v = 0;
-          for (let k = 0; k < 4; k++) v += M[k][i] * M[k][j];
-          const d = v - (i === j ? 1 : 0);
-          s += d * d;
-        }
-      }
-      return Math.sqrt(s);
-    }
-    function matCommNorm(A, B) {
-      let s = 0;
-      for (let i = 0; i < 4; i++) {
-        for (let j = 0; j < 4; j++) {
-          let ab = 0, ba = 0;
-          for (let k = 0; k < 4; k++) { ab += A[i][k]*B[k][j]; ba += B[i][k]*A[k][j]; }
-          s += (ab - ba) * (ab - ba);
-        }
-      }
-      return Math.sqrt(s);
-    }
-
-    // =========================================================================
-    // 2. LIVE CLAUSE TRANSPORT STUDIO
-    // =========================================================================
-    const CLAUSE_PRESETS = {
-      comma_dist: {
-        tokens: ["John", ",", "who", "hates", "cake", "and", "tea", ",", "drinks", "the", "water"],
-        subj: 0, dist: 4, verb: 8, opens: [1], closes: [7]
-      },
-      subj_rel: {
-        tokens: ["The", "dog", "that", "chased", "the", "cat", "bit", "the", "boy"],
-        subj: 1, dist: 5, verb: 6, opens: [2], closes: [6]
-      },
-      depth2: {
-        tokens: ["The", "dog", "that", "the", "cat", "that", "the", "fox", "scared", "chased", "bit", "the", "boy"],
-        subj: 1, dist: 7, verb: 10, opens: [2, 5], closes: [9, 10]
-      },
-      fronted: {
-        tokens: ["After", "chasing", "the", "cat", ",", "the", "dog", "bit", "the", "boy"],
-        subj: 6, dist: 3, verb: 7, opens: [0], closes: [4]
-      }
-    };
-    let activeClauseKey = "comma_dist";
-
-    function loadClausePreset(key, btn) {
-      activeClauseKey = key;
-      document.querySelectorAll("#interactive .preset-btn").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
-      updateTransportStudio();
-    }
-
-    function computeClauseComparison(preset, omega, pushStrength, applyPop) {
-      const T = preset.tokens.length;
-      const openSet = new Set(preset.opens);
-      const closeSet = new Set(preset.closes);
-      const uStepL = [Math.tan(omega * 0.5), 0, 0];
-      const uStepR = [0, 0, 0];
-      const uOpenL = [0, pushStrength, 0];
-      const uOpenR = [0, 0, pushStrength];
-
-      const UL = [], UR = [];
-      let curL = [1, 0, 0, 0], curR = [1, 0, 0, 0];
-      let depth = 0;
-
-      for (let t = 0; t < T; t++) {
-        let qL = [1, 0, 0, 0], qR = [1, 0, 0, 0];
-        if (openSet.has(t)) {
-          depth++;
-          qL = cayleyUnitQuat(uOpenL);
-          qR = cayleyUnitQuat(uOpenR);
-        } else if (closeSet.has(t)) {
-          if (depth > 0) depth--;
-          if (applyPop) {
-            qL = cayleyUnitQuat([-uOpenL[0], -uOpenL[1], -uOpenL[2]]);
-            qR = cayleyUnitQuat([-uOpenR[0], -uOpenR[1], -uOpenR[2]]);
-          } else {
-            qL = cayleyUnitQuat(uStepL);
-            qR = cayleyUnitQuat(uStepR);
-          }
-        } else if (depth === 0) {
-          qL = cayleyUnitQuat(uStepL);
-          qR = cayleyUnitQuat(uStepR);
-        }
-        curL = quatMul(curL, qL);
-        curR = quatMul(curR, qR);
-        UL.push(curL);
-        UR.push(curR);
-      }
-
-      const e0 = [1, 0, 0, 0];
-      const frames = UL.map((l, i) => spin4Apply(l, UR[i], e0));
-      const vVerb = frames[preset.verb];
-
-      const ropeScores = preset.tokens.map((_, i) => Math.cos(omega * (preset.verb - i)));
-      const spin4Scores = frames.map(f => dot4(f, vVerb));
-      const cancelCheck = quatMul(cayleyUnitQuat(uOpenL), cayleyUnitQuat([-uOpenL[0], -uOpenL[1], -uOpenL[2]]));
-      const cancelErr = Math.hypot(cancelCheck[0] - 1, cancelCheck[1], cancelCheck[2], cancelCheck[3]);
-
-      return {
-        ropeSubj: ropeScores[preset.subj],
-        ropeDist: ropeScores[preset.dist],
-        spin4Subj: spin4Scores[preset.subj],
-        spin4Dist: spin4Scores[preset.dist],
-        ropeScores,
-        spin4Scores,
-        cancelErr
-      };
-    }
-
-    function renderBar(label, val, color) {
-      const pct = Math.max(0, Math.min(100, Math.abs(val) * 100));
-      return `<div class="bar-row">
-        <span class="bar-lbl">${label}</span>
-        <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%; background:${color};"></div></div>
-        <span class="bar-val">${val.toFixed(3)}</span>
-      </div>`;
-    }
-
-    function updateTransportStudio() {
-      const preset = CLAUSE_PRESETS[activeClauseKey];
-      const omega = parseFloat(document.getElementById("omegaSlider").value);
-      const push = parseFloat(document.getElementById("pushSlider").value);
-      const applyPop = document.getElementById("popToggle").checked;
-      document.getElementById("omegaVal").textContent = omega.toFixed(2);
-      document.getElementById("pushVal").textContent = push.toFixed(2);
-
-      // Token chips
-      const openSet = new Set(preset.opens), closeSet = new Set(preset.closes);
-      document.getElementById("clauseTokens").innerHTML = preset.tokens.map((tok, i) => {
-        let cls = "tok-chip";
-        let tag = "";
-        if (i === preset.subj) { cls += " subj"; tag = " [SUBJ]"; }
-        else if (i === preset.verb) { cls += " verb"; tag = " [VERB]"; }
-        else if (i === preset.dist) { cls += " dist"; tag = " [DISTRACTOR]"; }
-        else if (openSet.has(i)) { cls += " clause"; tag = " [PUSH]"; }
-        else if (closeSet.has(i)) { cls += " clause"; tag = " [POP]"; }
-        return `<span class="${cls}">${tok}${tag}</span>`;
-      }).join("");
-
-      const res = computeClauseComparison(preset, omega, push, applyPop);
-      const ropeWins = Math.abs(res.ropeSubj) > Math.abs(res.ropeDist);
-      const s4Wins = Math.abs(res.spin4Subj) > Math.abs(res.spin4Dist);
-
-      const rb = document.getElementById("ropeBadge");
-      rb.className = "status-badge " + (ropeWins ? "warn" : "err");
-      rb.textContent = ropeWins ? "LINEAR DRIFT REDUCES MARGIN" : "DISTRACTOR STRONGER THAN SUBJECT";
-      document.getElementById("ropeBars").innerHTML =
-        renderBar("Subj→Verb", res.ropeSubj, "#1F4E9E") +
-        renderBar("Dist→Verb", res.ropeDist, "#B42318");
-      document.getElementById("ropeNote").textContent =
-        `Abelian SO(2) rotates strictly by linear token gap: Δ(Subj,Verb)=${Math.abs(preset.verb - preset.subj)}, Δ(Dist,Verb)=${Math.abs(preset.verb - preset.dist)}.`;
-
-      const sb = document.getElementById("spin4Badge");
-      sb.className = "status-badge " + (s4Wins ? "ok" : "warn");
-      sb.textContent = s4Wins ? "SUBJECT ALIGNED · DISTRACTOR ISOLATED" : "POP DISABLED — OUTER FRAME UNRESTORED";
-      document.getElementById("spin4Bars").innerHTML =
-        renderBar("Subj→Verb", res.spin4Subj, "#0F766E") +
-        renderBar("Dist→Verb", res.spin4Dist, "#B42318");
-      document.getElementById("spin4Note").textContent =
-        `Exact open/close cancellation residual ||q(+u)q(−u) − 1|| = ${res.cancelErr.toExponential(2)} · Separation margin = ${(Math.abs(res.spin4Subj) - Math.abs(res.spin4Dist)).toFixed(3)}.`;
-    }
-
-    // =========================================================================
-    // 3. LIVE MATH LAB & OVERHEAD CALCULATOR
-    // =========================================================================
-    function updateMathLab() {
-      const uL2 = parseFloat(document.getElementById("uL2").value);
-      const uR3 = parseFloat(document.getElementById("uR3").value);
-      document.getElementById("uL2Val").textContent = uL2.toFixed(2);
-      document.getElementById("uR3Val").textContent = uR3.toFixed(2);
-
-      const qL1 = cayleyUnitQuat([0.35, uL2, -0.2]);
-      const qR1 = cayleyUnitQuat([-0.15, 0.25, uR3]);
-      const qL2 = cayleyUnitQuat([-0.25, 0.5, 0.4]);
-      const qR2 = cayleyUnitQuat([0.3, -0.4, 0.2]);
-      const R1 = spin4ToMatrix(qL1, qR1);
-      const R2 = spin4ToMatrix(qL2, qR2);
-
-      const orthErr = matOrthErr(R1);
-      const comm = matCommNorm(R1, R2);
-      const cancel = quatMul(qL1, cayleyUnitQuat([-0.35, -uL2, 0.2]));
-      const cancelErr = Math.hypot(cancel[0] - 1, cancel[1], cancel[2], cancel[3]);
-      const normErr = Math.abs(quatNorm(qL1) - 1.0) + Math.abs(quatNorm(qR1) - 1.0);
-
-      document.getElementById("mathLabMetrics").innerHTML = `
-        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem;">${orthErr.toExponential(1)}</div><div class="metric-title">||RᵀR − I₄||_F</div></div>
-        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem; color:var(--teal);">${cancelErr.toExponential(1)}</div><div class="metric-title">q(u)q(−u) Err</div></div>
-        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem;">${comm.toFixed(3)}</div><div class="metric-title">||R₁R₂ − R₂R₁||_F</div></div>
-        <div class="tool-card"><div class="metric-val" style="font-size:1.3rem; color:var(--teal);">${normErr.toExponential(1)}</div><div class="metric-title">Unit S³ Norm Err</div></div>
-      `;
-    }
-
-    const ARCHS = {
-      gpt2_124m:   { L: 12, d: 768,  H: 12, ff: 3072,  V: 50257,  r: 16 },
-      llama_1b:    { L: 16, d: 2048, H: 32, ff: 8192,  V: 128256, r: 24 },
-      llama_8b:    { L: 32, d: 4096, H: 32, ff: 14336, V: 128256, r: 32 },
-      frontier_70b:{ L: 80, d: 8192, H: 64, ff: 28672, V: 128256, r: 32 }
-    };
-    function updateOverheadCalc() {
-      const a = ARCHS[document.getElementById("archPreset").value];
-      const baseLayer = 4 * a.d * a.d + 2 * a.d * a.ff + a.ff + 5 * a.d;
-      const baseTotal = a.V * a.d + a.L * baseLayer + 2 * a.d;
-      const nGen = (a.d / 4) * 6;
-      const extraLayer = a.d * a.r + a.r * nGen + nGen;
-      const extraTotal = a.L * extraLayer;
-      const pct = 100.0 * extraTotal / baseTotal;
-      document.getElementById("overheadReadout").innerHTML = `
-        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem; color:var(--teal);">+${pct.toFixed(2)}%</div><div class="metric-title">Total Param Overhead</div></div>
-        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem;">${(extraTotal/1e6).toFixed(2)}M</div><div class="metric-title">Extra Spin(4) Params</div></div>
-        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem;">${(baseTotal/1e9 >= 1 ? (baseTotal/1e9).toFixed(2)+"B" : (baseTotal/1e6).toFixed(1)+"M")}</div><div class="metric-title">Baseline RoPE Size</div></div>
-        <div class="tool-card"><div class="metric-val" style="font-size:1.35rem; color:var(--teal);">0%</div><div class="metric-title">FFN Shrinkage Needed</div></div>
-      `;
-    }
-
-    // =========================================================================
-    // 4. FREE MCP PLUGIN TABS
-    // =========================================================================
-    const PLUGIN_SNIPPETS = {
-      claude_code: `# 1. Install package (Python 3.9+, PyTorch)
-pip install git+https://github.com/AReCoS-LLC/spin4TransportLLM.git
-
-# 2. Register free Spin(4) MCP plugin in Claude Code
-claude mcp add spin4-transport-llm -- python -m spin4_transport mcp`,
-      claude_desktop: `// Add to claude_desktop_config.json (after pip install)
-{
-  "mcpServers": {
-    "spin4-transport-llm": {
-      "command": "python",
-      "args": ["-m", "spin4_transport", "mcp"]
-    }
-  }
-}`,
-      gemini: `// Add to ~/.gemini/settings.json or Antigravity MCP config
-// Optional: copy plugin/skills/spin4-attention/SKILL.md into your skills folder
-{
-  "mcpServers": {
-    "spin4-transport-llm": {
-      "command": "python",
-      "args": ["-m", "spin4_transport", "mcp"]
-    }
-  }
-}`,
-      vscode: `// Add to .vscode/mcp.json (VS Code) or .cursor/mcp.json (Cursor)
-{
-  "servers": {
-    "spin4-transport-llm": {
-      "type": "stdio",
-      "command": "python",
-      "args": ["-m", "spin4_transport", "mcp"]
-    }
-  }
-}`
-    };
-    let activePluginTab = "claude_code";
-    function showPluginTab(key, btn) {
-      activePluginTab = key;
-      document.querySelectorAll("#plugin .preset-btn").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
-      document.getElementById("pluginSnippet").textContent = PLUGIN_SNIPPETS[key];
-    }
-    function copyPluginSnippet() {
-      navigator.clipboard?.writeText(PLUGIN_SNIPPETS[activePluginTab]);
-    }
-
-    // =========================================================================
-    // 5. CLIFFORD Cl(N,0) SENTENCE REORGANIZER (CLIENT-SIDE DEMO)
-    // =========================================================================
-    const REORG_LEX = {
-      john:["Person"], mary:["Person"], ali:["Person"], sara:["Person"], omar:["Person"], elena:["Person"],
-      they:["Person"], dog:["Person"], cat:["Person"], boy:["Person"], girl:["Person"], chef:["Person"],
-      cook:["Person","FoodVerb"],
-      pump:["Device","TransferVerb"], compressor:["Device"], fan:["Device"], valve:["Device"], motor:["Device"], heater:["Device"], chiller:["Device"],
-      tank:["Container"], pipe:["Container"], condenser:["Container"], evaporator:["Container"], boiler:["Container"], reservoir:["Container"], system:["Container"],
-      drinks:["LiquidVerb","Liquid"], pours:["LiquidVerb"], eats:["FoodVerb"], bakes:["FoodVerb"],
-      reads:["ReadVerb"], writes:["ReadVerb"], water:["Liquid","PlantVerb","Fluid"], tree:["Botany"], flower:["Botany"],
-      chased:["ActionVerb"], bit:["ActionVerb"], saw:["ActionVerb"], helped:["ActionVerb"],
-      sends:["TransferVerb"], pumps:["TransferVerb"], moves:["TransferVerb"], transfers:["TransferVerb"], feeds:["TransferVerb"], delivers:["TransferVerb"],
-      heats:["ThermalVerb"], cools:["ThermalVerb"],
-      wakes:["IntransVerb"], wake:["IntransVerb"], woke:["IntransVerb"], gets:["IntransVerb"], sits:["IntransVerb"],
-      stands:["IntransVerb"], walks:["IntransVerb"], runs:["IntransVerb"], goes:["IntransVerb"], comes:["IntransVerb"],
-      arrives:["IntransVerb"], arrive:["IntransVerb"], sleeps:["IntransVerb"], sleep:["IntransVerb"], slept:["IntransVerb"],
-      works:["IntransVerb"], work:["IntransVerb"], plays:["IntransVerb"], play:["IntransVerb"], lives:["IntransVerb"], live:["IntransVerb"],
-      send:["TransferVerb"], move:["TransferVerb"], heat:["ThermalVerb"], cool:["ThermalVerb"], drink:["LiquidVerb"], eat:["FoodVerb"], read:["ReadVerb"], write:["ReadVerb"],
-      morning:["Noun"], evening:["Noun"], night:["Noun"], afternoon:["Noun"], park:["Noun"], house:["Noun"], home:["Noun"],
-      office:["Noun"], school:["Noun"], kitchen:["Noun"], city:["Noun"], room:["Container","Noun"],
-      refrigerant:["Fluid"], air:["Fluid"], steam:["Fluid"], oil:["Fluid"], fluid:["Fluid"], coolant:["Fluid"],
-      tea:["Liquid"], juice:["Liquid"], bread:["Food"], cake:["Food"], book:["Text","TravelVerb"], letter:["Text"],
-      flight:["Travel"], hotel:["Travel"],
-      to:["Prep"], into:["Prep"], from:["Prep"], through:["Prep"], in:["Prep","Particle"], on:["Prep","Particle"],
-      at:["Prep"], with:["Prep"], by:["Prep"], after:["Prep"], before:["Prep"], for:["Prep"],
-      up:["Particle"], down:["Particle"], out:["Particle"], off:["Particle"], away:["Particle"], back:["Particle"],
-      the:["Det"], a:["Det"], an:["Det"], this:["Det"], that:["Det"], my:["Det"], her:["Det"], his:["Det"],
-      not:["Neg"], never:["NegAdv"], no:["NegDet"], does:["Aux"], do:["Aux"], did:["Aux"],
-      quickly:["Adv"], quietly:["Adv"], slowly:["Adv"], early:["Adv"], late:["Adv"],
-      cold:["Adj"], fresh:["Adj"], hot:["Adj"], old:["Adj"], warm:["Adj"], brick:["Inanimate"], rock:["Inanimate"]
-    };
-    const REORG_TMPLS = [
-      ["Person","ActionVerb","Person"], ["Person","IntransVerb","Particle"],
-      ["Det","Person","ActionVerb","Det","Person"],
-      ["Person","LiquidVerb","Det","Liquid"], ["Person","FoodVerb","Det","Food"],
-      ["Person","ReadVerb","Det","Text"], ["Person","PlantVerb","Det","Botany"], ["Person","TravelVerb","Det","Travel"],
-      ["Det","Device","ThermalVerb","Fluid"], ["Det","Device","TransferVerb","Fluid"],
-      ["Det","Device","ThermalVerb","Det","Fluid"], ["Det","Device","TransferVerb","Det","Fluid"],
-      ["Person","IntransVerb","Prep","Det","Noun"], ["Person","IntransVerb","Prep","Det","Container"],
-      ["Person","Adv","LiquidVerb","Det","Liquid"], ["Person","Adv","FoodVerb","Det","Food"],
-      ["Person","LiquidVerb","Det","Adj","Liquid"], ["Person","FoodVerb","Det","Adj","Food"],
-      ["Person","IntransVerb","Particle","Prep","Det","Noun"], ["Person","IntransVerb","Particle","Prep","Det","Container"],
-      ["Person","Adv","IntransVerb","Prep","Det","Noun"], ["Person","IntransVerb","Adv","Prep","Det","Noun"],
-      ["Det","Person","LiquidVerb","Det","Adj","Liquid"], ["Det","Person","FoodVerb","Det","Adj","Food"], ["Det","Person","ReadVerb","Det","Adj","Text"],
-      ["Person","Adv","LiquidVerb","Det","Adj","Liquid"], ["Person","Adv","FoodVerb","Det","Adj","Food"],
-      ["Det","Device","TransferVerb","Fluid","Prep","Det","Container"],
-      ["Det","Device","TransferVerb","Liquid","Prep","Det","Container"],
-      ["Person","IntransVerb","Particle","Adv","Prep","Det","Noun"],
-      ["Det","Device","TransferVerb","Det","Fluid","Prep","Det","Container"],
-      ["Det","Device","TransferVerb","Adj","Fluid","Prep","Det","Container"],
-      ["NegDet","Person","ActionVerb","Person"],
-      ["Person","ActionVerb","NegDet","Person"],
-      ["Person","LiquidVerb","NegDet","Liquid"],
-      ["Person","FoodVerb","NegDet","Food"],
-      ["Person","ReadVerb","NegDet","Text"],
-      ["Det","Device","ThermalVerb","NegDet","Fluid"],
-      ["Det","Device","TransferVerb","NegDet","Fluid"],
-      ["NegDet","Device","TransferVerb","Fluid","Prep","Det","Container"],
-      ["Det","Device","TransferVerb","NegDet","Fluid","Prep","Det","Container"],
-      ["NegDet","Device","TransferVerb","Det","Fluid","Prep","Det","Container"],
-      ["Person","NegAdv","LiquidVerb","Det","Liquid"],
-      ["Person","NegAdv","FoodVerb","Det","Food"],
-      ["Person","NegAdv","ReadVerb","Det","Text"],
-      ["Person","NegAdv","IntransVerb","Prep","Det","Noun"],
-      ["Det","Device","NegAdv","ThermalVerb","Det","Fluid"],
-      ["Det","Device","NegAdv","TransferVerb","Fluid","Prep","Det","Container"],
-      ["Person","Aux","Neg","LiquidVerb","Det","Liquid"],
-      ["Person","Aux","Neg","FoodVerb","Det","Food"],
-      ["Person","Aux","Neg","ReadVerb","Det","Text"],
-      ["Person","Aux","Neg","IntransVerb","Prep","Det","Noun"],
-      ["Det","Device","Aux","Neg","ThermalVerb","Fluid"],
-      ["Det","Device","Aux","Neg","ThermalVerb","Det","Fluid"],
-      ["Det","Device","Aux","Neg","TransferVerb","Fluid","Prep","Det","Container"],
-      ["Det","Device","Aux","Neg","TransferVerb","Det","Fluid","Prep","Det","Container"]
-    ];
-    function kendallSwaps(perm) {
-      let inv = 0;
-      for (let i = 0; i < perm.length; i++) for (let j = i + 1; j < perm.length; j++) if (perm[i] > perm[j]) inv++;
-      return inv;
-    }
-    function cleanTok(t) { return t.replace(/^[.,!?;:"'()\[\]{}]+|[.,!?;:"'()\[\]{}]+$/g, ""); }
-    function tokenRolesJS(raw) {
-      const low = raw.toLowerCase();
-      if (REORG_LEX[low]) return REORG_LEX[low];
-      if (!/^[A-Za-z]{2,}$/.test(raw) || !/[aeiouy]/.test(low)) return [];
-      if (/^[A-Z][a-z]+$/.test(raw)) return ["Person"];
-      if (low.endsWith("ly") && low.length >= 4) return ["Adv"];
-      if ((low.endsWith("ed") || low.endsWith("es")) && low.length >= 4) return ["IntransVerb", "ActionVerb"];
-      return [];
-    }
-    const VERB_BASE_TO_3SG_JS = {
-      sleep:"sleeps", wake:"wakes", get:"gets", sit:"sits", stand:"stands", walk:"walks", run:"runs",
-      go:"goes", come:"comes", arrive:"arrives", work:"works", play:"plays", live:"lives",
-      drink:"drinks", eat:"eats", read:"reads", write:"writes", send:"sends", pump:"pumps", move:"moves",
-      transfer:"transfers", feed:"feeds", deliver:"delivers", supply:"supplies", heat:"heats", cool:"cools",
-      bake:"bakes", pour:"pours", sip:"sips", route:"routes"
-    };
-    const VERB_3SG_TO_BASE_JS = Object.fromEntries(Object.entries(VERB_BASE_TO_3SG_JS).map(([k, v]) => [v, k]));
-    const PLURAL_SUBJ_JS = new Set(["they", "we", "i", "you"]);
-    const NEGATION_TOKENS_JS = new Set(["not", "never", "no"]);
-    function negScopeSigJS(toksArr, tmpl) {
-      const sig = [];
-      for (let i = 0; i < tmpl.length; i++) {
-        const low = toksArr[i].toLowerCase();
-        if (NEGATION_TOKENS_JS.has(low) || tmpl[i] === "Neg" || tmpl[i] === "NegAdv" || tmpl[i] === "NegDet") {
-          sig.push(i + 1 < tmpl.length ? `${low}:${tmpl[i + 1]}:${toksArr[i + 1].toLowerCase()}` : `${low}:<EOS>:<EOS>`);
-        }
-      }
-      return sig.join("|");
-    }
-    function applyVerbAgreementRotorJS(toksArr, tmpl) {
-      const sPos = tmpl.findIndex(r => r === "Person" || r === "Device");
-      const auxPos = tmpl.findIndex(r => r === "Aux");
-      const vPos = tmpl.findIndex(r => r.endsWith("Verb"));
-      if (sPos < 0 || vPos < 0) return { toks: toksArr, repairs: [] };
-      const out = toksArr.slice();
-      const repairs = [];
-      const isPl = PLURAL_SUBJ_JS.has(out[sPos].toLowerCase());
-      const vLow = out[vPos].toLowerCase();
-      if (auxPos >= 0) {
-        const aTok = out[auxPos];
-        const aLow = aTok.toLowerCase();
-        if (aLow === "do" && !isPl) {
-          const fix = /^[A-Z]/.test(aTok) ? "Does" : "does";
-          repairs.push(`${aTok} -> ${fix} (3sg aux rotor)`);
-          out[auxPos] = fix;
-        } else if (aLow === "does" && isPl) {
-          const fix = /^[A-Z]/.test(aTok) ? "Do" : "do";
-          repairs.push(`${aTok} -> ${fix} (pl aux rotor)`);
-          out[auxPos] = fix;
-        }
-        if ((aLow === "do" || aLow === "does" || aLow === "did") && VERB_3SG_TO_BASE_JS[vLow]) {
-          const tgt = VERB_3SG_TO_BASE_JS[vLow];
-          const fix = /^[A-Z]/.test(out[vPos]) ? tgt[0].toUpperCase() + tgt.slice(1) : tgt;
-          repairs.push(`${out[vPos]} -> ${fix} (do-support base rotor)`);
-          out[vPos] = fix;
-        }
-        return { toks: out, repairs };
-      }
-      if (!isPl && VERB_BASE_TO_3SG_JS[vLow]) {
-        const tgt = VERB_BASE_TO_3SG_JS[vLow];
-        const fix = /^[A-Z]/.test(out[vPos]) ? tgt[0].toUpperCase() + tgt.slice(1) : tgt;
-        repairs.push(`${out[vPos]} -> ${fix} (3sg rotor)`);
-        out[vPos] = fix;
-      } else if (isPl && VERB_3SG_TO_BASE_JS[vLow]) {
-        const tgt = VERB_3SG_TO_BASE_JS[vLow];
-        const fix = /^[A-Z]/.test(out[vPos]) ? tgt[0].toUpperCase() + tgt.slice(1) : tgt;
-        repairs.push(`${out[vPos]} -> ${fix} (pl rotor)`);
-        out[vPos] = fix;
-      }
-      return { toks: out, repairs };
-    }
-    function cliffordReorganizeJS(sentence) {
-      const toks = String(sentence || "").trim().split(/\s+/).map(cleanTok).filter(Boolean);
-      const n = toks.length;
-      if (n === 0) return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT", unknown: [], repairs: [] };
-      const rsets = toks.map(t => tokenRolesJS(t));
-      const unknown = toks.filter((_, i) => rsets[i].length === 0);
-      if (unknown.length > 0) {
-        return { status: "UNKNOWN_VOCABULARY", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNKNOWN_VOCAB_PASS_TO_LLM", unknown, repairs: [] };
-      }
-      for (const tmpl of REORG_TMPLS) {
-        if (tmpl.length === n && tmpl.every((r, i) => rsets[i].includes(r))) {
-          const agr = applyVerbAgreementRotorJS(toks, tmpl);
-          if (agr.repairs.length === 0) {
-            return { status: "VALID_AS_IS", origScore: 1, canon: toks.join(" "), swaps: 0, flag: "PASS_VALID_STRUCTURE", unknown: [], repairs: [] };
-          }
-          return { status: "REORGANIZED_UNIQUE", origScore: 0, canon: agr.toks.join(" "), swaps: 0, flag: "FLAG_AGREEMENT_ROTOR_REPAIRED", unknown: [], repairs: agr.repairs };
-        }
-      }
-      const matching = REORG_TMPLS.filter(t => t.length === n);
-      if (matching.length === 0) {
-        return { status: "UNSUPPORTED_STRUCTURE", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM", unknown: [] };
-      }
-      const found = new Map();
-      for (const tmpl of matching) {
-        const compat = tmpl.map(r => toks.map((_, i) => i).filter(i => rsets[i].includes(r)));
-        if (compat.some(c => c.length === 0)) continue;
-        const used = new Array(n).fill(false), assign = new Array(n).fill(-1);
-        (function dfs(s) {
-          if (s === n) {
-            const cand = assign.map(i => toks[i]).join(" ");
-            const sw = kendallSwaps(assign);
-            if (!found.has(cand) || sw < found.get(cand).sw) found.set(cand, { sw, tmpl, toks: assign.map(i => toks[i]) });
-            return;
-          }
-          for (const idx of compat[s]) {
-            if (!used[idx]) { used[idx] = true; assign[s] = idx; dfs(s + 1); used[idx] = false; }
-          }
-        })(0);
-      }
-      if (found.size === 0) {
-        const hasInan = rsets.some(r => r.includes("Inanimate"));
-        const hasVerb = rsets.some(r => r.some(x => x.endsWith("Verb")));
-        if (hasInan || !hasVerb) {
-          return { status: "GARBAGE_REJECTED", origScore: 0, canon: null, swaps: null, flag: "FLAG_GARBAGE_SKIP_OR_REJECT", unknown: [] };
-        }
-        return { status: "UNSUPPORTED_STRUCTURE", origScore: 0, canon: null, swaps: null, flag: "FLAG_UNSUPPORTED_STRUCTURE_PASS_TO_LLM", unknown: [] };
-      }
-      const ranked = Array.from(found.entries()).sort((a, b) => a[1].sw - b[1].sw);
-      const minSw = ranked[0][1].sw;
-      const tied = ranked.filter(x => x[1].sw === minSw);
-      const entityRoles = new Set(["Person", "Device", "Container"]);
-      const entitySigs = new Set(ranked.map(([, info]) => info.tmpl.map((r, p) => entityRoles.has(r) ? `${p}:${info.toks[p].toLowerCase()}` : "").filter(Boolean).join("|")));
-      const hasRoleSwap = entitySigs.size > 1;
-      const negToks = toks.filter(t => NEGATION_TOKENS_JS.has(t.toLowerCase()));
-      const negSigs = negToks.length ? new Set(ranked.map(([, info]) => negScopeSigJS(info.toks, info.tmpl))) : new Set();
-      const hasNegAmbig = negSigs.size > 1;
-      if (tied.length === 1 && !hasRoleSwap && !hasNegAmbig) {
-        const agr = applyVerbAgreementRotorJS(tied[0][1].toks, tied[0][1].tmpl);
-        return {
-          status: "REORGANIZED_UNIQUE",
-          origScore: 0,
-          canon: agr.toks.join(" "),
-          swaps: minSw,
-          flag: agr.repairs.length ? "FLAG_REORGANIZED_AND_AGREEMENT_REPAIRED" : "FLAG_REORGANIZED_UNIQUE_RECOVERED",
-          unknown: [],
-          repairs: agr.repairs
-        };
-      }
-      const ambigList = (hasRoleSwap || hasNegAmbig) ? ranked : tied;
-      const flag = hasNegAmbig ? "FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM" : "FLAG_AMBIGUOUS_DISAMBIGUATE_WITH_LLM";
-      return { status: "AMBIGUOUS_CANDIDATES", origScore: 0, canon: ambigList.slice(0, 4).map(x => x[0]).join("  |  "), swaps: minSw, flag, unknown: [] };
-    }
-    function loadReorgPreset(txt, btn) {
-      document.querySelectorAll("#reorganizer .preset-btn").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
-      document.getElementById("reorgInput").value = txt;
-      runBrowserReorganizer();
-    }
-    function focusCustomReorg() {
-      const inp = document.getElementById("reorgInput");
-      document.querySelectorAll("#reorganizer .preset-btn").forEach(b => b.classList.remove("active"));
-      inp.value = "";
-      inp.focus();
-    }
-    function runBrowserReorganizer() {
-      const inp = document.getElementById("reorgInput").value;
-      const r = cliffordReorganizeJS(inp);
-      const ib = document.getElementById("reorgInBadge");
-      ib.className = "status-badge " + (r.origScore > 0 ? "ok" : (r.status === "UNKNOWN_VOCABULARY" || r.status === "UNSUPPORTED_STRUCTURE" ? "warn" : "err"));
-      ib.textContent = r.origScore > 0 ? "SCORE = +1.0 (VALID BLADE)" : "SCORE = 0.0 (NO DIRECT TEMPLATE MATCH)";
-      document.getElementById("reorgInDetail").textContent = `"${inp.trim()}"`;
-      const ob = document.getElementById("reorgOutBadge");
-      const cls = r.status === "GARBAGE_REJECTED" ? "err" : (r.status === "VALID_AS_IS" || r.status === "REORGANIZED_UNIQUE" ? "ok" : "warn");
-      ob.className = "status-badge " + cls;
-      ob.textContent = `${r.status} · ${r.flag}`;
-      if (r.status === "UNKNOWN_VOCABULARY") {
-        document.getElementById("reorgOutDetail").textContent = `Unknown tokens: [${r.unknown.join(", ")}]`;
-        document.getElementById("reorgOutNote").textContent = "Not rejected as garbage — pass to LLM or extend the domain lexicon via add_words().";
-      } else if (r.status === "UNSUPPORTED_STRUCTURE") {
-        document.getElementById("reorgOutDetail").textContent = "Sentence pattern outside active template set";
-        document.getElementById("reorgOutNote").textContent = "Not rejected as garbage — pass to LLM or register template via add_template().";
-      } else if (r.canon) {
-        document.getElementById("reorgOutDetail").textContent = `"${r.canon}"`;
-        document.getElementById("reorgOutNote").textContent = `Canonical Clifford score = +1.0 · Minimal Kendall-tau swaps = ${r.swaps}.`;
-      } else {
-        document.getElementById("reorgOutDetail").textContent = "No valid orthogonal blade exists in domain grammar";
-        document.getElementById("reorgOutNote").textContent = "Proven selectional/structural violation — safe to skip during training curation or flag to user.";
-      }
-    }
-
-    // Export hooks for automated Node.js pre-publish verification
-    if (typeof module !== "undefined" && module.exports) {
-      module.exports = { quatMul, quatConj, cayleyUnitQuat, spin4Apply, spin4ToMatrix, matOrthErr, matCommNorm, computeClauseComparison, CLAUSE_PRESETS, cliffordReorganizeJS };
-    } else {
-      updateTransportStudio();
-      runBrowserReorganizer();
-      updateMathLab();
-      updateOverheadCalc();
-      showPluginTab("claude_code");
-    }
-  </script>
 </body>
 </html>
