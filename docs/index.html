@@ -141,7 +141,7 @@
         <figure style="margin: 28px 0 6px; padding: 14px; background: #FFFFFF; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-sm);">
           <img src="assets/fox_spin4_scaling_figure.png" alt="FoX-Spin(4) 3-Panel Scaling Figure: 30M 2x2 Factorial, Qwen2.5-1.5B Length Extrapolation, and 32K Pure-Triton Systems Scaling" style="width: 100%; height: auto; display: block; border-radius: 6px;" />
           <figcaption style="margin-top: 10px; font-size: 0.86rem; color: var(--slate);">
-            <strong>Figure 1:</strong> (A) 30M from-scratch 2&times;2 factorial (n = 8 seeds): FoX-Spin(4) beats Pure FoX 8/8 and official FLA 0.6.2 PaTH +conv 7/8. (B) Qwen2.5-1.5B 100M-token zero-RoPE uptraining: zero 2K&rarr;16K (8&times;) PPL drop vs. 2.46&times; collapse on Pure FoX. (C) Qwen2.5-1.5B 32K Pure-Triton prefill on NVIDIA L4 (+3.8% compute vs. Pure FoX, lower VRAM than RoPE+FA2).
+            <strong>Figure 1:</strong> (A) 30M from-scratch 2&times;2 factorial (n = 8 seeds): FoX-Spin(4) beats Pure FoX 8/8 and official FLA 0.6.2 PaTH +conv 7/8. (B) Qwen2.5-1.5B 100M-token zero-RoPE uptraining: zero 2K&rarr;16K (8&times;) PPL drop vs. 2.46&times; collapse on Pure FoX. (C) Qwen2.5-1.5B 32K Pure-Triton prefill on NVIDIA L4 (3.8% lower throughput than Pure FoX, lower VRAM than RoPE+FA2).
           </figcaption>
         </figure>
         <div class="kpi-grid">
@@ -154,8 +154,8 @@
             <div class="lbl">Beats official FLA 0.6.2 PaTH +conv on 4x Python AST Scope (<code>7/8</code>, <code>p = 0.0215</code>)</div>
           </div>
           <div class="kpi">
-            <div class="num">+3.8% &ndash; 4.2%</div>
-            <div class="lbl">Compute overhead of Spin(4) on top of Pure FoX at <code>Qwen2.5-1.5B</code> &amp; <code>T = 32K</code></div>
+            <div class="num">3.8% &ndash; 4.2%</div>
+            <div class="lbl">Throughput cost of Spin(4) on top of Pure FoX at <code>Qwen2.5-1.5B</code> &amp; <code>T = 32K</code></div>
           </div>
           <div class="kpi">
             <div class="num">2.77 &rarr; 2.76 PPL</div>
@@ -168,7 +168,7 @@
     <section id="why">
       <div class="wrap">
         <h2>Why Both Halves Are Required</h2>
-        <p class="sub">Neither scalar forgetting nor pure orthogonal transport is sufficient alone; combining them produces strict super-additive gains while staying FlashAttention-factorable.</p>
+        <p class="sub">Neither scalar forgetting nor pure orthogonal transport is sufficient alone; combining them beats each one alone in 8/8 seeds on every metric (strict complementarity) while staying FlashAttention-factorable.</p>
         <div class="card-grid">
           <div class="card">
             <h3>1. Scalar Forgetting Alone (Pure FoX)</h3>
@@ -204,7 +204,7 @@
             </thead>
             <tbody>
               <tr><td>NoPE</td><td>No</td><td>No</td><td>5.5451</td><td>26.27%</td><td>13.28%</td></tr>
-              <tr><td>RoPE + YaRN</td><td>No</td><td>No</td><td>4.4920</td><td>57.54%</td><td>28.90%</td></tr>
+              <tr><td>RoPE + YaRN</td><td>No</td><td>No</td><td>4.2909</td><td>57.54%</td><td>36.41%</td></tr>
               <tr><td>ALiBi</td><td>No</td><td>No</td><td>4.3357</td><td>65.64%</td><td>36.52%</td></tr>
               <tr><td>Exp-Spin(4) only (v0.9.2)</td><td>Yes</td><td>No</td><td>4.5069</td><td>65.04%</td><td>36.71%</td></tr>
               <tr><td>Pure FoX only (nope_forget)</td><td>No</td><td>Yes</td><td>4.4021</td><td>65.74%</td><td>38.00%</td></tr>
@@ -214,7 +214,7 @@
           </table>
         </div>
         <div class="note">
-          <strong>Paired significance (<code>n = 8</code>):</strong> vs. Pure FoX: <code>&minus;0.1042</code> PPL (<code>8/8</code>, <code>p = 8.0&times;10<sup>&minus;5</sup></code>), <code>+1.44 pp</code> 4&times; d&ge;3 (<code>8/8</code>, <code>p = 5.3&times;10<sup>&minus;5</sup></code>), <code>+2.21 pp</code> 4&times; AST scope (<code>8/8</code>, <code>p = 0.00374</code>, exact <code>p_perm = 0.00781</code>). vs. FLA 0.6.2 PaTH +conv: <code>+1.02 pp</code> 4&times; AST scope (<code>7/8</code>, <code>p_t = 0.0215</code>, <code>p_perm = 0.0391</code>).
+          <strong>Paired significance (<code>n = 8</code>):</strong> vs. Pure FoX: <code>&minus;0.1042</code> PPL (<code>8/8</code>, <code>p = 8.0&times;10<sup>&minus;5</sup></code>), <code>+1.44 pp</code> 4&times; d&ge;3 (<code>8/8</code>, <code>p = 5.3&times;10<sup>&minus;5</sup></code>), <code>+2.21 pp</code> 4&times; AST scope (<code>8/8</code>, <code>p = 0.00374</code>, exact <code>p_perm = 0.00781</code>). vs. FLA 0.6.2 PaTH +conv: <code>+1.02 pp</code> 4&times; AST scope (<code>7/8</code>, <code>p_t = 0.0215</code>, <code>p_perm = 0.0391</code>). vs. RoPE + YaRN: <code>+9.64 pp</code> 4&times; d&ge;3 and <code>+3.81 pp</code> 4&times; scope (both <code>8/8</code>); 1&times; PPL is statistically tied (<code>4/8</code>, <code>p_t = 0.557</code>), with RoPE + YaRN numerically lowest.
         </div>
       </div>
     </section>
@@ -222,24 +222,24 @@
     <section id="systems">
       <div class="wrap">
         <h2>Pure-Triton 32K Systems Benchmark (Zero <code>fla</code> Dependency)</h2>
-        <p class="sub">Single NVIDIA L4 (<code>22.6 GiB</code>), BF16, strict FP32/BF16 forward &amp; backward parity verified against FP64 dense references (<code>3.7&times;10<sup>&minus;7</sup></code> KV-cache parity), zero OOM to <code>T = 32,768</code>.</p>
+        <p class="sub">Single NVIDIA L4 (<code>22,563 MiB</code> usable), memory in GiB (1024 MiB), BF16, strict FP32/BF16 forward &amp; backward parity verified against FP64 dense references (<code>3.7&times;10<sup>&minus;7</sup></code> KV-cache parity), zero OOM to <code>T = 32,768</code>.</p>
         <div class="tbl-wrap">
           <table>
             <thead>
               <tr>
                 <th>Scale &amp; Benchmark (<code>T = 32,768</code>)</th>
-                <th>RoPE + FA2 (cuDNN)</th>
+                <th>RoPE + FA2 (PyTorch SDPA)</th>
                 <th>FLA PaTH +conv</th>
                 <th>Pure FoX (Triton)</th>
                 <th>FoX-Spin(4) (Triton)</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>30M Prefill 32K</td><td>183.6k tok/s (3.57 GiB)</td><td>102.5k tok/s</td><td>146.5k tok/s (3.57 GiB)</td><td><strong>123.2k tok/s (3.52 GiB)</strong></td></tr>
-              <tr><td>30M Train 32K</td><td>47.9k tok/s (15.89 GiB)</td><td>27.2k tok/s</td><td>36.5k tok/s (15.87 GiB)</td><td><strong>31.8k tok/s (18.02 GiB)</strong></td></tr>
-              <tr class="win"><td>1.5B (28L, GQA G=6, D_h=128) Prefill 32K</td><td>8,852 tok/s (8.22 GiB)</td><td>&mdash;</td><td>6,308 tok/s (8.25 GiB)</td><td>6,070 tok/s (8.04 GiB)</td></tr>
-              <tr class="win"><td>1.5B (28L, GQA G=6, D_h=128) Train 32K</td><td>2,067 tok/s (9.71 GiB)</td><td>&mdash;</td><td>1,486 tok/s (9.91 GiB)</td><td>1,423 tok/s (10.32 GiB)</td></tr>
-              <tr><td>1.5B T=1 Decode TPOT (2K / 8K / 32K)</td><td>28.2 / 28.3 / 28.2 ms</td><td>&mdash;</td><td>26.7 / 26.4 / 26.9 ms</td><td><strong>39.4 / 40.3 / 39.3 ms (O(1))</strong></td></tr>
+              <tr><td>30M Prefill 32K</td><td>183.6k tok/s (3.48 GiB)</td><td>102.5k tok/s (3.48 GiB)</td><td>146.5k tok/s (3.48 GiB)</td><td><strong>123.2k tok/s (3.44 GiB)</strong></td></tr>
+              <tr><td>30M Train 32K</td><td>47.9k tok/s (15.51 GiB)</td><td>27.2k tok/s (16.06 GiB)</td><td>36.5k tok/s (15.50 GiB)</td><td><strong>31.8k tok/s (17.60 GiB)</strong></td></tr>
+              <tr class="win"><td>1.5B (28L, GQA G=6, D_h=128) Prefill 32K</td><td>8,852 tok/s (8.03 GiB)</td><td>&mdash;</td><td>6,308 tok/s (8.05 GiB)</td><td>6,070 tok/s (7.85 GiB)</td></tr>
+              <tr class="win"><td>1.5B (28L, GQA G=6, D_h=128) Train 32K</td><td>2,067 tok/s (9.48 GiB)</td><td>&mdash;</td><td>1,486 tok/s (9.68 GiB)</td><td>1,423 tok/s (10.08 GiB)</td></tr>
+              <tr><td>1.5B T=1 Decode TPOT (2K / 8K / 32K)</td><td>28.2 / 28.3 / 28.2 ms</td><td>&mdash;</td><td>26.7 / 26.4 / 26.9 ms</td><td><strong>39.4 / 40.3 / 39.3 ms (flat; 316,736 B O(1) transport state)</strong></td></tr>
             </tbody>
           </table>
         </div>
