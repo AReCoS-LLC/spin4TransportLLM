@@ -7,6 +7,11 @@
 [![Scale: 30M From-Scratch + 1.5B Uptraining](https://img.shields.io/badge/Verified-30M_n%3D8_%2B_Qwen2.5--1.5B-1F4E9E.svg)](#empirical-results)
 
 **License:** **Apache License, Version 2.0 (`LICENSE`)** — permissive open-source license for research, pretraining, and commercial deployment.
+**Preprint PDF:** [`paper/FoX_Spin4_Preprint_2027.pdf`](paper/FoX_Spin4_Preprint_2027.pdf)
+
+<p align="center">
+  <img src="docs/assets/fox_spin4_scaling_figure.png" alt="FoX-Spin(4) 3-Panel Scaling Figure: 30M 2x2 Factorial, Qwen2.5-1.5B Length Extrapolation, and 32K Pure-Triton Systems Scaling" width="100%" />
+</p>
 
 ---
 

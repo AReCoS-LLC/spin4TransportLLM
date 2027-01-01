@@ -134,9 +134,16 @@
           S_{i,j} = (U_i q_i)^T (U_j k_j) / sqrt(d) &minus; (A_i &minus; A_j), &nbsp; j &le; i &nbsp;|&nbsp; U_t &isin; SO(4) &cong; (SU(2)_L &times; SU(2)_R)/{&plusmn;1}, &nbsp; A_t = &Sigma; softplus(g_u)
         </div>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/AReCoS-LLC/spin4TransportLLM" target="_blank" rel="noopener">View Source on GitHub</a>
+          <a class="btn btn-primary" href="https://github.com/AReCoS-LLC/spin4TransportLLM/releases/tag/v0.2" target="_blank" rel="noopener">GitHub Release v0.2</a>
+          <a class="btn btn-outline" href="paper/FoX_Spin4_Preprint_2027.pdf" target="_blank" rel="noopener">Read Preprint PDF</a>
           <a class="btn btn-outline" href="#quickstart">PyTorch / Triton Quickstart</a>
         </div>
+        <figure style="margin: 28px 0 6px; padding: 14px; background: #FFFFFF; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-sm);">
+          <img src="assets/fox_spin4_scaling_figure.png" alt="FoX-Spin(4) 3-Panel Scaling Figure: 30M 2x2 Factorial, Qwen2.5-1.5B Length Extrapolation, and 32K Pure-Triton Systems Scaling" style="width: 100%; height: auto; display: block; border-radius: 6px;" />
+          <figcaption style="margin-top: 10px; font-size: 0.86rem; color: var(--slate);">
+            <strong>Figure 1:</strong> (A) 30M from-scratch 2&times;2 factorial (n = 8 seeds): FoX-Spin(4) beats Pure FoX 8/8 and official FLA 0.6.2 PaTH +conv 7/8. (B) Qwen2.5-1.5B 100M-token zero-RoPE uptraining: zero 2K&rarr;16K (8&times;) PPL drop vs. 2.46&times; collapse on Pure FoX. (C) Qwen2.5-1.5B 32K Pure-Triton prefill on NVIDIA L4 (+3.8% compute vs. Pure FoX, lower VRAM than RoPE+FA2).
+          </figcaption>
+        </figure>
         <div class="kpi-grid">
           <div class="kpi">
             <div class="num">8 / 8 Seeds</div>
