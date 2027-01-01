@@ -1,0 +1,145 @@
+{
+  "environment": {
+    "timestamp_utc": "2027-01-01T07:32:14Z",
+    "git_commit": "2aa785b9701cbc1bdf8c13511fdd36364b6d7d34",
+    "git_dirty": false,
+    "config_hash_sha256": null,
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpu_processor": "x86_64",
+    "cpu_count_logical": 12,
+    "torch_num_threads": 6,
+    "torch_version": "2.14.1+cu130",
+    "numpy_version": "2.4.6",
+    "scipy_version": "1.16.3",
+    "transformers_version": "5.24.1",
+    "datasets_version": "5.0.1",
+    "pytest_version": "9.2.0",
+    "triton_version": "3.8.0",
+    "onnxruntime_version": null,
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "NVIDIA A100-SXM4-40GB",
+    "gpu_total_vram_mib": 40441.4,
+    "sdpa_backend_flags": {
+      "flash_sdp_enabled": true,
+      "mem_efficient_sdp_enabled": true,
+      "math_sdp_enabled": true
+    }
+  },
+  "result": {
+    "config": {
+      "model_id": "Qwen/Qwen2.5-1.5B",
+      "arm": "rope_yarn",
+      "stage": "canary",
+      "train_tokens": 20000000,
+      "seq_len": 2048,
+      "micro_batch_size": 2,
+      "grad_accum_steps": 16,
+      "lr_backbone": 2e-05,
+      "transport_lr_mult": 3.0,
+      "weight_decay": 0.01,
+      "warmup_frac": 0.05,
+      "bivector_rank": 64,
+      "boundary_gate_bias": 2.0,
+      "gen_conv_kernel_size": 4,
+      "forget_gate_bias": -6.0,
+      "optim": "adamw8bit",
+      "seed": 101
+    },
+    "patch_info": {
+      "arm": "rope_yarn",
+      "rope_mode": "native_qwen25_rope_theta_1e6",
+      "n_layers": 28,
+      "n_patched_layers": 0,
+      "total_params": 1543714304,
+      "added_transport_params": 385351680,
+      "rope_theta": 1000000.0
+    },
+    "optimizer_used": "adamw8bit",
+    "train": {
+      "total_steps": 305,
+      "trained_tokens": 19988480,
+      "wall_s": 2088.96,
+      "train_tok_per_s": 9568.6,
+      "peak_vram_mib": 18674.0,
+      "initial_loss": 1.0697,
+      "final_loss": 0.8188,
+      "spin4_backend": {
+        "forward": "uncalled",
+        "backward": "uncalled"
+      },
+      "forget_backend": {
+        "forward": "uninitialized",
+        "backward": "uninitialized",
+        "decode_t1": "uninitialized"
+      }
+    },
+    "eval_ppl": {
+      "2048": {
+        "seq_len": 2048,
+        "n_chunks": 16,
+        "ce_nats": 0.993965,
+        "ppl": 2.7019
+      },
+      "8192": {
+        "seq_len": 8192,
+        "n_chunks": 16,
+        "ce_nats": 0.875579,
+        "ppl": 2.4003
+      },
+      "16384": {
+        "seq_len": 16384,
+        "n_chunks": 16,
+        "ce_nats": 0.890594,
+        "ppl": 2.4366
+      }
+    },
+    "eval_multikey_niah": {
+      "2048": {
+        "seq_len": 2048,
+        "n_samples": 50,
+        "exact_match_pct": 92.0,
+        "token_acc_pct": 92.67
+      },
+      "8192": {
+        "seq_len": 8192,
+        "n_samples": 50,
+        "exact_match_pct": 84.0,
+        "token_acc_pct": 97.33
+      },
+      "16384": {
+        "seq_len": 16384,
+        "n_samples": 50,
+        "exact_match_pct": 100.0,
+        "token_acc_pct": 100.0
+      }
+    },
+    "eval_python_ast": {
+      "2048": {
+        "seq_len": 2048,
+        "files_used": 58,
+        "delim_d3_acc_pct": 80.52,
+        "delim_d3_total": 5350,
+        "scope_acc_pct": 82.39,
+        "scope_total": 335
+      },
+      "8192": {
+        "seq_len": 8192,
+        "files_used": 59,
+        "delim_d3_acc_pct": 80.29,
+        "delim_d3_total": 12962,
+        "scope_acc_pct": 82.03,
+        "scope_total": 779
+      },
+      "16384": {
+        "seq_len": 16384,
+        "files_used": 59,
+        "delim_d3_acc_pct": 80.09,
+        "delim_d3_total": 16272,
+        "scope_acc_pct": 81.34,
+        "scope_total": 852
+      }
+    }
+  }
+}

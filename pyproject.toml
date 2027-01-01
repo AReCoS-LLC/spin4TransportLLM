@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spin4-transport-llm"
-version = "0.7.0"
-description = "Control-Theoretic Non-Commutative Clifford Spin(4) / SO(4) Frame-Transport Attention (Surjective Exp-Spin(4), Delay-Robust LQR-OBLTR, Isolated Subdomain Plant Banks, Fused SRAM GQA) & Orthogonal LLM Wrappers"
+version = "0.9.6"
+description = "FoX-Spin(4): Non-Commutative SO(4) Frame-Transport Attention with Scalar Forgetting Gate & Pure-Triton FlashAttention-2"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 authors = [{name = "Ahmed Hussein", email = "info@arecos.net"}]

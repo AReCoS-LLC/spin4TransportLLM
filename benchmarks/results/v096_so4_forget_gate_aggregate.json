@@ -1,0 +1,196 @@
+{
+  "benchmark": "v0.9.4/v0.9.5 Real-Code Aggregate",
+  "arms": {
+    "v096_butterfly64_so4": {
+      "n_seeds": 1,
+      "seeds": [
+        101
+      ],
+      "stage1_gate": null,
+      "summary": {
+        "eval_1x_ppl": {
+          "n_seeds": 1,
+          "values": [
+            4.736
+          ],
+          "mean": 4.736,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 4.736,
+          "t_ci95_high": 4.736,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 4.736,
+          "boot_ci95_high": 4.736,
+          "min": 4.736,
+          "max": 4.736
+        },
+        "delim_d3_acc_4x_pct": {
+          "n_seeds": 1,
+          "values": [
+            60.926
+          ],
+          "mean": 60.926,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 60.926,
+          "t_ci95_high": 60.926,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 60.926,
+          "boot_ci95_high": 60.926,
+          "min": 60.926,
+          "max": 60.926
+        },
+        "scope_acc_4x_pct": {
+          "n_seeds": 1,
+          "values": [
+            36.766
+          ],
+          "mean": 36.766,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 36.766,
+          "t_ci95_high": 36.766,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 36.766,
+          "boot_ci95_high": 36.766,
+          "min": 36.766,
+          "max": 36.766
+        },
+        "gate_delim_vs_filler_ratio": {
+          "n_seeds": 1,
+          "values": [
+            1.717
+          ],
+          "mean": 1.717,
+          "std": 0.0,
+          "sem": 0.0,
+          "t_ci95_low": 1.717,
+          "t_ci95_high": 1.717,
+          "t_ci95_halfwidth": 0.0,
+          "boot_ci95_low": 1.717,
+          "boot_ci95_high": 1.717,
+          "min": 1.717,
+          "max": 1.717
+        }
+      }
+    },
+    "v096_so4_forget_gate": {
+      "n_seeds": 8,
+      "seeds": [
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108
+      ],
+      "stage1_gate": {
+        "n_seeds": 3,
+        "mean_1x_ppl": 4.326,
+        "mean_4x_d3": 67.12,
+        "mean_4x_scope": 40.38,
+        "rule_scope_min": 37.5,
+        "rule_ppl_max": 4.4,
+        "rule_d3_min": null,
+        "promote_to_stage2": true,
+        "decision": "PROMOTE_TO_N8"
+      },
+      "summary": {
+        "eval_1x_ppl": {
+          "n_seeds": 8,
+          "values": [
+            4.282,
+            4.327,
+            4.369,
+            4.317,
+            4.272,
+            4.275,
+            4.277,
+            4.264
+          ],
+          "mean": 4.298,
+          "std": 0.037,
+          "sem": 0.013,
+          "t_ci95_low": 4.267,
+          "t_ci95_high": 4.328,
+          "t_ci95_halfwidth": 0.031,
+          "boot_ci95_low": 4.277,
+          "boot_ci95_high": 4.323,
+          "min": 4.264,
+          "max": 4.369
+        },
+        "delim_d3_acc_4x_pct": {
+          "n_seeds": 8,
+          "values": [
+            66.659,
+            67.346,
+            67.351,
+            66.95,
+            66.846,
+            68.153,
+            66.989,
+            67.121
+          ],
+          "mean": 67.177,
+          "std": 0.46,
+          "sem": 0.163,
+          "t_ci95_low": 66.793,
+          "t_ci95_high": 67.561,
+          "t_ci95_halfwidth": 0.384,
+          "boot_ci95_low": 66.917,
+          "boot_ci95_high": 67.509,
+          "min": 66.659,
+          "max": 68.153
+        },
+        "scope_acc_4x_pct": {
+          "n_seeds": 8,
+          "values": [
+            39.756,
+            41.417,
+            39.978,
+            40.974,
+            39.978,
+            40.421,
+            38.981,
+            40.199
+          ],
+          "mean": 40.213,
+          "std": 0.747,
+          "sem": 0.264,
+          "t_ci95_low": 39.588,
+          "t_ci95_high": 40.838,
+          "t_ci95_halfwidth": 0.625,
+          "boot_ci95_low": 39.756,
+          "boot_ci95_high": 40.698,
+          "min": 38.981,
+          "max": 41.417
+        },
+        "gate_delim_vs_filler_ratio": {
+          "n_seeds": 8,
+          "values": [
+            2.014,
+            2.017,
+            2.203,
+            2.303,
+            2.199,
+            2.168,
+            2.206,
+            2.14
+          ],
+          "mean": 2.156,
+          "std": 0.099,
+          "sem": 0.035,
+          "t_ci95_low": 2.074,
+          "t_ci95_high": 2.239,
+          "t_ci95_halfwidth": 0.083,
+          "boot_ci95_low": 2.092,
+          "boot_ci95_high": 2.219,
+          "min": 2.014,
+          "max": 2.303
+        }
+      }
+    }
+  }
+}

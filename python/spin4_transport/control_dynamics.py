@@ -791,6 +791,7 @@ def build_zero_wd_param_groups(
         "dynamics_ctrl",
         "A_log",
         "dt_bias",
+        "forget_proj",
         "raw_alpha",
         "raw_gain",
         "ch_scale",

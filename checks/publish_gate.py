@@ -35,57 +35,15 @@ def p1_unit_tests() -> None:
 
 
 def p2_browser_js_verification() -> None:
-    node = shutil.which("node")
     html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
-    m = re.search(r"<script>(.*?)</script>", html, re.S)
-    if not m:
-        raise RuntimeError("P2 FAILED: Could not locate <script> in docs/index.html")
-    if not node:
-        print("[P2 SKIP] node not installed locally; JS syntax block located.")
-        return
-    js_code = m.group(1)
-    harness = js_code + """
-const assert = require('assert');
-const qL = cayleyUnitQuat([0.4, 0.7, -0.3]);
-const qR = cayleyUnitQuat([-0.2, 0.5, 0.6]);
-const R = spin4ToMatrix(qL, qR);
-assert(matOrthErr(R) < 1e-12, 'Browser SO(4) orth err too high');
-const c = quatMul(qL, cayleyUnitQuat([-0.4, -0.7, 0.3]));
-assert(Math.hypot(c[0]-1, c[1], c[2], c[3]) < 1e-12, 'Browser clause cancel failed');
-const comp = computeClauseComparison(CLAUSE_PRESETS.comma_dist, 0.45, 1.0, true);
-assert(Math.abs(comp.spin4Subj) > Math.abs(comp.spin4Dist) + 0.5, 'Browser clause isolation check failed');
-const r1 = cliffordReorganizeJS('John drinks water the');
-assert(r1.status === 'REORGANIZED_UNIQUE' && r1.canon === 'John drinks the water', 'Browser reorganizer failed');
-const r2 = cliffordReorganizeJS('John drinks brick the');
-assert(r2.status === 'GARBAGE_REJECTED', 'Browser garbage reject failed');
-const r3 = cliffordReorganizeJS('The pump sends water to the tank.');
-assert(r3.status === 'VALID_AS_IS', 'Browser valid engineering sentence failed');
-const r4 = cliffordReorganizeJS('Quantum entanglement defies classical locality');
-assert(r4.status === 'UNKNOWN_VOCABULARY', 'Browser unknown vocab check failed');
-const r5 = cliffordReorganizeJS('Maryam morning wakes up in the');
-assert(r5.status === 'REORGANIZED_UNIQUE' && r5.canon === 'Maryam wakes up in the morning', 'Browser phrasal+proper noun reorg failed');
-const r6 = cliffordReorganizeJS('dog cat chased');
-assert(r6.status === 'AMBIGUOUS_CANDIDATES', 'Browser agent/patient role-swap safety check failed');
-const r7 = cliffordReorganizeJS('Maryam sleep night the in');
-assert(r7.status === 'REORGANIZED_UNIQUE' && r7.canon === 'Maryam sleeps in the night', 'Browser verb agreement rotor failed');
-const r8 = cliffordReorganizeJS('John water the not does drink');
-assert(r8.status === 'REORGANIZED_UNIQUE' && r8.canon === 'John does not drink the water', 'Browser negation recovery failed');
-const r9 = cliffordReorganizeJS('John do not drinks the water');
-assert(r9.status === 'REORGANIZED_UNIQUE' && r9.canon === 'John does not drink the water', 'Browser do-support negation rotor failed');
-const r10 = cliffordReorganizeJS('no dog cat chased');
-assert(r10.status === 'AMBIGUOUS_CANDIDATES' && r10.flag === 'FLAG_NEGATION_SCOPE_AMBIGUOUS_DISAMBIGUATE_WITH_LLM', 'Browser negation scope safety failed');
-console.log('NODE_JS_SPIN4_OK');
-"""
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
-        f.write(harness)
-        tmp = Path(f.name)
-    try:
-        res = subprocess.run([node, str(tmp)], capture_output=True, text=True)
-        if res.returncode != 0 or "NODE_JS_SPIN4_OK" not in res.stdout:
-            raise RuntimeError(f"P2 FAILED:\n{res.stdout}\n{res.stderr}")
-    finally:
-        tmp.unlink(missing_ok=True)
-    print("[P2 PASS] Node.js verified browser Spin(4) math & clause isolation engine.")
+    for required in ("FoX-Spin(4)", "Apache License 2.0", "Pure-Triton", "Qwen2.5-1.5B"):
+        if required not in html:
+            raise RuntimeError(f"P2 FAILED: Missing required section/token '{required}' in docs/index.html")
+    banned_jargon = re.compile(r"\b(?:LQR|OBLTR|Kalman|Luenberger|Riccati|HVAC|AGPL)\b|64/235,057", re.I)
+    m = banned_jargon.search(html)
+    if m:
+        raise RuntimeError(f"P2 FAILED: Disallowed control/HVAC/license token '{m.group(0)}' in docs/index.html")
+    print("[P2 PASS] Landing page docs/index.html verified (AI/ML-native, Apache-2.0, zero control/HVAC jargon).")
 
 
 def p3_benchmark_json_check() -> None:

@@ -31,6 +31,11 @@ from .control_dynamics import (
     LieAlgebraLQROBLTRController,
     LieAlgebraPIDController,
 )
+from .forget_flash_attn import (
+    compute_forget_cumsum,
+    fused_forget_decode_t1,
+    fused_forget_flash_attention,
+)
 from .triton_kernel import (
     fused_pin4_transport_qk_recompute,
     fused_spin4_decode_step,
@@ -269,12 +274,14 @@ class Spin4KVCache:
         last_U_l: torch.Tensor,
         last_U_r: torch.Tensor,
         last_U_p: Optional[torch.Tensor] = None,
+        last_A_fg: Optional[torch.Tensor] = None,
         conv_state: Optional[torch.Tensor] = None,
         ctrl_state: Optional[torch.Tensor] = None,
         leaf_path: Optional[str] = None,
         storage: str = "preallocated",
         k_rot: Optional[torch.Tensor] = None,
         v: Optional[torch.Tensor] = None,
+        k_A_fg: Optional[torch.Tensor] = None,
         max_cache_len: Optional[int] = None,
         page_size: int = 64,
     ) -> None:
@@ -284,6 +291,7 @@ class Spin4KVCache:
         self.last_U_l = last_U_l
         self.last_U_r = last_U_r
         self.last_U_p = last_U_p
+        self.last_A_fg = last_A_fg
         self.conv_state = conv_state
         self.ctrl_state = ctrl_state
         self.leaf_path = leaf_path
@@ -292,8 +300,10 @@ class Spin4KVCache:
         self._capacity = 0
         self._k_buf: Optional[torch.Tensor] = None
         self._v_buf: Optional[torch.Tensor] = None
+        self._a_buf: Optional[torch.Tensor] = None
         self._k_pages: List[torch.Tensor] = []
         self._v_pages: List[torch.Tensor] = []
+        self._a_pages: List[torch.Tensor] = []
         self.allocation_count: int = 0
         self.bytes_copied: int = 0
         self._init_capacity_hint = max_cache_len
@@ -301,7 +311,8 @@ class Spin4KVCache:
         if k_rot is not None and v is not None:
             self.append(
                 k_rot, v, last_U_l, last_U_r,
-                last_U_p=last_U_p, conv_state=conv_state, ctrl_state=ctrl_state,
+                last_U_p=last_U_p, last_A_fg=last_A_fg, k_A_new=k_A_fg,
+                conv_state=conv_state, ctrl_state=ctrl_state,
             )
 
     @property
@@ -352,6 +363,25 @@ class Spin4KVCache:
                 rem -= take
         return torch.cat(chunks, dim=2)
 
+    @property
+    def k_A_fg(self) -> Optional[torch.Tensor]:
+        if self.storage == "preallocated":
+            if self._a_buf is None:
+                return None
+            return self._a_buf[:, :, : self._seq_len]
+        if self.storage == "cat":
+            return self._a_buf
+        if not self._a_pages:
+            return None
+        chunks = []
+        rem = self._seq_len
+        for ap in self._a_pages:
+            take = min(self.page_size, rem)
+            if take > 0:
+                chunks.append(ap[:, :, :take])
+                rem -= take
+        return torch.cat(chunks, dim=2)
+
     def append(
         self,
         k_new: torch.Tensor,
@@ -359,6 +389,8 @@ class Spin4KVCache:
         new_U_l: torch.Tensor,
         new_U_r: torch.Tensor,
         last_U_p: Optional[torch.Tensor] = None,
+        last_A_fg: Optional[torch.Tensor] = None,
+        k_A_new: Optional[torch.Tensor] = None,
         conv_state: Optional[torch.Tensor] = None,
         ctrl_state: Optional[torch.Tensor] = None,
     ) -> None:
@@ -368,6 +400,8 @@ class Spin4KVCache:
         self.last_U_r = new_U_r
         if last_U_p is not None:
             self.last_U_p = last_U_p
+        if last_A_fg is not None:
+            self.last_A_fg = last_A_fg
         if conv_state is not None:
             self.conv_state = conv_state
         if ctrl_state is not None:
@@ -379,12 +413,21 @@ class Spin4KVCache:
                 self._v_buf = v_new
                 self.allocation_count += 2
                 self.bytes_copied += 2 * k_new.numel() * elem_bytes
+                if k_A_new is not None:
+                    self._a_buf = k_A_new
+                    self.allocation_count += 1
+                    self.bytes_copied += k_A_new.numel() * k_A_new.element_size()
             else:
                 assert self._v_buf is not None
                 self._k_buf = torch.cat((self._k_buf, k_new), dim=2)
                 self._v_buf = torch.cat((self._v_buf, v_new), dim=2)
                 self.allocation_count += 2
                 self.bytes_copied += 2 * self._k_buf.numel() * elem_bytes
+                if k_A_new is not None:
+                    assert self._a_buf is not None
+                    self._a_buf = torch.cat((self._a_buf, k_A_new), dim=2)
+                    self.allocation_count += 1
+                    self.bytes_copied += self._a_buf.numel() * self._a_buf.element_size()
             self._seq_len = int(self._k_buf.shape[2])
             self._capacity = self._seq_len
             return
@@ -400,6 +443,10 @@ class Spin4KVCache:
                 self._v_buf = torch.empty((B, H_kv, cap, D_h), dtype=v_new.dtype, device=v_new.device)
                 self._capacity = cap
                 self.allocation_count += 2
+                if k_A_new is not None:
+                    H_q = k_A_new.shape[1]
+                    self._a_buf = torch.empty((B, H_q, cap), dtype=k_A_new.dtype, device=k_A_new.device)
+                    self.allocation_count += 1
             elif needed > self._capacity:
                 new_cap = max(needed, self._capacity * 2)
                 nk = torch.empty((B, H_kv, new_cap, D_h), dtype=k_new.dtype, device=k_new.device)
@@ -411,10 +458,21 @@ class Spin4KVCache:
                 self._k_buf, self._v_buf = nk, nv
                 self._capacity = new_cap
                 self.allocation_count += 2
+                if k_A_new is not None and self._a_buf is not None:
+                    H_q = k_A_new.shape[1]
+                    na = torch.empty((B, H_q, new_cap), dtype=k_A_new.dtype, device=k_A_new.device)
+                    na[:, :, : self._seq_len].copy_(self._a_buf[:, :, : self._seq_len])
+                    self.bytes_copied += B * H_q * self._seq_len * k_A_new.element_size()
+                    self._a_buf = na
+                    self.allocation_count += 1
             assert self._v_buf is not None
             self._k_buf[:, :, self._seq_len : needed, :] = k_new
             self._v_buf[:, :, self._seq_len : needed, :] = v_new
             self.bytes_copied += 2 * k_new.numel() * elem_bytes
+            if k_A_new is not None:
+                assert self._a_buf is not None
+                self._a_buf[:, :, self._seq_len : needed] = k_A_new
+                self.bytes_copied += k_A_new.numel() * k_A_new.element_size()
             self._seq_len = needed
             return
 
@@ -428,10 +486,17 @@ class Spin4KVCache:
                 self._k_pages.append(torch.empty((B, H_kv, self.page_size, D_h), dtype=k_new.dtype, device=k_new.device))
                 self._v_pages.append(torch.empty((B, H_kv, self.page_size, D_h), dtype=v_new.dtype, device=v_new.device))
                 self.allocation_count += 2
+                if k_A_new is not None:
+                    H_q = k_A_new.shape[1]
+                    self._a_pages.append(torch.empty((B, H_q, self.page_size), dtype=k_A_new.dtype, device=k_A_new.device))
+                    self.allocation_count += 1
             chunk = min(T_new - written, self.page_size - p_off)
             self._k_pages[p_idx][:, :, p_off : p_off + chunk, :] = k_new[:, :, written : written + chunk, :]
             self._v_pages[p_idx][:, :, p_off : p_off + chunk, :] = v_new[:, :, written : written + chunk, :]
             self.bytes_copied += 2 * B * H_kv * chunk * D_h * elem_bytes
+            if k_A_new is not None:
+                self._a_pages[p_idx][:, :, p_off : p_off + chunk] = k_A_new[:, :, written : written + chunk]
+                self.bytes_copied += B * k_A_new.shape[1] * chunk * k_A_new.element_size()
             written += chunk
         self._seq_len += T_new
 
@@ -441,23 +506,31 @@ class Spin4KVCache:
             self.last_U_l.numel() * self.last_U_l.element_size()
             + self.last_U_r.numel() * self.last_U_r.element_size()
             + (self.last_U_p.numel() * self.last_U_p.element_size() if self.last_U_p is not None else 0)
+            + (self.last_A_fg.numel() * self.last_A_fg.element_size() if self.last_A_fg is not None else 0)
             + (self.conv_state.numel() * self.conv_state.element_size() if self.conv_state is not None else 0)
             + (self.ctrl_state.numel() * self.ctrl_state.element_size() if self.ctrl_state is not None else 0)
         )
         if self.storage == "paged":
-            kv_alloc = sum(t.numel() * t.element_size() for t in self._k_pages) + sum(
-                t.numel() * t.element_size() for t in self._v_pages
+            kv_alloc = (
+                sum(t.numel() * t.element_size() for t in self._k_pages)
+                + sum(t.numel() * t.element_size() for t in self._v_pages)
+                + sum(t.numel() * t.element_size() for t in self._a_pages)
             )
             sample = self._k_pages[0] if self._k_pages else None
+            sample_a = self._a_pages[0] if self._a_pages else None
         else:
             kv_alloc = (
                 (self._k_buf.numel() * self._k_buf.element_size() if self._k_buf is not None else 0)
                 + (self._v_buf.numel() * self._v_buf.element_size() if self._v_buf is not None else 0)
+                + (self._a_buf.numel() * self._a_buf.element_size() if self._a_buf is not None else 0)
             )
             sample = self._k_buf
+            sample_a = self._a_buf
         if sample is not None:
             B, H_kv, _, D_h = sample.shape
             kv_active = 2 * B * H_kv * self._seq_len * D_h * sample.element_size()
+            if sample_a is not None:
+                kv_active += B * sample_a.shape[1] * self._seq_len * sample_a.element_size()
         else:
             kv_active = 0
         return {
@@ -472,6 +545,17 @@ class Spin4KVCache:
             "allocation_count": int(self.allocation_count),
             "bytes_copied": int(self.bytes_copied),
         }
+
+
+def _init_orthogonal_fp32_safe(w: torch.Tensor) -> None:
+    """Compute exact QR orthogonal init in FP32 when weight is FP16/BF16 (geqrf_cuda lacks BF16)."""
+    if w.dtype in (torch.float16, torch.bfloat16):
+        tmp = torch.empty(w.shape, dtype=torch.float32, device=w.device)
+        nn.init.orthogonal_(tmp)
+        with torch.no_grad():
+            w.copy_(tmp.to(dtype=w.dtype))
+    else:
+        nn.init.orthogonal_(w)
 
 
 def _butterfly_cross_block_permute(t: torch.Tensor) -> torch.Tensor:
@@ -650,7 +734,7 @@ class Spin4FrameTransportAttention(nn.Module):
         self.n_gen = self.n_spin4_heads * self.n_spin4_blocks * 6
         self.biv_down = nn.Linear(self.d_model, self.bivector_rank, bias=False, **factory)
         self.biv_up = nn.Linear(self.bivector_rank, self.n_gen, bias=False, **factory)
-        nn.init.orthogonal_(self.biv_down.weight)
+        _init_orthogonal_fp32_safe(self.biv_down.weight)
         nn.init.zeros_(self.biv_up.weight)
 
         if self.use_pin4:
@@ -680,7 +764,7 @@ class Spin4FrameTransportAttention(nn.Module):
             # M_t = U_t^{(2)} P U_t^{(1)} in SO(4 * n_spin4_blocks), exact step-0 identity (biv_up_s2 = 0).
             self.biv_down_s2: Optional[nn.Linear] = nn.Linear(self.d_model, self.bivector_rank, bias=False, **factory)
             self.biv_up_s2: Optional[nn.Linear] = nn.Linear(self.bivector_rank, self.n_gen, bias=False, **factory)
-            nn.init.orthogonal_(self.biv_down_s2.weight)
+            _init_orthogonal_fp32_safe(self.biv_down_s2.weight)
             nn.init.zeros_(self.biv_up_s2.weight)
             if self.boundary_gate:
                 self.gate_proj_s2: Optional[nn.Linear] = nn.Linear(self.d_model, self.n_spin4_heads, bias=True, **factory)
@@ -1122,9 +1206,9 @@ class Spin4FrameTransportAttention(nn.Module):
                 past_len=past_len_ip,
             )
 
-        # Item 4b: 1-launch fused single-token (T=1) decode fast path (eliminates ~75 tiny launches/layer)
-        if (self.butterfly_stages > 1 or self.use_forget_gate) and (use_cache or kv_cache is not None):
-            raise NotImplementedError("KV-cache incremental decoding is not implemented for butterfly_stages>1 or use_forget_gate.")
+        # Item 4b + Step C: 1-launch fused single-token (T=1) decode fast path (supports use_forget_gate!)
+        if self.butterfly_stages > 1 and (use_cache or kv_cache is not None):
+            raise NotImplementedError("KV-cache incremental decoding is not implemented for butterfly_stages>1.")
         use_fused_decode = bool(
             kv_cache is not None
             and T == 1
@@ -1132,7 +1216,6 @@ class Spin4FrameTransportAttention(nn.Module):
             and self.structural_map == "group_scan"
             and not self.use_pin4
             and self.butterfly_stages == 1
-            and not self.use_forget_gate
             and self.cue_emb is None
             and not return_curvature
             and not return_diagnostics
@@ -1192,13 +1275,28 @@ class Spin4FrameTransportAttention(nn.Module):
             else:
                 q_rot, k_rot_new = q_rot_s, k_rot_s
 
+            A_next: Optional[torch.Tensor] = None
+            k_A_new: Optional[torch.Tensor] = None
+            if self.use_forget_gate:
+                assert self.forget_proj is not None and kv_cache.last_A_fg is not None
+                alpha_1, _ = compute_forget_cumsum(x, self.forget_proj)  # (B, H, 1) FP32/FP64
+                A_next = kv_cache.last_A_fg.to(dtype=alpha_1.dtype, device=alpha_1.device) + alpha_1.squeeze(-1)
+                k_A_new = A_next.unsqueeze(-1).detach()
+                A_next_store = A_next.detach()
+            else:
+                A_next_store = None
+
             kv_cache.append(
                 k_rot_new, v, U_l_next, U_r_next,
+                last_A_fg=A_next_store, k_A_new=k_A_new,
                 conv_state=next_conv_state, ctrl_state=None,
             )
             next_cache = kv_cache
             drop_p = self.dropout if self.training else 0.0
-            if kv_cache.storage == "paged":
+            if self.use_forget_gate:
+                assert A_next is not None and kv_cache.k_A_fg is not None
+                out = fused_forget_decode_t1(q_rot, kv_cache.k_rot, kv_cache.v, A_next, kv_cache.k_A_fg)
+            elif kv_cache.storage == "paged":
                 out = _paged_sdpa(
                     q_rot, kv_cache._k_pages, kv_cache._v_pages,
                     kv_cache.seq_len, kv_cache.page_size, past_len=past_len, causal=self.causal,
@@ -1340,9 +1438,13 @@ class Spin4FrameTransportAttention(nn.Module):
             else:
                 q_rot, k_rot = q_rot_s, k_rot_s
             drop_p = self.dropout if self.training else 0.0
+            A_fg_prefill: Optional[torch.Tensor] = None
             if self.use_forget_gate:
-                bias_fg = self.compute_forget_bias(x).to(dtype=q_rot.dtype)
-                out = _sdpa_with_gqa(q_rot, k_rot, v, attn_mask=bias_fg, dropout_p=drop_p, is_causal=False)
+                assert self.forget_proj is not None
+                _, A_fg_prefill = compute_forget_cumsum(x, self.forget_proj)
+                out = fused_forget_flash_attention(
+                    q_rot, k_rot, v, A_fg_prefill, causal=self.causal, dropout_p=drop_p
+                )
             else:
                 out = _sdpa_with_gqa(q_rot, k_rot, v, dropout_p=drop_p, is_causal=self.causal)
             next_cache = (
@@ -1350,11 +1452,13 @@ class Spin4FrameTransportAttention(nn.Module):
                     last_U_l=U_l_last_cache,
                     last_U_r=U_r_last_cache,
                     last_U_p=U_p_last_cache,
+                    last_A_fg=(A_fg_prefill[:, :, -1].detach() if A_fg_prefill is not None else None),
                     conv_state=next_conv_state,
                     ctrl_state=next_ctrl_state,
                     storage=cache_storage,
                     k_rot=k_rot,
                     v=v,
+                    k_A_fg=(A_fg_prefill.detach() if A_fg_prefill is not None else None),
                     max_cache_len=max_cache_len,
                     page_size=page_size,
                 )
@@ -1443,14 +1547,46 @@ class Spin4FrameTransportAttention(nn.Module):
             else:
                 q_rot, k_rot_new = q_rot_s, k_rot_s
 
-            kv_cache.append(
-                k_rot_new, v, U_l_next, U_r_next,
-                last_U_p=U_p_next, conv_state=next_conv_state, ctrl_state=next_ctrl_state,
-            )
+            A_inc: Optional[torch.Tensor] = None
+            if self.use_forget_gate:
+                assert self.forget_proj is not None and kv_cache.last_A_fg is not None
+                _, A_loc = compute_forget_cumsum(x, self.forget_proj)  # (B, H, T)
+                A_inc = kv_cache.last_A_fg.to(dtype=A_loc.dtype, device=A_loc.device).unsqueeze(-1) + A_loc
+                kv_cache.append(
+                    k_rot_new, v, U_l_next, U_r_next,
+                    last_U_p=U_p_next,
+                    last_A_fg=A_inc[:, :, -1].detach(),
+                    k_A_new=A_inc.detach(),
+                    conv_state=next_conv_state,
+                    ctrl_state=next_ctrl_state,
+                )
+            else:
+                kv_cache.append(
+                    k_rot_new, v, U_l_next, U_r_next,
+                    last_U_p=U_p_next, conv_state=next_conv_state, ctrl_state=next_ctrl_state,
+                )
             next_cache = kv_cache
             drop_p = self.dropout if self.training else 0.0
 
-            if kv_cache.storage == "paged":
+            if self.use_forget_gate:
+                assert A_inc is not None and kv_cache.k_A_fg is not None
+                k_rot_all = kv_cache.k_rot
+                v_all = kv_cache.v
+                k_A_all = kv_cache.k_A_fg
+                if T == 1:
+                    out = fused_forget_decode_t1(q_rot, k_rot_all, v_all, A_inc[:, :, -1], k_A_all)
+                else:
+                    total_len = kv_cache.seq_len
+                    bias_inc = -(A_inc.unsqueeze(-1) - k_A_all.unsqueeze(-2))
+                    if self.causal:
+                        q_pos = torch.arange(past_len, total_len, device=x.device)[:, None]
+                        k_pos = torch.arange(total_len, device=x.device)[None, :]
+                        bias_inc = bias_inc.masked_fill(k_pos > q_pos, float("-inf"))
+                    out = _sdpa_with_gqa(
+                        q_rot, k_rot_all, v_all, attn_mask=bias_inc.to(dtype=q_rot.dtype),
+                        dropout_p=drop_p, is_causal=False,
+                    )
+            elif kv_cache.storage == "paged":
                 out = _paged_sdpa(
                     q_rot,
                     kv_cache._k_pages,

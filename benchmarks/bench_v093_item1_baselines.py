@@ -52,7 +52,7 @@ from spin4_transport import build_zero_wd_param_groups
 from stats_ci import paired_seed_test, seed_summary_with_ci
 from sys_metrics import collect_environment_disclosure
 
-V093_VARIANTS: Tuple[str, ...] = ("nope", "rope_yarn", "alibi", "fla_path_conv")
+V093_VARIANTS: Tuple[str, ...] = ("nope", "rope_yarn", "alibi", "fla_path_conv", "nope_forget")
 V093_LR_GRID: Tuple[float, ...] = tuple(PHASE_A_LR_GRID)  # (3e-4, 6e-4, 1e-3, 1.5e-3, 2.5e-3, 4e-3)
 V093_DEFAULT_V092_ARCHIVE = ROOT / "benchmarks" / "results" / "v092_gated_decoupled_exp_spin4.json"
 
@@ -118,6 +118,9 @@ def item1_locked_configs(path_backend: str = "fla") -> Dict[str, Item1BaselineCo
         "nope": Item1BaselineConfig("nope", d_ff=1536, train_max_len=512),
         "rope_yarn": Item1BaselineConfig("rope_yarn", d_ff=1536, train_max_len=512),
         "alibi": Item1BaselineConfig("alibi", d_ff=1536, train_max_len=512),
+        # Pure FoX (NoPE + per-head FP32 scalar forget gate, ZERO Spin(4)):
+        # forget_proj adds 6*(384*6+6)=13,860 p; d_ff=1533 subtracts 13,842 p -> 29,937,042 p (+0.00006% vs RoPE!)
+        "nope_forget": Item1BaselineConfig("nope_forget", d_ff=1533, train_max_len=512),
         # path_noconv used d_ff=1342 (29,940,504 p); use_w_shortconv=True adds 6*384*3=6,912 p (or 4*6*384=9,216 p)
         # d_ff=1340 subtracts 2*4,614=9,228 p -> 29,938,188..29,940,492 p (<= 0.012% vs RoPE 29,937,024!)
         "fla_path_conv": Item1BaselineConfig(
@@ -155,6 +158,17 @@ class Item1BaselineLM(nn.Module):
                         cfg.d_model, cfg.n_heads, cfg.d_ff, mode="alibi", train_max_len=cfg.train_max_len
                     )
                 )
+            elif cfg.variant == "nope_forget":
+                blocks.append(
+                    StandardCausalAttentionBlock(
+                        cfg.d_model,
+                        cfg.n_heads,
+                        cfg.d_ff,
+                        mode="nope_forget",
+                        train_max_len=cfg.train_max_len,
+                        forget_gate_bias=-4.0,
+                    )
+                )
             elif cfg.variant == "fla_path_conv":
                 if cfg.path_backend == "fla":
                     blocks.append(FLAPaTHConvCodeBlock(cfg.d_model, cfg.n_heads, cfg.d_ff, layer_idx=idx))
@@ -174,8 +188,15 @@ class Item1BaselineLM(nn.Module):
         nn.init.normal_(self.tok_emb.weight, mean=0.0, std=0.02)
         for blk in self.blocks:
             for name, p in blk.named_parameters():
-                # Preserve PaTH beta_proj/bt_proj near-identity bias=-2.0 and official FLA short-conv init
-                if "beta_proj.bias" in name or "bt_proj.bias" in name or "w_conv1d" in name or "short_conv" in name:
+                # Preserve PaTH beta_proj/bt_proj near-identity bias=-2.0, FLA short-conv init, and FoX forget_proj init
+                if (
+                    "beta_proj.bias" in name
+                    or "bt_proj.bias" in name
+                    or "w_conv1d" in name
+                    or "short_conv" in name
+                    or "forget_proj.weight" in name
+                    or "forget_proj.bias" in name
+                ):
                     continue
                 if p.ndim >= 2:
                     nn.init.normal_(p, mean=0.0, std=0.02)

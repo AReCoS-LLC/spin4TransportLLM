@@ -69,7 +69,12 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from spin4_transport import apply_rope_so2, build_alibi_bias
+from spin4_transport import (
+    apply_rope_so2,
+    build_alibi_bias,
+    compute_forget_cumsum,
+    fused_forget_flash_attention,
+)
 
 
 def apply_yarn_ntk_rope(
@@ -670,24 +675,55 @@ class DeltaProductBlock(nn.Module):
 
 
 class StandardCausalAttentionBlock(nn.Module):
-    """Pre-Norm standard causal attention block supporting RoPE, YaRN-RoPE, ALiBi, and NoPE."""
+    """Pre-Norm standard causal attention block supporting RoPE, YaRN-RoPE, ALiBi, NoPE, and NoPE+ForgetGate (FoX)."""
 
     def __init__(
-        self, d_model: int, n_heads: int, d_ff: int, *, mode: str = "rope", train_max_len: int = 32
+        self,
+        d_model: int,
+        n_heads: int,
+        d_ff: int,
+        *,
+        mode: str = "rope",
+        train_max_len: int = 32,
+        forget_gate_bias: float = -4.0,
     ) -> None:
         super().__init__()
-        if mode not in ("rope", "yarn_rope", "alibi", "nope"):
+        if mode not in ("rope", "yarn_rope", "alibi", "nope", "nope_forget"):
             raise ValueError(f"Unsupported mode: {mode}")
         self.d_model = d_model
         self.n_heads = n_heads
         self.dh = d_model // n_heads
         self.mode = mode
         self.train_max_len = int(train_max_len)
+        self.forget_gate_bias = float(forget_gate_bias)
         self.ln1 = nn.LayerNorm(d_model)
         self.qkv = nn.Linear(d_model, 3 * d_model, bias=False)
+        if self.mode == "nope_forget":
+            self.forget_proj: Optional[nn.Linear] = nn.Linear(d_model, n_heads, bias=True)
+            nn.init.zeros_(self.forget_proj.weight)
+            nn.init.constant_(self.forget_proj.bias, self.forget_gate_bias)
+        else:
+            self.forget_proj = None
         self.out_proj = nn.Linear(d_model, d_model, bias=False)
         self.ln2 = nn.LayerNorm(d_model)
         self.ff = nn.Sequential(nn.Linear(d_model, d_ff), nn.GELU(), nn.Linear(d_ff, d_model))
+
+    def compute_forget_bias(self, h: torch.Tensor) -> torch.Tensor:
+        """Exact per-head FP32/FP64 causal log-decay bias b_{h,t,s} = -(A_{h,t} - A_{h,s}),
+        identical to Spin4FrameTransportAttention.compute_forget_bias (zero Spin(4) rotations).
+        """
+        assert self.forget_proj is not None
+        _, T, _ = h.shape
+        with torch.amp.autocast(device_type=h.device.type, enabled=False):
+            fg_dt = torch.float64 if h.dtype == torch.float64 else torch.float32
+            w_f = self.forget_proj.weight.to(dtype=fg_dt)
+            b_f = self.forget_proj.bias.to(dtype=fg_dt)
+            alpha_fg = F.softplus(F.linear(h.to(dtype=fg_dt), w_f, b_f))  # (B, T, H) >= 0
+            A_fg = torch.cumsum(alpha_fg.transpose(1, 2), dim=-1)         # (B, H, T)
+            bias_fg = -(A_fg.unsqueeze(-1) - A_fg.unsqueeze(-2))          # (B, H, T, T)
+            tri_mask = torch.triu(torch.ones((T, T), dtype=torch.bool, device=h.device), diagonal=1)
+            bias_fg = bias_fg.masked_fill(tri_mask, float("-inf"))
+        return bias_fg
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         B, T, D = x.shape
@@ -703,6 +739,10 @@ class StandardCausalAttentionBlock(nn.Module):
         elif self.mode == "alibi":
             bias = build_alibi_bias(T, self.n_heads, causal=True, dtype=q.dtype, device=q.device)
             out = F.scaled_dot_product_attention(q, k, v, attn_mask=bias, is_causal=False)
+        elif self.mode == "nope_forget":
+            assert self.forget_proj is not None
+            _, A_fg = compute_forget_cumsum(h, self.forget_proj)
+            out = fused_forget_flash_attention(q, k, v, A_fg, causal=True)
         else:
             out = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         x = x + self.out_proj(out.transpose(1, 2).reshape(B, T, D))

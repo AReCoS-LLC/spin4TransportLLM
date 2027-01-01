@@ -53,6 +53,14 @@ from .control_dynamics import (
     verify_obltr_margins,
     zoh_discretize_batch,
 )
+from .forget_flash_attn import (
+    compute_forget_cumsum,
+    forget_attention_reference,
+    forget_decode_t1_reference,
+    fused_forget_decode_t1,
+    fused_forget_flash_attention,
+    get_last_forget_attn_backend,
+)
 from .triton_kernel import (
     HAS_TRITON,
     Pin4RecomputeTransportFunction,
@@ -159,6 +167,12 @@ __all__ = [
     "pin4_inverse",
     "pin4_parallel_prefix",
     "pin4_to_o4_matrix",
+    "compute_forget_cumsum",
+    "forget_attention_reference",
+    "forget_decode_t1_reference",
+    "fused_forget_decode_t1",
+    "fused_forget_flash_attention",
+    "get_last_forget_attn_backend",
     "fused_pin4_transport_qk_recompute",
     "fused_spin4_decode_step",
     "fused_spin4_transport_gqa_recompute",

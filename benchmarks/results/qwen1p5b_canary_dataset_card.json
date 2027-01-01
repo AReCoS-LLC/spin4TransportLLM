@@ -1,0 +1,16 @@
+{
+  "source_dataset": "codeparrot/codeparrot-clean",
+  "tokenizer": "Qwen/Qwen2.5-1.5B",
+  "shards_used": [
+    "file-000000000001.json.gz"
+  ],
+  "train_tokens": 25000000,
+  "val_tokens": 600000,
+  "val_code_files": 60,
+  "train_unique_repos": 7825,
+  "val_unique_repos": 205,
+  "repo_overlap": 0,
+  "train_sha256": "a93d47116d3620bc2aa8c15a5e9394c9ed12ce1d919469a4ade3034f82cdb978",
+  "val_sha256": "4395eefc0cc23259dff63fb790f9db1bc37c4cd7d5328598193f99d4c6847b53",
+  "build_wall_s": 25.2
+}

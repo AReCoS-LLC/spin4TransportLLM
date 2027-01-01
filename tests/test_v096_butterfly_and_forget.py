@@ -14,8 +14,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT / "benchmarks"))
 
+from bench_v093_item1_baselines import Item1BaselineLM, item1_locked_configs
 from bench_v094_so4_pin4_and_s5 import V094Spin4LM, v094_locked_configs
-from spin4_transport import Spin4FrameTransportAttention
+from spin4_transport import Spin4FrameTransportAttention, build_zero_wd_param_groups
 from spin4_transport.attention import _butterfly_cross_block_permute
 from spin4_transport.triton_kernel import fused_spin4_transport_qk
 
@@ -177,3 +178,65 @@ def test_v096_configs_param_parity_and_step() -> None:
         logits = m(ids)
         assert logits.shape == (1, 16, cfgs[name].vocab_size)
         assert torch.isfinite(logits).all()
+
+
+def test_v096_nope_forget_fox_control_param_parity_causality_and_zero_wd() -> None:
+    """Verify pure-FoX control (`nope_forget`, ZERO Spin(4)):
+      1. Exact parameter parity within 0.001% of RoPE 29,937,024 (`29,937,042`).
+      2. Preserves step-0 forget_proj init (weight == 0, bias == -4.0) after _init_gpt2_weights.
+      3. Receives exact weight_decay == 0.0 in build_zero_wd_param_groups.
+      4. Exact causality, FP32 precision at T=2048 under BF16 input, and bit-exact equivalence
+         with Spin4FrameTransportAttention.compute_forget_bias!
+    """
+    cfgs = item1_locked_configs()
+    assert "nope_forget" in cfgs
+    m = Item1BaselineLM(cfgs["nope_forget"])
+    pc = m.param_count()
+    rope_ref = 29_937_024
+    assert abs(pc - rope_ref) / float(rope_ref) < 1e-5, f"nope_forget param_count={pc} vs RoPE {rope_ref}"
+
+    # 2. Step-0 init preserved
+    blk0 = m.blocks[0]
+    assert blk0.forget_proj is not None
+    assert float(blk0.forget_proj.weight.abs().max().item()) == 0.0
+    assert float((blk0.forget_proj.bias - (-4.0)).abs().max().item()) < 1e-7
+
+    # 3. Zero weight decay on forget_proj weight & bias
+    pgs = build_zero_wd_param_groups(m, lr=1e-3, weight_decay=0.1)
+    fp_ids = {id(blk0.forget_proj.weight), id(blk0.forget_proj.bias)}
+    for pg in pgs:
+        for p in pg["params"]:
+            if id(p) in fp_ids:
+                assert pg["weight_decay"] == 0.0, "forget_proj must have weight_decay=0.0!"
+
+    # 4. Exact numerical equivalence with Spin4FrameTransportAttention.compute_forget_bias + causality + T=2048 FP32
+    torch.manual_seed(2098)
+    with torch.no_grad():
+        torch.nn.init.normal_(blk0.forget_proj.weight, mean=0.0, std=0.1)
+    s4_attn = Spin4FrameTransportAttention(
+        d_model=cfgs["nope_forget"].d_model,
+        n_heads=cfgs["nope_forget"].n_heads,
+        use_forget_gate=True,
+        forget_gate_bias=-4.0,
+    )
+    with torch.no_grad():
+        assert s4_attn.forget_proj is not None
+        s4_attn.forget_proj.weight.copy_(blk0.forget_proj.weight)
+        s4_attn.forget_proj.bias.copy_(blk0.forget_proj.bias)
+
+    h_bf16 = torch.randn(1, 2048, cfgs["nope_forget"].d_model, dtype=torch.bfloat16)
+    b_fox = blk0.compute_forget_bias(h_bf16)
+    b_s4 = s4_attn.compute_forget_bias(h_bf16)
+    assert b_fox.dtype == torch.float32
+    tril = torch.tril(torch.ones((2048, 2048), dtype=torch.bool))
+    assert float((b_fox[:, :, tril] - b_s4[:, :, tril]).abs().max().item()) == 0.0
+
+    # Causality check on full LM
+    ids1 = torch.randint(0, 100, (1, 16))
+    ids2 = ids1.clone()
+    ids2[:, 9:] = (ids2[:, 9:] + 7) % 100
+    m.eval()
+    with torch.no_grad():
+        y1 = m(ids1)
+        y2 = m(ids2)
+    assert float((y1[:, :9, :] - y2[:, :9, :]).abs().max().item()) < 1e-5
