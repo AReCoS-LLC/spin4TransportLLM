@@ -12,3 +12,8 @@ build/
 .DS_Store
 Thumbs.db
 docs_local/
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.log
+paper/*.out

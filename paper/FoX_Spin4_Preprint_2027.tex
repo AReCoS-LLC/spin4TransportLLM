@@ -1,173 +1,607 @@
 \documentclass[11pt,letterpaper]{article}
-\usepackage[margin=0.85in]{geometry}
+\usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
 \usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
 \usepackage{graphicx}
-\usepackage{xcolor}
-\usepackage{hyperref}
+\usepackage[table]{xcolor}
 \usepackage{microtype}
 \usepackage{caption}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\usepackage{cleveref}
 
-\definecolor{navy}{HTML}{0F2744}
-\definecolor{blueaccent}{HTML}{1F4E9E}
-\definecolor{tealaccent}{HTML}{0F766E}
-\definecolor{rowhl}{HTML}{ECFDF8}
-\definecolor{boxbg}{HTML}{F4F5F7}
+\input{foxSpin4Numbers.tex}
+
+% ---------------------------------------------------------------- colours
+\definecolor{navy}{HTML}{14212A}
+\definecolor{ctrlDeep}{HTML}{1F4E9E}
+\definecolor{ctrlTint}{HTML}{EEF4FB}
+\definecolor{ctrlHead}{HTML}{D3E6F8}
+\definecolor{ctrlBar}{HTML}{2F6DB0}
+\definecolor{fillPaper}{HTML}{F4F5F7}
+\definecolor{okTint}{HTML}{E6F4EC}
+\definecolor{okBody}{HTML}{F6FBF8}
+\definecolor{okBar}{HTML}{2E8B57}
+\definecolor{okDeep}{HTML}{175636}
+\definecolor{limBody}{HTML}{FEF6F0}
+\definecolor{limHead}{HTML}{FCEBDD}
+\definecolor{limBar}{HTML}{E0701F}
+\definecolor{limDeep}{HTML}{A84F12}
+\definecolor{slate}{HTML}{4E5E69}
+\definecolor{teal}{HTML}{0F766E}
 
 \hypersetup{
-  colorlinks=true,
-  linkcolor=blueaccent,
-  urlcolor=blueaccent,
-  citecolor=blueaccent,
-  pdftitle={FoX-Spin(4): Non-Commutative SO(4) Frame-Transport Attention with Scalar Forgetting Gate},
+  colorlinks=true, linkcolor=ctrlDeep, urlcolor=ctrlDeep, citecolor=ctrlDeep,
+  pdftitle={FoX-Spin(4): Forgetting-Gated Non-Commutative Spin(4) Frame Transport for FlashAttention},
   pdfauthor={Ahmed Hussein}
 }
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{itemsep=2pt,topsep=3pt}
 
-\title{\vspace{-1.2em}\textbf{\color{navy}FoX-Spin(4): Non-Commutative $\mathrm{SO}(4)$ Frame-Transport Attention with Scalar Forgetting Gate}}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+% ------------------------------------------------------------ callout boxes
+\newtcolorbox{keybox}[1]{enhanced,breakable=false,colback=ctrlTint,colframe=ctrlBar!60,
+  boxrule=0.45pt,leftrule=2.5pt,arc=1.5pt,left=5pt,right=5pt,top=3pt,bottom=3pt,
+  colbacktitle=ctrlHead,coltitle=ctrlDeep,fonttitle=\sffamily\bfseries\small,title={#1},
+  borderline west={2.5pt}{0pt}{ctrlBar}}
+\newtcolorbox{okbox}[1]{enhanced,breakable=false,colback=okBody,colframe=okBar!60,
+  boxrule=0.45pt,leftrule=2.5pt,arc=1.5pt,left=5pt,right=5pt,top=3pt,bottom=3pt,
+  colbacktitle=okTint,coltitle=okDeep,fonttitle=\sffamily\bfseries\small,title={#1},
+  borderline west={2.5pt}{0pt}{okBar}}
+\newtcolorbox{limbox}[1]{enhanced,breakable=false,colback=limBody,colframe=limBar!60,
+  boxrule=0.45pt,leftrule=2.5pt,arc=1.5pt,left=5pt,right=5pt,top=3pt,bottom=3pt,
+  colbacktitle=limHead,coltitle=limDeep,fonttitle=\sffamily\bfseries\small,title={#1},
+  borderline west={2.5pt}{0pt}{limBar}}
+
+% ------------------------------------------------------------ table helpers
+\newcommand{\band}[2]{\rowcolor{ctrlTint}\multicolumn{#1}{@{}l}{\color{ctrlDeep}\sffamily\bfseries\small #2}\\}
+\newcommand{\shade}{\rowcolor{fillPaper}}
+\newcommand{\win}{\rowcolor{okTint}}
+\newcommand{\pct}{\%}
+\newcommand{\K}{\mathrm{K}}
+\newcommand{\SO}{\mathrm{SO}}
+\newcommand{\Spin}{\mathrm{Spin}}
+\newcommand{\SU}{\mathrm{SU}}
+\newcommand{\so}{\mathfrak{so}}
+\newcommand{\su}{\mathfrak{su}}
+\newcommand{\softplus}{\operatorname{softplus}}
+\newcommand{\fs}{FoX-Spin(4)}
+
+\title{\vspace{-1.5em}\textbf{\color{navy}FoX-Spin(4): Forgetting-Gated Non-Commutative $\Spin(4)$ Frame Transport\\for Length-Extrapolating FlashAttention}}
 \author{
   \textbf{Ahmed Hussein}\\
-  AReCoS LLC \\
-  \texttt{info@arecos.net} \\
-  \small Code \& Raw JSONs (Apache-2.0): \url{https://github.com/AReCoS-LLC/spin4TransportLLM}
+  AReCoS LLC\\
+  \texttt{info@arecos.net}\\[2pt]
+  \small Code, Triton kernels and raw benchmark JSONs (Apache-2.0):\\ \small\url{https://github.com/AReCoS-LLC/spin4TransportLLM}
 }
-\date{January 1, 2027 \quad (v0.2)}
+\date{January 1, 2027 \quad (preprint v0.2)}
 
 \begin{document}
 \maketitle
+\thispagestyle{empty}
 
 \begin{abstract}
-Standard rotary positional embeddings (RoPE) act in commutative 2D $\mathrm{SO}(2)$ planes and struggle to encode non-commutative nested structure, while recent scalar forgetting mechanisms (Forgetting Transformer, FoX) erase stale context cleanly via 1D log-decay but remain blind to nested state order. Conversely, pure orthogonal $\mathrm{SO}(4)$ frame transport tracks non-commutative stacks but preserves norms ($\det \equiv +1$), causing stale past context to leak once orthogonal axes saturate. We introduce \textbf{FoX-Spin(4)}, a FlashAttention-factorable causal attention mechanism combining surjective $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R \to \mathrm{SO}(4)$ frame transport with an FP32 cumulative scalar forgetting gate $S_{i,j} = (U_i q_i)^\top (U_j k_j)/\sqrt{d} - (A_i - A_j)$. By exploiting exact softmax row-shift invariance ($\partial \mathcal{L}/\partial A_i \equiv 0$), we implement a standalone Pure-Triton FlashAttention-2 forward/backward kernel and Split-K $T{=}1$ FlashDecoding kernel with zero atomics and zero external \texttt{fla} dependencies. In a matched 8-seed from-scratch $2\times 2$ causal factorial at $30\text{M}$ parameters ($100\text{M}$ real Python tokens/seed), FoX-Spin(4) beats Pure FoX \textbf{8/8 seeds} across all three metrics ($1\times$ PPL $4.2979$ vs.\ $4.4021$, $p = 8.0{\times}10^{-5}$; $4\times$ depth $d{\ge}3$ $67.18\%$ vs.\ $65.74\%$, $p = 5.3{\times}10^{-5}$; $4\times$ AST scope $40.21\%$ vs.\ $38.00\%$, $p = 0.00374$, exact $p_{\text{perm}} = 0.00781$) and outperforms official \texttt{FLA 0.6.2 PaTH +conv} on $4\times$ AST scope ($40.21\%$ vs.\ $39.19\%$, $7/8$, $p_t = 0.0215$) while running \textbf{+20.2\% faster} at $32\text{K}$ prefill and \textbf{+17.1\% faster} at $32\text{K}$ training. At production \texttt{Qwen2.5-1.5B} geometry ($28\text{L}$, GQA $G{=}6$, $D_h{=}128$), $\mathrm{Spin}(4)$ adds only \textbf{3.8\%--4.2\%} compute overhead at $T{=}32\text{K}$ with lower prefill VRAM than RoPE+FA2 ($8.04$ vs.\ $8.22\text{ GiB}$). Finally, in $100\text{M}$-token zero-RoPE attention-swap uptraining of \texttt{Qwen2.5-1.5B} ($T_{\text{train}}{=}2\text{K}$), FoX-Spin(4) achieves \textbf{zero perplexity degradation from $2\text{K}$ to $16\text{K}$} ($2.77 \to 2.56 \to 2.76$), beating Pure FoX ($3.06 \to 6.30 \to 6.53$) by \textbf{2.46$\times$/2.36$\times$} in PPL and \textbf{+14.0/+14.5 pp} in $8\text{K}/16\text{K}$ Python AST $d{\ge}3$ accuracy. All code, Triton kernels, and raw benchmark JSONs are released under Apache-2.0.
+\noindent
+Softmax attention needs two capabilities that current position mechanisms provide only one at a time: an \emph{order-sensitive} signal that distinguishes nested structure, and a \emph{decay} signal that removes stale context. A data-dependent scalar forget gate (the Forgetting Transformer, FoX) supplies decay, but its bias $-(A_i-A_j)$ is a sum of gate values and is therefore invariant to their order. Data-dependent orthogonal frame transport supplies order, but an orthogonal map preserves norms, so a transport-only model can rotate a stale key away but can never attenuate it. We introduce \textbf{\fs}, which composes the two in one score,
+$S_{i,j} = (U_i q_i)^\top (U_j k_j)/\sqrt{D_h} - (A_i - A_j)$, with $U_t \in \SO(4)^{D_h/4}$ given by a surjective $\Spin(4)\cong S^3\times S^3$ exponential parameterization and accumulated by an associative quaternion scan, and $A_t=\sum_{u\le t}\softplus(g_u)$ accumulated in FP32. Because $U_t$ is exactly orthogonal, the transport folds into a one-time rotation of $Q$ and $K$, and the forget bias is a rank-two additive term inside each tile, so the model runs in a single FlashAttention-2 kernel with $O(T)$ memory and a length-independent decode state of $\bFsStateB$~B ($\bFsStateKiB$~KiB) at the geometry of Qwen2.5-1.5B. In an $\xSeeds$-seed from-scratch $2\times2$ factorial at $\xParams$M parameters, \fs{} beats Pure FoX in $\wPfoxPpl/8$ seeds on each of three metrics (exact paired permutation $p=\qPfoxScope$) and beats FLA~0.6.2 PaTH attention with convolution on $4\times$ AST scope accuracy ($\xFsScope\pct$ vs.\ $\xPathScope\pct$, $\wPathScope/8$ seeds, $p_t=\tPathScope$). Our Pure-Triton kernels pass $\sFlashPass$ forward/backward and $\sDecodePass$ Split-K decode parity checks, and at $T=32\K$ on one NVIDIA L4 run $\sGainPre\pct$ faster in prefill and $\sGainTrain\pct$ faster in training than PaTH with convolution. Swapping attention in all $\gLayers$ layers of Qwen2.5-1.5B and removing RoPE, $100$M tokens of uptraining give \fs{} a perplexity of $\uFsPplTwo/\uFsPplEight/\uFsPplSixteen$ at $2\K/8\K/16\K$ (train length $2\K$), against $\uPfoxPplTwo/\uPfoxPplEight/\uPfoxPplSixteen$ for Pure FoX, with $+\uDthreeGainEight/{+}\uDthreeGainSixteen$~pp Python AST depth accuracy at $8\K/16\K$. All code, kernels and raw result files are released under Apache-2.0.
 \end{abstract}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Long-context models of structured text such as source code must do two different things with the past. They must track \emph{nested, ordered} structure: which of several open scopes a token belongs to, and in which order delimiters were opened. They must also \emph{forget}: content from a closed function or an unrelated file should stop competing for attention mass. Rotary position embeddings (RoPE)~\cite{su2024roformer} and their extensions~\cite{peng2024yarn} encode position with fixed, commuting $\SO(2)$ rotations indexed by absolute position. They carry no information about the content between two tokens and extrapolate poorly beyond the training length without rescaling. Linear biases (ALiBi)~\cite{press2022alibi} add a static recency prior.
+
+Two recent data-dependent mechanisms attack the problem from opposite sides.
+\begin{itemize}
+  \item \textbf{Scalar forgetting.} The Forgetting Transformer (FoX)~\cite{lin2025fox} adds $-(A_i-A_j)$ to the attention logit, where $A_t$ is a cumulative sum of non-negative, input-dependent forget rates. It removes stale context cleanly and fits inside FlashAttention. However, $A_i-A_j=\sum_{u=j+1}^{i}\alpha_u$ depends only on the \emph{multiset} of rates between the two tokens, not on their order (\Cref{prop:commute}). On its own, the forget gate therefore cannot tell nested structures with the same gate values apart. In our 1.5B-parameter experiment, Pure FoX without RoPE degrades from perplexity $\uPfoxPplTwo$ at the $2\K$ training length to $\uPfoxPplEight$ at $8\K$.
+  \item \textbf{Orthogonal frame transport.} Data-dependent rotations $U_t\in\SO(4)$, accumulated along the sequence, make the logit depend on the \emph{ordered} product of rotations between $j$ and $i$ (\Cref{prop:relative}). Because $\|U_tv\|=\|v\|$ and $\det U_t=+1$, transport can rotate a stale key out of alignment with the query but cannot shrink it (\Cref{prop:noattn}). Stale context keeps competing for attention mass, and a transport-only model has the worst perplexity of all our positional arms except NoPE (\Cref{tab:30m}).
+\end{itemize}
+
+\fs{} combines the two in one logit. The transport term carries order and the forget term carries decay. Because the transport is exactly orthogonal, it commutes with the inner product and can be applied to $Q$ and $K$ once, before the kernel. The forget term is a rank-two additive correction of each score tile. The combined model is therefore a standard FlashAttention-2~\cite{dao2024fa2} computation with two extra vectors per tile.
+
+\paragraph{Contributions.}
+\begin{enumerate}[label=(\roman*)]
+  \item A surjective parameterization of data-dependent $\SO(4)$ frames through $\Spin(4)\cong S^3\times S^3$ with the closed-form $\SU(2)$ exponential map, composed by an associative quaternion scan in $O(T)$ work and $O(\log T)$ depth (\Cref{sec:transport}).
+  \item A proof that the combined score factorizes into FlashAttention-2 with exact softmax row-shift invariance, giving a backward pass for the forget gate with zero atomic operations, and a length-independent decode state (\Cref{sec:fa2,sec:decode}).
+  \item A zero-RoPE attention-swap recipe for pretrained GQA models: identity initialization, isolated zero-weight-decay parameter groups and an exact chunked language-model-head backward pass (\Cref{sec:uptrain}).
+  \item Three experiments whose every number is generated from the released JSON files: a matched $\xSeeds$-seed from-scratch $2\times2$ factorial at $\xParams$M parameters, a Pure-Triton systems study from $2\K$ to $32\K$ tokens, and a $100$M-token uptraining of Qwen2.5-1.5B~\cite{qwen25} (\Cref{sec:exp}).
+\end{enumerate}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fox_spin4_scaling_figure.pdf}
-  \caption{\textbf{Overview of FoX-Spin(4) scaling and causal ablations.} \textbf{(A)} $30\text{M}$ from-scratch $2\times 2$ factorial ($n{=}8$ seeds, $100\text{M}$ Python tokens/seed): neither $\mathrm{Spin}(4)$ alone nor Pure FoX alone beats official \texttt{FLA 0.6.2 PaTH +conv}, while combining them wins \textbf{8/8} over Pure FoX and \textbf{7/8} over PaTH. \textbf{(B)} \texttt{Qwen2.5-1.5B} $100\text{M}$-token zero-RoPE uptraining ($T_{\text{train}}{=}2\text{K}$): FoX-Spin(4) exhibits zero $2\text{K}{\to}16\text{K}$ ($8\times$) perplexity degradation while Pure FoX degrades $2.46\times$ at $8\text{K}$. \textbf{(C)} \texttt{Qwen2.5-1.5B} $32\text{K}$ Pure-Triton prefill throughput on a single $22.6\text{ GiB}$ NVIDIA L4: $\mathrm{Spin}(4)$ adds only $3.8\%$ compute overhead over Pure FoX and uses less VRAM than RoPE+FA2.}
+  \caption{\textbf{\fs{} at three scales.} \textbf{(A)} $\xParams$M from-scratch factorial, $\xSeeds$ matched seeds, $100$M Python tokens per seed: $4\times$ length-extrapolation AST scope accuracy. \fs{} beats Pure FoX in $\wPfoxScope/8$ seeds and FLA~0.6.2 PaTH+conv in $\wPathScope/8$ seeds. \textbf{(B)} Qwen2.5-1.5B after $100$M tokens of zero-RoPE uptraining at $T_{\mathrm{train}}=2\K$: held-out Python perplexity at $1\times$, $4\times$ and $8\times$ the training length. The native-RoPE model is the $18$T-token-pretrained reference ceiling. \textbf{(C)} Prefill throughput at Qwen2.5-1.5B geometry on one NVIDIA L4 (BF16, batch 1). All panels are generated by \texttt{paper/make\_fox\_spin4\_figure.py} from \texttt{benchmarks/results/*.json}.}
   \label{fig:hero}
 \end{figure}
 
-\section{Introduction}
-Long-context sequence modeling over structured domains such as source code requires two distinct capabilities: (i) \emph{non-commutative state tracking} to distinguish nested scopes (e.g., matching nested delimiters and lexical bindings across arbitrary depth), and (ii) \emph{selective forgetting} to clear stale context across function, block, or topic resets. Existing attention parameterizations address these mechanisms asymmetrically:
-\begin{itemize}
-  \item \textbf{Commutative rotations (RoPE, YaRN, ALiBi)}~\cite{su2024roformer,peng2024yarn,press2022alibi} either commute across 2D $\mathrm{SO}(2)$ planes or apply static distance-based decay, limiting data-dependent structural tracking.
-  \item \textbf{Scalar forgetting attention (FoX)}~\cite{lin2025fox} introduces a data-dependent cumulative scalar log-decay $-(A_i - A_j)$ inside FlashAttention. While effective for erasing stale context, a 1D scalar commutes and cannot encode non-commutative stack order.
-  \item \textbf{Pure orthogonal transport ($\mathrm{SO}(4)$)} tracks non-commutative order via data-dependent 4D rotations $U_t \in \mathrm{SO}(4)$, but $\det(U_t) \equiv +1$ preserves vector norms indefinitely, causing stale context to leak once orthogonal subspaces saturate.
-  \item \textbf{Householder reflection transport (PaTH)}~\cite{yang2025path} mixes rotation and erasure via $I - \beta w w^\top$, but breaks orthogonality ($M^{-1} \ne M^\top$), sacrificing standard FlashAttention factorability and incurring significant throughput overhead at $32\text{K}$ context.
-\end{itemize}
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
 
-We show that pairing non-commutative $\mathrm{SO}(4)$ frame transport with an FP32 cumulative scalar forgetting gate yields \textbf{FoX-Spin(4)}: a strictly super-additive, FlashAttention-factorable attention mechanism with $O(T)$ memory up to $32\text{K}$ and $O(1)$ persistent decode state.
+\paragraph{Static position encodings.}
+RoPE~\cite{su2024roformer} rotates $2$-dimensional sub-blocks of $q$ and $k$ by angles proportional to absolute position, so $\langle R_iq,R_jk\rangle$ depends on $i-j$ only. The rotations commute and ignore content. Context-extension methods such as position interpolation~\cite{chen2023pi} and YaRN~\cite{peng2024yarn} rescale RoPE frequencies to reach longer windows. ALiBi~\cite{press2022alibi} replaces rotations with a fixed linear bias $-m_h(i-j)$. NoPE, the causal Transformer without explicit positions, can still infer position through the causal mask~\cite{haviv2022nope,kazemnejad2023nope}, but in our experiments it extrapolates poorly.
 
-\section{Mathematical Formulation and Pure-Triton Kernel}
+\paragraph{Data-dependent decay.}
+RetNet~\cite{sun2023retnet} uses a fixed exponential decay. FoX~\cite{lin2025fox} makes the decay data-dependent inside softmax attention, with logit bias $-(A_i-A_j)$, and keeps FlashAttention compatibility. FoX is reported to work without explicit position embeddings; we call this configuration \emph{Pure FoX}. \fs{} keeps the FoX gate unchanged and adds an order-sensitive term.
 
-\subsection{Attention Score and Surjective $\mathrm{Spin}(4) \to \mathrm{SO}(4)$ Transport}
-For query $q_i \in \mathbb{R}^{D_h}$, key $k_j \in \mathbb{R}^{D_h}$, and value $v_j \in \mathbb{R}^{D_h}$ (grouped into $B_4 = D_h/4$ four-dimensional blocks), FoX-Spin(4) defines the causal attention score for $j \le i$:
+\paragraph{Data-dependent transport.}
+PaTH attention~\cite{yang2025path} accumulates data-dependent Householder-like factors $I-\beta_t w_tw_t^\top$ and is available in the Flash Linear Attention library (FLA~0.6.2)~\cite{yang2024fla}. For $\beta_t\in(0,2)$ these factors are not orthogonal, so the cumulative transform cannot be absorbed into a one-time rotation of $Q$ and $K$, and PaTH needs its own blockwise attention algorithm. \fs{} restricts the transport to the orthogonal group and obtains decay from a separate scalar gate. The attention kernel is then standard FlashAttention-2 with a bias.
+
+\paragraph{Linear attention and delta rules.}
+Gated Linear Attention (GLA)~\cite{yang2024gla}, DeltaNet~\cite{schlag2021fwp,yang2024deltanet} and Gated DeltaNet~\cite{yang2025gdn} replace the softmax key-value cache with a fixed-size matrix state updated by gated or delta-rule recurrences. Their decode memory is $O(1)$ in sequence length, at the cost of compressing the history. \fs{} keeps exact softmax attention over a standard key-value cache and adds only an $O(1)$ \emph{transport} state. It is a position and decay mechanism for softmax attention, not a replacement for the cache.
+
+\paragraph{Kernels.}
+FlashAttention~\cite{dao2022fa,dao2024fa2} computes exact attention in SRAM tiles with an online softmax. Flash-Decoding~\cite{dao2023flashdecoding} splits the key-value axis for single-token decode. Our kernels are written in Triton~\cite{tillet2019triton} and do not depend on the \texttt{fla} package.
+
+% =====================================================================
+\section{Method}
+\label{sec:method}
+
+\paragraph{Notation.}
+A layer has $H$ query heads and $H_{kv}$ key-value heads of width $D_h$, with group size $G=H/H_{kv}$. Each head vector is split into $B_4=D_h/4$ blocks in $\mathbb{R}^4\cong\mathbb{H}$, identified with the quaternions $a+b\mathbf{i}+c\mathbf{j}+d\mathbf{k}$. Quaternion multiplication is the Hamilton product, $\bar p$ is the conjugate, and $S^3=\{p\in\mathbb{H}:\|p\|=1\}\cong\SU(2)$.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={draw=slate,line width=0.5pt,rounded corners=1pt,align=center,inner sep=3pt,minimum height=9mm,fill=white},
+  tr/.style={box,fill=ctrlTint,draw=ctrlBar},
+  fg/.style={box,fill=limBody,draw=limBar},
+  kr/.style={box,fill=okBody,draw=okBar,minimum height=11mm,minimum width=93mm},
+  arr/.style={-{Stealth[length=1.7mm]},line width=0.55pt,draw=slate},
+  lab/.style={font=\sffamily\scriptsize,text=slate},
+  badge/.style={circle,text=white,inner sep=0.9pt,font=\sffamily\scriptsize\bfseries}]
+  % lane 1: transport
+  \node[box]            (x)    at (0,-1.6)   {$x_t$\\hidden state};
+  \node[tr]             (conv) at (2.75,0)   {causal depthwise\\conv, $k=\uConvK$};
+  \node[tr]             (gen)  at (6.0,0)    {rank-$\uRank$ generator\\$\Delta\omega_t=\pi\tanh(\cdot)\,\sigma(g_t)$};
+  \node[tr]             (exp)  at (9.55,0)   {exponential map\\$\su(2)^2\to S^3\times S^3$};
+  \node[tr]             (scan) at (13.0,0)   {associative scan\\$P_t=r_1r_2\cdots r_t$};
+  % lane 2: projections and rotation
+  \node[box]            (qkv)  at (6.0,-1.6) {$q_t,\,k_t,\,v_t$ from pretrained $W_Q,W_K,W_V$\\(no RoPE)};
+  \node[box]            (rot)  at (13.0,-1.6){rotate once\\$\tilde q_i=U_iq_i,\ \tilde k_j=U_jk_j$};
+  % lane 3: forgetting
+  \node[fg]             (fp)   at (3.0,-3.2) {forget rate\\$\alpha_t=\softplus(w_f^\top x_t+b_f)$};
+  \node[fg]             (cs)   at (9.0,-3.2) {FP32 cumulative sum\\$A_t=\sum_{u\le t}\alpha_u$};
+  \node[box,fill=fillPaper] (dec) at (16.35,-4.95) {decode state per layer:\\conv window, $(P_L,P_R)$, $A_t$\\$=\bPerLayerB$~B for any $T$};
+  % lane 4: fused kernel
+  \node[kr]             (fa)   at (8.7,-4.95){fused Pure-Triton FlashAttention-2 tile, online softmax, $O(T)$ memory\\[2pt]
+                                             $S_{IJ}=\tilde Q_I\tilde K_J^\top/\sqrt{D_h}\;-\;a_I\mathbf 1^\top\;+\;\mathbf 1\,a_J^\top$};
+  % arrows
+  \draw[arr] (x.east) -- (1.05,-1.6) |- (conv.west);
+  \draw[arr] (x.east) -- (qkv.west);
+  \draw[arr] (1.05,-1.6) |- (fp.west);
+  \draw[arr] (conv) -- (gen);
+  \draw[arr] (gen) -- (exp);
+  \draw[arr] (exp) -- (scan);
+  \draw[arr] (scan) -- node[lab,right]{$U_t$} (rot);
+  \draw[arr] (qkv) -- node[lab,above]{$q_t,k_t$} (rot);
+  \draw[arr] (fp) -- (cs);
+  \draw[arr] (cs.south) -- node[lab,right]{$A_t$} (cs.south |- fa.north);
+  \draw[arr] (rot.south) -- node[lab,left]{$\tilde q,\tilde k$} (rot.south |- fa.north);
+  \draw[arr] (qkv.south) -- node[lab,right,pos=0.3]{$v_t$} (qkv.south |- fa.north);
+  \draw[arr,dashed] (fa.east) -- (dec.west);
+  % callout badges
+  \node[badge,fill=ctrlDeep] at (gen.north west)  {1};
+  \node[badge,fill=ctrlDeep] at (scan.north west) {2};
+  \node[badge,fill=limDeep]  at (cs.north west)   {3};
+  \node[badge,fill=okDeep]   at (fa.north west)   {4};
+\end{tikzpicture}}
+\caption{\textbf{\fs{} attention layer.} \textbf{(1)}~A low-rank, boundary-gated generator predicts six Lie-algebra coordinates per $4$-dimensional block and key-value head. \textbf{(2)}~The exact exponential map and an associative Hamilton-product scan give cumulative unit-quaternion pairs, which act on $\mathbb{R}^4$ as the orthogonal frames $U_t$ of \cref{eq:apply}. \textbf{(3)}~A FoX scalar forget gate is accumulated in FP32. \textbf{(4)}~After $Q$ and $K$ are rotated once, both terms enter an unmodified online-softmax FlashAttention-2 tile as a rank-two bias. Blue: transport path; orange: forgetting path; green: fused kernel.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{\texorpdfstring{Surjective $\Spin(4)\to\SO(4)$ frame transport}{Surjective Spin(4) to SO(4) frame transport}}
+\label{sec:transport}
+
+\paragraph{Action of $\Spin(4)$ on $\mathbb{R}^4$.}
+A pair of unit quaternions $(p_L,p_R)\in S^3\times S^3$ acts on a block $v\in\mathbb{H}$ by
 \begin{equation}
-  S_{i,j} = \frac{(U_i q_i)^\top (U_j k_j)}{\sqrt{D_h}} - (A_i - A_j), \qquad
-  A_t = \sum_{u=1}^{t} \mathrm{softplus}(w_f^\top x_u + b_f) \ge 0.
+  \rho(p_L,p_R)\,v = p_L\,v\,\bar p_R .
+  \label{eq:apply}
+\end{equation}
+The map $\rho$ is a group homomorphism $S^3\times S^3\to\SO(4)$. It is surjective with kernel $\{(1,1),(-1,-1)\}$, which is the classical isomorphism $\Spin(4)\cong\SU(2)\times\SU(2)$. Every $\rho(p_L,p_R)$ is exactly orthogonal with determinant $+1$.
+
+\paragraph{Generator network.}
+For each token, layer and key-value head, a lightweight network predicts six coordinates per block, $\Delta\omega_t=(\omega_{L,t},\omega_{R,t})\in\mathbb{R}^3\times\mathbb{R}^3\cong\su(2)\oplus\su(2)\cong\so(4)$:
+\begin{equation}
+  \Delta\omega_t = \pi\,\tanh\!\big(W_{\uparrow}W_{\downarrow}\,c_t\big)\odot\sigma\!\big(w_g^\top c_t+b_g\big),
+  \qquad c_t=\mathrm{conv}_{k}(x)_t .
+  \label{eq:gen}
+\end{equation}
+Here $\mathrm{conv}_k$ is a causal depthwise convolution with kernel size $k=\uConvK$, $W_{\downarrow}\in\mathbb{R}^{r\times d}$ and $W_{\uparrow}$ form a rank-$r=\uRank$ bottleneck, and $\sigma(w_g^\top c_t+b_g)$ is a token-selective boundary gate per key-value head. In the implementation this gate is the projection \texttt{self\_attn.gate\_proj}. The $\pi\tanh$ bound keeps every coordinate in $(-\pi,\pi)$.
+
+\paragraph{Exponential map.}
+Each half is mapped to $S^3$ by the closed-form $\SU(2)$ exponential
+\begin{equation}
+  \exp(\omega) = \big(\cos\theta,\ \operatorname{sinc}\theta\;\omega\big),\qquad \theta=\|\omega\|_2,\quad \operatorname{sinc}\theta=\frac{\sin\theta}{\theta},
+  \label{eq:exp}
+\end{equation}
+which gives $r_{L,t}=\exp(\omega_{L,t})$ and $r_{R,t}=\exp(\omega_{R,t})$. It is evaluated with the Taylor series of $\cos$ and $\operatorname{sinc}$ near $\theta=0$, and its analytic vector-Jacobian product is bounded at $\theta=0$. The output has unit norm by construction. Because $\theta\in[0,\pi]$ already reaches every point of $S^3$, the map is surjective, and with \cref{eq:apply} the parameterization covers all of $\SO(4)$, including $180^\circ$ rotations. The rational Cayley alternative $q(u)=(1,u)/\sqrt{1+\|u\|^2}$ reaches only the open hemisphere $q_0>0$ and is not surjective. Both maps are implemented; all experiments in this paper use the exponential map.
+
+\paragraph{Composition by associative scan.}
+Cumulative frames are the ordered products
+\begin{equation}
+  P_{L,t}=r_{L,1}r_{L,2}\cdots r_{L,t},\qquad P_{R,t}=r_{R,1}r_{R,2}\cdots r_{R,t},\qquad U_t=\rho(P_{L,t},P_{R,t}).
+  \label{eq:scan}
+\end{equation}
+The Hamilton product is associative but not commutative, so \cref{eq:scan} is a parallel prefix product~\cite{blelloch1990prefix} with $O(T)$ work and $O(\log T)$ depth. It is implemented with \texttt{tl.associative\_scan}, and each prefix is renormalized onto $S^3$ to remove floating-point drift. For long sequences a two-pass chunked variant writes only one endpoint quaternion pair per chunk of $512$ tokens to high-bandwidth memory (HBM) and recomputes intra-chunk prefixes in SRAM. The backward pass propagates through the scan with an exact reverse cumulative sum in the Lie algebra. No frame tensor of size $T$ is stored for backpropagation.
+
+\begin{proposition}[Relative, order-sensitive transport]
+\label{prop:relative}
+Let $M_{j\to i}=\rho\big(r_{L,j+1}\cdots r_{L,i},\ r_{R,j+1}\cdots r_{R,i}\big)$ for $j\le i$. Then
+\begin{equation}
+  (U_iq)^\top(U_jk) = q^\top M_{j\to i}^\top\,k .
+  \label{eq:relative}
+\end{equation}
+The transport logit depends only on the rotations between $j$ and $i$, in their order, and not on the absolute position or on tokens before $j$.
+\end{proposition}
+\begin{proof}
+$P_{L,i}=P_{L,j}\,(r_{L,j+1}\cdots r_{L,i})$ and likewise for $R$. Because $\rho$ is a homomorphism, $U_i=U_jM_{j\to i}$. Orthogonality gives $U_i^\top U_j=M_{j\to i}^\top U_j^\top U_j=M_{j\to i}^\top$.
+\end{proof}
+
+\begin{remark}
+If the generator outputs a constant $\Delta\omega$ with commuting components, $M_{j\to i}$ reduces to a power of a fixed rotation, which is a RoPE-style relative encoding in $\SO(4)$. A data-dependent, non-commuting $\Delta\omega_t$ makes $M_{j\to i}$ depend on the \emph{ordered content} between the two tokens. This is the property nested structure requires.
+\end{remark}
+
+\subsection{FP32 scalar forgetting gate}
+\label{sec:forget}
+
+Following FoX~\cite{lin2025fox}, every query head $h$ has a forget rate and cumulative sum
+\begin{equation}
+  \alpha_{h,t}=\softplus(w_{f,h}^\top x_t+b_{f,h})\ \ge 0,\qquad A_{h,t}=\sum_{u=1}^{t}\alpha_{h,u}.
+  \label{eq:forget}
+\end{equation}
+$A_{h,t}$ is computed in FP32 outside autocast. With the initialization $w_f=0$, $b_f=\uForgetBias$ used below, $\alpha=\softplus(\uForgetBias)\approx\uAlphaInit$, so $A_t$ reaches about $\uAInitTt$ at $T=32{,}768$. At that magnitude the BF16 grid spacing is $0.5$, far larger than one increment of $\alpha$, so a BF16 running sum would lose every increment. The FP32 spacing is about $7.6{\times}10^{-6}$. Inside the kernel the bias $-(A_i-A_j)\le0$ is formed as a difference of FP32 values. By Sterbenz's lemma this difference is exact whenever $A_j\ge A_i/2$, which covers the near-diagonal region that carries most of the attention mass.
+
+\begin{proposition}[Scalar forgetting is order-blind]
+\label{prop:commute}
+For fixed $q_i,k_j$ and fixed forget rates, the FoX logit $q_i^\top k_j/\sqrt{D_h}-\sum_{u=j+1}^{i}\alpha_u$ is invariant under any permutation of $\{\alpha_{j+1},\dots,\alpha_i\}$.
+\end{proposition}
+\noindent This follows directly from the commutativity of addition. Without RoPE, the only position signal in Pure FoX is this order-blind sum, plus whatever the causal mask exposes implicitly.
+
+\begin{proposition}[Orthogonal transport cannot attenuate]
+\label{prop:noattn}
+For any frames $U_i,U_j\in\SO(4)^{B_4}$, $|(U_iq)^\top(U_jk)|\le\|q\|\,\|k\|$, with equality attainable at every distance $i-j$.
+\end{proposition}
+\noindent Orthogonal transport can only move a stale key's logit within $[-\|q\|\|k\|,\|q\|\|k\|]$ by rotation. It cannot drive the key's softmax weight towards zero in a distance-monotone way. The forget term supplies exactly this missing decay.
+
+\subsection{The FoX-Spin(4) score and its FlashAttention-2 factorization}
+\label{sec:fa2}
+
+For causal positions $j\le i$ the \fs{} logit of head $h$ is
+\begin{equation}
+  S_{i,j} = \frac{(U_iq_i)^\top(U_jk_j)}{\sqrt{D_h}}-(A_i-A_j)
+          = \frac{q_i^\top M_{j\to i}^\top k_j}{\sqrt{D_h}}-\sum_{u=j+1}^{i}\alpha_u .
   \label{eq:score}
 \end{equation}
-Each 4D block transport matrix $U_t \in \mathrm{SO}(4)$ is accumulated via the surjective Lie-group exponential map on $\mathrm{Spin}(4) \cong \mathrm{SU}(2)_L \times \mathrm{SU}(2)_R$, represented by paired unit quaternions $(q_{L,t}, q_{R,t})$ acting on $v \in \mathbb{R}^4 \cong \mathbb{H}$ as $U_t(v) = q_{L,t}\, v\, q_{R,t}^*$. Incremental generators $\Delta \Omega_t \in \mathfrak{so}(4)$ are predicted from hidden states through a causal depthwise convolution (\texttt{conv1d}, $k{=}4$), a low-rank bottleneck ($r{=}64$), and a learned token-selective boundary gate $\sigma(g_t)$. Because $U_t$ is orthogonal, $(U_i q_i)^\top (U_j k_j) = q_i^\top (U_i^\top U_j) k_j$, allowing $Q$ and $K$ to be rotated once prior to FlashAttention. For Grouped-Query Attention (GQA, $G = H_q / H_{kv}$), we share $H_{kv}$ orthogonal frames across each query group, preserving exact KV-cache compactness.
+No RoPE is applied. The first term carries ordered structure (\Cref{prop:relative}) and the second carries monotone decay.
 
-\subsection{Exact Zero-Atomic Triton FlashAttention-2 Backward and Split-K Decode}
-To prevent BF16 cumulative sum drift and exponential overflow at $T{=}32{,}768$, $A_t$ is accumulated strictly in FP32 and subtracted inside SRAM tiles in base-2 log space using Sterbenz-safe differences $-(A_i - A_j)\log_2 e \le 0$.
-
-In the backward pass, let $D_i = \sum_d O_{i,d}\, dO_{i,d}$ and $dS_{i,j} = P_{i,j}(dP_{i,j} - D_i)$. By exact softmax row-shift invariance:
+\begin{proposition}[FlashAttention-2 factorization]
+\label{prop:fa2}
+Let $\tilde q_i=U_iq_i$ and $\tilde k_j=U_jk_j$, computed once in $O(TD_h)$. For any query tile $I$ and key tile $J$, the logit tile is
 \begin{equation}
-  \frac{\partial \mathcal{L}}{\partial A_i} = -\sum_{j \le i} P_{i,j}(dP_{i,j} - D_i) = -(D_i - D_i) \equiv 0, \qquad
-  \frac{\partial \mathcal{L}}{\partial A_j} = +\sum_{i \ge j} dS_{i,j}.
+  S_{IJ} = \frac{\tilde Q_I\tilde K_J^\top}{\sqrt{D_h}} - a_I\mathbf 1^\top + \mathbf 1\,a_J^\top ,
+  \label{eq:tile}
 \end{equation}
-Thus $dA_j$ accumulates directly in registers inside the FlashAttention-2 $K/V$ outer loop with \textbf{zero atomic adds and zero extra HBM passes}, while PyTorch's FP32 \texttt{cumsum} autograd maps $dA$ back to $(dw_f, db_f)$. For autoregressive $T{=}1$ KV-cache decoding, we implement a 2-stage FlashDecoding Split-K Triton kernel ($4/16/32$ splits across $T_{kv}$) that applies $-(A_q - A_k)$ directly in SRAM with $O(1)$ persistent transport state ($316.7\text{ KiB}$ across all 28 layers of \texttt{Qwen2.5-1.5B}). All CUDA Triton kernels pass strict FP32 ($\le 10^{-5}$ fwd, $\le 5{\times}10^{-5}$ bwd) and BF16 ($\le 2{\times}10^{-2}$) parity checks against FP64 dense references across MHA, GQA ($G{=}3,6$), $D_h \in \{64,128\}$, Split-K decode ($T_{kv} \le 8192$), and end-to-end KV-cache equivalence ($3.7{\times}10^{-7}$ max abs error).
+where $a_I,a_J$ are the FP32 vectors of $A$ on the tiles. The online-softmax recurrences of FlashAttention-2 apply unchanged to $S_{IJ}$. The extra cost per tile is two vector loads and one broadcast subtraction, the extra HBM traffic is $O(T)$, and no $T\times T$ tensor is formed.
+\end{proposition}
+\begin{proof}
+\Cref{eq:tile} is \cref{eq:score} written per tile. FlashAttention-2 requires only that each tile of logits can be computed in SRAM from $O(|I|+|J|)$ inputs per head, which holds here. Because the transport is exactly orthogonal, it is absorbed into $\tilde Q,\tilde K$ and never appears inside the kernel. For a non-orthogonal transport $M$, $(Mq)^\top(Mk)\neq q^\top k$ in general, and the transport would have to be applied inside the kernel.
+\end{proof}
 
-\section{Empirical Evaluation}
+In base-2 arithmetic the kernel multiplies the bias by $\log_2 e$ and uses \texttt{exp2}. For causal tiles, $A$ is non-decreasing and $j\le i$, so the bias is non-positive and cannot overflow the running maximum.
 
-\subsection{$30\text{M}$ From-Scratch $2\times 2$ Causal Factorial ($n{=}8$ Matched Seeds)}
-We train parameter-matched $29.94\text{M}$ ($10.64\text{M}$ body) causal language models from scratch on $100\text{M}$ permissive-SPDX Python tokens (\texttt{codeparrot-clean}, SHA-256 locked, zero repo overlap) at $T_{\text{train}}{=}512$ with per-model LR sweeps and evaluate $4\times$ length extrapolation ($T{=}2048$) on held-out Python AST scope resolution and deep delimiter prediction ($d{\ge}3$). Table~\ref{tab:30m} demonstrates strict super-additive synergy: neither $\mathrm{Spin}(4)$ alone nor Pure FoX alone beats official \texttt{FLA 0.6.2 PaTH +conv}, whereas FoX-Spin(4) beats Pure FoX \textbf{8/8 seeds} on every metric (exact $2^8$ permutation $p{=}0.00781$) and beats \texttt{FLA 0.6.2 PaTH +conv} on $4\times$ AST scope ($+1.02\text{ pp}$, $7/8$, $p_t{=}0.0215$, $p_{\text{perm}}{=}0.0391$).
+\paragraph{Backward pass and row-shift invariance.}
+With $P=\mathrm{softmax}(S)$, $O=PV$, $D_i=\sum_dO_{i,d}\,dO_{i,d}$ and $dS_{i,j}=P_{i,j}(dP_{i,j}-D_i)$, the FlashAttention-2 backward pass is unchanged for $\tilde Q,\tilde K,V$. For the forget bias, $\partial S_{i,j}/\partial A_i=-1$ and $\partial S_{i,j}/\partial A_j=+1$, so
+\begin{align}
+  \frac{\partial\mathcal L}{\partial A_t}
+    &= -\sum_{j\le t}dS_{t,j}+\sum_{i\ge t}dS_{i,t}, \label{eq:dA}\\
+  \sum_{j\le t}dS_{t,j}
+    &= \sum_{j}P_{t,j}\,dP_{t,j}-D_t\sum_jP_{t,j}=D_t-D_t=0 . \label{eq:rowshift}
+\end{align}
+\Cref{eq:rowshift} uses $\sum_jP_{t,j}dP_{t,j}=\sum_jP_{t,j}\sum_d dO_{t,d}V_{j,d}=\sum_d dO_{t,d}O_{t,d}=D_t$ and $\sum_jP_{t,j}=1$. This is the softmax row-shift invariance: adding a constant to a row does not change that row's output. Hence $\partial\mathcal L/\partial A_t=\sum_{i\ge t}dS_{i,t}$ is a \emph{column} sum of $dS$. In FlashAttention-2's backward pass the outer loop runs over key tiles, so this column sum accumulates in registers for the resident key tile with zero atomic additions and no extra HBM pass. PyTorch's FP32 \texttt{cumsum} autograd then maps $\partial\mathcal L/\partial A$ back to $(w_f,b_f)$. Gradients with respect to $q,k$ follow from $\partial\mathcal L/\partial q_i=U_i^\top\partial\mathcal L/\partial\tilde q_i$ and the scan backward pass of \Cref{sec:transport}.
 
-\begin{table}[h]
+\begin{algorithm}[t]
+\caption{\fs{} forward pass for one layer and head (FlashAttention-2 tiling)}
+\label{alg:fwd}
+\begin{algorithmic}[1]
+\small
+\State $\Delta\omega\gets$ \cref{eq:gen}; \quad $(r_L,r_R)\gets\exp(\Delta\omega)$ \Comment{\cref{eq:exp}, FP32}
+\State $(P_L,P_R)\gets$ chunked associative Hamilton scan of $(r_L,r_R)$ \Comment{\cref{eq:scan}}
+\State $\tilde q_t\gets P_{L,t}\,q_t\,\bar P_{R,t}$; \quad $\tilde k_t\gets P_{L,t}\,k_t\,\bar P_{R,t}$ \Comment{per $4$-block; GQA: one frame per KV head}
+\State $A\gets\mathrm{cumsum}_{\mathrm{FP32}}\big(\softplus(w_f^\top x+b_f)\big)$
+\For{each query tile $I$ (parallel)}
+  \State $m\gets-\infty,\ \ell\gets0,\ o\gets0$; load $\tilde Q_I$, $a_I$
+  \For{each key tile $J\le I$}
+    \State $S\gets\tilde Q_I\tilde K_J^\top/\sqrt{D_h}-a_I\mathbf 1^\top+\mathbf 1a_J^\top$; apply causal mask
+    \State $m'\gets\max(m,\mathrm{rowmax}\,S)$;\ \ $\ell\gets e^{m-m'}\ell+\mathrm{rowsum}\,e^{S-m'}$;\ \ $o\gets e^{m-m'}o+e^{S-m'}V_J$;\ \ $m\gets m'$
+  \EndFor
+  \State $O_I\gets o/\ell$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Grouped-query attention.}
+Frames are computed per key-value head and shared by the $G$ query heads of a group. Rotating keys once per key-value head preserves the size of the GQA key-value cache. The forget gate is per query head, as in FoX. The kernels support multi-head attention, $G\in\{3,6\}$ and $D_h\in\{64,128\}$.
+
+\subsection{Decoding with a length-independent transport state}
+\label{sec:decode}
+
+At decode step $t$, the layer keeps the running quaternion pairs $(P_{L,t-1},P_{R,t-1})$, the last $k-1$ convolution inputs and $A_{t-1}$. It computes $(r_{L,t},r_{R,t})$, updates the frames by one Hamilton product, rotates $q_t,k_t$ and appends $(\tilde k_t,v_t,A_t)$ to the cache. Cached keys are stored already rotated, so they are never re-rotated. The score against cached key $j$ is $\tilde q_t^\top\tilde k_j/\sqrt{D_h}-(A_t-A_j)$. We evaluate it with a two-stage Split-K Flash-Decoding kernel that uses $4$, $16$ or $32$ splits of the key-value axis. At Qwen2.5-1.5B geometry ($\gLayers$ layers, $d=\gDmodel$, $H_{kv}=\gKvHeads$, $D_h=\gHeadDim$) the state per layer is
+\begin{equation}
+  \underbrace{\bConvB\ \mathrm{B}}_{(k-1)\times d\ \text{BF16 conv window}}
+  +\underbrace{\bQuatB\ \mathrm{B}}_{H_{kv}\times B_4\times2\times4\ \text{FP32}}
+  +\underbrace{\bFgB\ \mathrm{B}}_{H\times\text{FP32 } A_t}
+  =\bPerLayerB\ \mathrm{B},
+\end{equation}
+or $\bFsStateB$~B ($\bFsStateKiB$~KiB) for the model. The measured transport state is identical at $2\K$, $8\K$ and $32\K$ context and matches this count exactly. The only per-token cache overhead beyond a standard GQA cache is one FP32 value $A_j$ per query head and key. At $32\K$ tokens this raises the active cache from $\bKvRopeTt$ to $\bKvFsTt$~MiB ($+\bKvExtraPct\pct$).
+
+\subsection{Zero-RoPE attention swap for pretrained models}
+\label{sec:uptrain}
+
+\paragraph{Identity initialization.}
+To convert a pretrained RoPE model, we keep its $W_Q,W_K,W_V,W_O$ (including the Qwen2 $q/k/v$ biases), remove RoPE in every layer and insert the modules above. We initialize $W_{\uparrow}=0$, so $\Delta\omega\equiv0$ and $U_t\equiv I$. The convolution is initialized to the identity tap, $W_{\downarrow}$ is orthogonal, the boundary-gate bias is $-\uBoundaryBias$ and the forget gate is $w_f=0$, $b_f=\uForgetBias$. At step 0 \fs{} is therefore exactly the Pure FoX model, and both arms start from the same loss, $\uFsInitLoss$. This value is high because removing RoPE from a RoPE-pretrained network is a large perturbation. The added parameters are $\uFsAddedParams$ for \fs{} ($+\uFsAddedPct\pct$) and $\uPfoxAddedParams$ for Pure FoX ($+\uPfoxAddedPct\pct$).
+
+\paragraph{Isolated zero-weight-decay parameter groups.}
+The new parameters set geometric quantities: rotation generators, gate logits and a decay rate whose neutral values are not zero. Weight decay would pull the forget bias from $\uForgetBiasInt$ towards $0$, which is a much stronger decay, and the boundary gate towards $\sigma(0)=0.5$. These parameters therefore form a separate AdamW~\cite{loshchilov2019adamw} group with weight decay $0$ and a $\uLrMult\times$ learning-rate multiplier. The group is selected by explicit module paths (\texttt{forget\_proj}, \texttt{biv\_down}, \texttt{biv\_up}, \texttt{gen\_conv} and \texttt{self\_attn.gate\_proj}). The \texttt{self\_attn.} prefix matters: Qwen2's SwiGLU MLP also has a \texttt{gate\_proj}, and matching on the bare name would silently remove weight decay from every MLP. Backbone matrices keep weight decay $\uWd$; norms, biases and embeddings use zero decay.
+
+\paragraph{Exact chunked causal-LM backward pass.}
+Materializing the full $B\times T\times V$ logit tensor for a vocabulary of about $152$K entries dominates peak memory at $T=2{,}048$. We run the backbone once to obtain $h\in\mathbb{R}^{B\times T\times d}$, detach it as a leaf $\hat h$, and for chunks $c$ of $512$ positions compute $\mathcal L_c=\sum_{t\in c}\mathrm{CE}(W_{\mathrm{lm}}\hat h_t,y_{t+1})/N$ and call \texttt{backward} on each chunk. Finally we back-propagate $h$ with the accumulated gradient $\nabla_{\hat h}\sum_c\mathcal L_c$. Because the loss is a sum over positions, $\nabla_h\mathcal L=\sum_c\nabla_{\hat h}\mathcal L_c$ exactly. Gradients of the tied embedding and language-model-head weights accumulate across chunks in the same way. The procedure is therefore identical to the unchunked loss, not an approximation, while the logit buffer is $T/512=4\times$ smaller.
+
+% =====================================================================
+\section{Experiments}
+\label{sec:exp}
+
+\begin{keybox}{Provenance of every number}
+Every number in \Cref{tab:30m,tab:sys30,tab:sys15,tab:1p5b} and in the text is a \LaTeX{} macro generated by \texttt{paper/make\_fox\_spin4\_numbers.py} from \texttt{benchmarks/results/*.json}, together with Figure~\ref{fig:hero}. The script asserts seed alignment, cross-checks the paired-audit file against recomputed per-seed means, and checks the decode-state and cache decompositions byte for byte. Memory is reported in GiB ($1024$~MiB).
+\end{keybox}
+
+\subsection{\texorpdfstring{Experiment 1: $\xParams$M from-scratch $2\times2$ causal factorial ($n=\xSeeds$)}{Experiment 1: 30M from-scratch 2x2 causal factorial}}
+\label{sec:exp1}
+
+\paragraph{Setup.}
+All arms are $\xParams$M-parameter decoders ($\xBodyParams$M non-embedding; $6$ layers, $d=384$, $6$ heads, GPT-2 BPE) trained from scratch on $\xTrainTok$ tokens ($\xSteps$ steps) at $T_{\mathrm{train}}=512$. The data are permissively licensed Python files from \texttt{codeparrot-clean}~\cite{codeparrot}: $\xTrainRepos$ training repositories and $\xTestRepos$ test repositories, with zero repository and zero file-hash overlap and SHA-256-locked shards. Each arm has its own learning-rate sweep. We use seeds $101$ to $108$, paired across arms, on NVIDIA L4 GPUs. Evaluation at $4\times$ the training length ($T=2048$, positions $\ge512$) on $\xHeldoutFiles$ held-out long files measures (i)~next-token accuracy at indentation or delimiter depth $d\ge3$ and (ii)~Python AST scope resolution, that is, predicting the identifier bound in the enclosing scope. We also report $1\times$ validation perplexity. Significance uses two-sided paired $t$-tests ($p_t$) and the exact two-sided sign-flip permutation test over all $2^8$ assignments ($p_{\mathrm{perm}}$; its minimum is $2/256=0.0078$).
+
+The $2\times2$ factorial crosses \emph{transport} (none or $\Spin(4)$) with \emph{forgetting} (none or FoX): NoPE, Exp-Spin(4) only, Pure FoX only, and \fs. RoPE+YaRN, ALiBi and the official FLA~0.6.2 PaTH attention with convolution are external references.
+
+\begin{table}[t]
 \centering
-\caption{$30\text{M}$ from-scratch real-Python benchmark ($n{=}8$ matched seeds, $100\text{M}$ tokens/seed, NVIDIA L4).}
+\small
+\caption{\textbf{$\xParams$M from-scratch Python benchmark} ($\xSeeds$ matched seeds, $100$M tokens per seed, NVIDIA L4). Means over seeds. ``Wins'' counts seeds in which \fs{} is better (lower perplexity, higher accuracy); $p_{\mathrm{perm}}$ is the exact paired permutation $p$.}
 \label{tab:30m}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lccrrrr@{}}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-\textbf{Architecture ($n{=}8$)} & \textbf{Spin(4)} & \textbf{Forget} & \textbf{1$\times$ Val PPL ($\downarrow$)} & \textbf{4$\times$ $d{\ge}3$ ($\uparrow$)} & \textbf{4$\times$ AST Scope ($\uparrow$)} & \textbf{vs.\ FoX-Spin(4)} \\
+\textbf{Arm} & \textbf{Transport} & \textbf{Forget} & \makecell{\textbf{$1\times$ PPL}\\$\downarrow$} & \makecell{\textbf{$4\times$ $d{\ge}3$}\\(\%) $\uparrow$} & \makecell{\textbf{$4\times$ scope}\\(\%) $\uparrow$} & \makecell{\textbf{\fs{} wins}\\PPL / $d{\ge}3$ / scope}\\
 \midrule
-NoPE & No & No & 5.5451 & 26.27\% & 13.28\% & Loses 8/8 \\
-RoPE + YaRN & No & No & 4.4920 & 57.54\% & 28.90\% & Loses 8/8 \\
-ALiBi & No & No & 4.3357 & 65.64\% & 36.52\% & Loses 8/8 ($d{\ge}3$, scope) \\
-Exp-Spin(4) only & Yes & No & 4.5069 & 65.04\% & 36.71\% & Loses 8/8 \\
-Pure FoX only & No & Yes & 4.4021 & 65.74\% & 38.00\% & Loses \textbf{8/8} all 3 ($p_{\text{perm}}{=}0.0078$) \\
-Official FLA 0.6.2 PaTH +conv & --- & --- & 4.3035 & 66.47\% & 39.19\% & Loses \textbf{7/8} scope ($p_t{=}0.0215$) \\
-\midrule
-\textbf{FoX-Spin(4) (Ours)} & \textbf{Yes} & \textbf{Yes} & \textbf{4.2979} & \textbf{67.18\%} & \textbf{40.21\%} & \textbf{\#1 Overall} \\
+\band{7}{$2\times2$ factorial}
+NoPE & -- & -- & $\xNopePpl$ & $\xNopeDthree$ & $\xNopeScope$ & $\wNopePpl/\wNopeDthree/\wNopeScope$ \\
+\shade Exp-Spin(4) only & $\Spin(4)$ & -- & $\xExpsPpl$ & $\xExpsDthree$ & $\xExpsScope$ & $\wExpsPpl/\wExpsDthree/\wExpsScope$ \\
+Pure FoX only & -- & FoX & $\xPfoxPpl$ & $\xPfoxDthree$ & $\xPfoxScope$ & $\wPfoxPpl/\wPfoxDthree/\wPfoxScope$ \\
+\win \textbf{\fs{} (ours)} & $\Spin(4)$ & FoX & $\mathbf{\xFsPpl}$ & $\mathbf{\xFsDthree}$ & $\mathbf{\xFsScope}$ & -- \\
+\band{7}{External references}
+RoPE + YaRN & static $\SO(2)$ & -- & $\xYarnPpl$ & $\xYarnDthree$ & $\xYarnScope$ & $\wYarnPpl/\wYarnDthree/\wYarnScope$ \\
+\shade ALiBi & -- & static & $\xAlibiPpl$ & $\xAlibiDthree$ & $\xAlibiScope$ & $\wAlibiPpl/\wAlibiDthree/\wAlibiScope$ \\
+FLA 0.6.2 PaTH+conv & Householder & -- & $\xPathPpl$ & $\xPathDthree$ & $\xPathScope$ & $\wPathPpl/\wPathDthree/\wPathScope$ \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}
 
-\subsection{Pure-Triton $32\text{K}$ Systems Scaling ($30\text{M}$ and \texttt{Qwen2.5-1.5B} Geometry)}
-Table~\ref{tab:sys} benchmarks BF16 throughput and peak VRAM at $T{=}32{,}768$ on a single $22.6\text{ GiB}$ NVIDIA L4. At $30\text{M}/32\text{K}$, FoX-Spin(4) is \textbf{+20.2\% faster} in prefill and \textbf{+17.1\% faster} in training than official \texttt{FLA-PaTH +conv}. At production \texttt{Qwen2.5-1.5B} geometry ($28\text{L}$, $d{=}1536$, GQA $G{=}6$, $D_h{=}128$), $\mathrm{Spin}(4)$ adds only \textbf{3.8\%--4.2\%} compute overhead on top of Pure FoX and uses \emph{less} prefill VRAM than cuDNN RoPE+FA2 ($8.04$ vs.\ $8.22\text{ GiB}$), with flat $O(1)$ decode latency ($39.4/40.3/39.3\text{ ms}$ across $2\text{K}/8\text{K}/32\text{K}$).
-
-\begin{table}[h]
+\begin{table}[t]
 \centering
-\caption{$T{=}32{,}768$ Pure-Triton systems benchmark ($B{=}1$, BF16, single $22.6\text{ GiB}$ NVIDIA L4, zero OOM).}
-\label{tab:sys}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lrrrr@{}}
+\small
+\caption{\textbf{Paired significance of \fs{} against each arm} ($n=\xSeeds$). $\Delta$ is the mean of \fs{} minus the arm; $p_t$ is the two-sided paired $t$-test and $p_{\mathrm{perm}}$ the exact permutation test.}
+\label{tab:sig}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}lccccccccc@{}}
 \toprule
-\textbf{Scale \& Benchmark ($T{=}32{,}768$)} & \textbf{RoPE+FA2} & \textbf{FLA PaTH+conv} & \textbf{Pure FoX (Triton)} & \textbf{FoX-Spin(4) (Triton)} \\
+ & \multicolumn{3}{c}{\textbf{$1\times$ PPL}} & \multicolumn{3}{c}{\textbf{$4\times$ $d{\ge}3$ (pp)}} & \multicolumn{3}{c}{\textbf{$4\times$ scope (pp)}}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+\textbf{vs.} & $\Delta$ & $p_t$ & $p_{\mathrm{perm}}$ & $\Delta$ & $p_t$ & $p_{\mathrm{perm}}$ & $\Delta$ & $p_t$ & $p_{\mathrm{perm}}$\\
 \midrule
-$30\text{M}$ Prefill $32\text{K}$ (tok/s / VRAM) & 183.6k / 3.57 GiB & 102.5k & 146.5k / 3.57 GiB & \textbf{123.2k / 3.52 GiB} \\
-$30\text{M}$ Train $32\text{K}$ (tok/s / VRAM) & 47.9k / 15.89 GiB & 27.2k & 36.5k / 15.87 GiB & \textbf{31.8k / 18.02 GiB} \\
-$1.5\text{B}$ Prefill $32\text{K}$ (tok/s / VRAM) & 8,852 / 8.22 GiB & --- & 6,308 / 8.25 GiB & \textbf{6,070 / 8.04 GiB} \\
-$1.5\text{B}$ Train $32\text{K}$ (tok/s / VRAM) & 2,067 / 9.71 GiB & --- & 1,486 / 9.91 GiB & \textbf{1,423 / 10.32 GiB} \\
-$1.5\text{B}$ $T{=}1$ Decode TPOT ($2\text{K}/8\text{K}/32\text{K}$) & 28.2 / 28.3 / 28.2 ms & --- & 26.7 / 26.4 / 26.9 ms & \textbf{39.4 / 40.3 / 39.3 ms} \\
+\win Pure FoX & $\dPfoxPpl$ & $\tPfoxPpl$ & $\qPfoxPpl$ & $\dPfoxDthree$ & $\tPfoxDthree$ & $\qPfoxDthree$ & $\dPfoxScope$ & $\tPfoxScope$ & $\qPfoxScope$\\
+Exp-Spin(4) only & $\dExpsPpl$ & $\tExpsPpl$ & $\qExpsPpl$ & $\dExpsDthree$ & $\tExpsDthree$ & $\qExpsDthree$ & $\dExpsScope$ & $\tExpsScope$ & $\qExpsScope$\\
+\shade NoPE & $\dNopePpl$ & $\tNopePpl$ & $\qNopePpl$ & $\dNopeDthree$ & $\tNopeDthree$ & $\qNopeDthree$ & $\dNopeScope$ & $\tNopeScope$ & $\qNopeScope$\\
+RoPE + YaRN & $\dYarnPpl$ & $\tYarnPpl$ & $\qYarnPpl$ & $\dYarnDthree$ & $\tYarnDthree$ & $\qYarnDthree$ & $\dYarnScope$ & $\tYarnScope$ & $\qYarnScope$\\
+\shade ALiBi & $\dAlibiPpl$ & $\tAlibiPpl$ & $\qAlibiPpl$ & $\dAlibiDthree$ & $\tAlibiDthree$ & $\qAlibiDthree$ & $\dAlibiScope$ & $\tAlibiScope$ & $\qAlibiScope$\\
+PaTH + conv & $\dPathPpl$ & $\tPathPpl$ & $\qPathPpl$ & $\dPathDthree$ & $\tPathDthree$ & $\qPathDthree$ & $\dPathScope$ & $\tPathScope$ & $\qPathScope$\\
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}
 
-\subsection{\texttt{Qwen2.5-1.5B} Attention-Swap Uptraining ($100\text{M}$ Tokens, $2\text{K}{\to}8\text{K}{\to}16\text{K}$)}
-To test production-scale behavior, we remove RoPE on all 28 layers of \texttt{Qwen/Qwen2.5-1.5B} ($1.54\text{B}$ params) and drop in identity-initialized FoX-Spin(4) ($+0.27\%$ params) vs.\ Pure FoX ($+0.03\%$ params). Both arms produce bit-identical logits at step 0 ($\max|\Delta|{=}0.0$, initial loss $9.2525$), and are uptrained for $100\text{M}$ tokens ($1{,}525$ steps, $1$ clean epoch across $22{,}770$ unique Python repos, $0$ repo overlap, $T_{\text{train}}{=}2048$, FP32 master weights + BF16 autocast + \texttt{AdamW8bit}) on NVIDIA A100 alongside the $18\text{T}$-pretrained Native RoPE reference ceiling.
-
-\begin{table}[h]
-\centering
-\caption{\texttt{Qwen2.5-1.5B} $100\text{M}$-token attention-swap uptraining ($T_{\text{train}}{=}2\text{K} \to 2\text{K}/8\text{K}/16\text{K}$ zero-shot eval).}
-\label{tab:1p5b}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-\textbf{Metric (\texttt{Qwen2.5-1.5B}, $100\text{M}$ Tokens)} & \textbf{Pure FoX (Zero RoPE)} & \textbf{FoX-Spin(4) (Zero RoPE)} & \textbf{Native RoPE (18T Ceiling)} \\
-\midrule
-Held-Out Python PPL ($2\text{K} / 8\text{K} / 16\text{K}$) & 3.06 / 6.30 / 6.53 & \textbf{2.77 / 2.56 / 2.76} & 2.61 / 2.36 / 2.35 \\
-Python AST $d{\ge}3$ ($2\text{K} / 8\text{K} / 16\text{K}$) & 77.9\% / 65.7\% / 64.0\% & \textbf{80.1\% / 79.6\% / 78.5\%} & 80.9\% / 80.8\% / 80.6\% \\
-Python AST Scope ($2\text{K} / 8\text{K} / 16\text{K}$) & 79.7\% / 63.9\% / 60.1\% & \textbf{81.5\% / 78.3\% / 77.6\%} & 85.7\% / 83.4\% / 82.9\% \\
-Multi-Key NIAH Exact ($2\text{K}/8\text{K}/16\text{K}$, $n{=}50$) & 78\% / 0\% / 0\% & \textbf{84\% / 16\% / 2\%} & 90\% / 80\% / 98\% \\
-Multi-Key NIAH Token Acc ($2\text{K}/8\text{K}/16\text{K}$) & 88.7\% / 4.0\% / 12.3\% & \textbf{90.7\% / 53.0\% / 15.7\%} & 91.7\% / 96.3\% / 99.7\% \\
-Peak VRAM / Added Params & 18.24 GiB / +0.03\% & \textbf{18.28 GiB / +0.27\%} & 18.24 GiB / +0\% \\
-\bottomrule
-\end{tabular}}
-\end{table}
-
-Table~\ref{tab:1p5b} shows that even with only $0.00055\%$ of Qwen2.5's $18\text{T}$-token pretraining budget, FoX-Spin(4) exhibits \textbf{zero $2\text{K}{\to}16\text{K}$ ($8\times$) perplexity degradation} ($2.77 \to 2.56 \to 2.76$), recovers within $0.8$--$2.1\text{ pp}$ of the $18\text{T}$-pretrained RoPE ceiling on $8\text{K}/16\text{K}$ Python AST $d{\ge}3$, and outperforms Pure FoX by $2.46\times/2.36\times$ in $8\text{K}/16\text{K}$ PPL and $+14.0/+14.5\text{ pp}$ in AST $d{\ge}3$.
-
-\section{Limitations and Future Work}
-\begin{enumerate}
-  \item \textbf{From-scratch scaling:} Multi-seed from-scratch pretraining is verified at $30\text{M}$ parameters ($100\text{M}$ tokens/seed). At $1.5\text{B}$, we evaluate attention-swap uptraining ($100\text{M}$ tokens) rather than $20\text{B}$--$100\text{B}$-token from-scratch pretraining; consequently, $8\text{K}/16\text{K}$ exact-match multi-key retrieval ($16\%/2\%$) still trails the $18\text{T}$-pretrained native $32\text{K}$ RoPE ceiling ($80\%/98\%$) despite cleanly outperforming Pure FoX ($0\%/0\%$).
-  \item \textbf{Decode launch overhead:} At $B{=}1$ eager PyTorch decoding on $1.5\text{B}$, FoX-Spin(4) ($39.3\text{ ms/tok}$) is flat $O(1)$ across $2\text{K}$--$32\text{K}$ but adds $\sim 11\text{ ms}$ of per-layer Python launch overhead over cuDNN RoPE ($28.2\text{ ms/tok}$), which can be eliminated with CUDA Graphs or \texttt{torch.compile}.
-  \item \textbf{$1.5\text{B}$ PaTH comparison:} Head-to-head comparison against official \texttt{FLA 0.6.2 PaTH +conv} was executed at $30\text{M}$ ($n{=}8$ quality + $32\text{K}$ systems); $1.5\text{B}$ uptraining focused on isolating $\mathrm{Spin}(4)$ against Pure FoX and the native RoPE ceiling.
+\paragraph{Results.}
+\Cref{tab:30m,tab:sig} support three conclusions.
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{Each mechanism alone falls short.} Pure FoX loses to PaTH+conv on all three metrics. Transport alone (Exp-Spin(4)) has the highest $1\times$ perplexity of any positional arm ($\xExpsPpl$), which is consistent with \Cref{prop:noattn}: without decay, stale context keeps attention mass.
+  \item \emph{The combination beats both single-mechanism arms in every seed on every metric.} Against Pure FoX, \fs{} wins $\wPfoxPpl/8$, $\wPfoxDthree/8$ and $\wPfoxScope/8$ (each $p_{\mathrm{perm}}=\qPfoxScope$, the minimum attainable). Against Exp-Spin(4) it also wins $8/8$ on all three metrics. We call this \emph{strict complementarity}. We do not claim super-additivity in the factorial sense: relative to the NoPE cell, both mechanisms supply positional information and their main effects overlap, so the additive interaction is negative. The result is that forgetting and transport each fix what the other cannot.
+  \item \emph{\fs{} is first on both $4\times$ structural metrics.} It beats PaTH+conv on $4\times$ scope ($\dPathScope$~pp, $\wPathScope/8$, $p_t=\tPathScope$, $p_{\mathrm{perm}}=\qPathScope$). On $4\times$ depth it is ahead by $\dPathDthree$~pp ($\wPathDthree/8$, $p_t=\tPathDthree$), which is not significant at $0.05$. On $1\times$ perplexity, \fs{}, RoPE+YaRN and PaTH+conv are statistically tied (paired $p_t\ge\tYarnPpl$). RoPE+YaRN has the numerically lowest mean ($\xYarnPpl$) but trails by $\dYarnDthree$~pp on $4\times$ depth and $\dYarnScope$~pp on $4\times$ scope ($8/8$ each).
 \end{enumerate}
 
-\begin{thebibliography}{9}
+\subsection{Experiment 2: Pure-Triton FlashAttention-2 systems scaling}
+\label{sec:exp2}
+
+\paragraph{Correctness.}
+The fused forget-gate FlashAttention-2 kernels pass all $\sFlashPass$ parity cases against dense references. The cases cover FP32 and BF16 forward and backward passes for multi-head attention and GQA $G=3$ with $D_h=64$ at $T\in\{17,64,128,512,2048\}$, and BF16 GQA $G=6$ with $D_h=128$ at Qwen2.5-1.5B geometry. The largest FP32 forward error is $\sFpFwdMax$; the largest BF16 errors are $\sBfFwdMax$ forward and $\sBfBwdMax$ backward. The Split-K $T=1$ decode kernel passes $\sDecodePass$ cases up to $T_{kv}=8192$. End-to-end key-value-cache decoding matches full recomputation to $\sKvErr$ maximum absolute error.
+
+\paragraph{Throughput and memory.}
+We measure BF16, batch-1 throughput and peak memory from $2\K$ to $32\K$ tokens on one NVIDIA L4 ($\sGpuMib$~MiB usable). Training throughput is the combined forward and backward pass. The $\xParams$M model results are in \Cref{tab:sys30}, with $\sThirtyOk$ configurations completing and zero out-of-memory failures; results at Qwen2.5-1.5B geometry ($\gLayers$ layers, $d=\gDmodel$, $H=\gHeads$, $H_{kv}=\gKvHeads$, $G=\gGroup$, $D_h=\gHeadDim$, gradient checkpointing in the backward pass) are in \Cref{tab:sys15}. The PaTH columns come from a separate benchmark session on the same GPU type. The RoPE reference differs by $\sRopeRunVar\pct$ at $32\K$ between the two sessions, which bounds run-to-run variation.
+
+\begin{table}[t]
+\centering
 \small
-\bibitem{su2024roformer} J.\ Su, M.\ Ahmed, Y.\ Lu, S.\ Pan, W.\ Bo, and Y.\ Liu. RoFormer: Enhanced Transformer with Rotary Position Embedding. \emph{Neurocomputing}, 2024.
-\bibitem{press2022alibi} O.\ Press, N.\ A.\ Smith, and M.\ Lewis. Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation. \emph{ICLR}, 2022.
-\bibitem{peng2024yarn} B.\ Peng, J.\ Quesnelle, H.\ Fan, and E.\ Shippole. YaRN: Efficient Context Window Extension of Large Language Models. \emph{ICLR}, 2024.
-\bibitem{lin2025fox} Z.\ Lin, E.\ Nikishin, X.\ O.\ He, and A.\ Courville. Forgetting Transformer: Softmax Attention with a Forget Gate. \emph{ICLR}, 2025.
-\bibitem{yang2025path} S.\ Yang, Y.\ Shen, K.\ Wen, S.\ Tan, M.\ Mishra, L.\ Ren, R.\ Panda, and Y.\ Kim. PaTH Attention: Position Encoding via Accumulating Householder Transformations. \emph{arXiv:2505.16381}, 2025.
-\bibitem{dao2024fa2} T.\ Dao. FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning. \emph{ICLR}, 2024.
-\bibitem{qwen25} Qwen Team. Qwen2.5 Technical Report. \emph{arXiv:2412.15115}, 2024.
+\caption{\textbf{$\xParams$M systems benchmark} (NVIDIA L4, BF16, $B=1$). Each cell is throughput (tokens/s) / peak memory (GiB). FLA PaTH+conv was not run at $16\K$.}
+\label{tab:sys30}
+\setlength{\tabcolsep}{4pt}\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$T$ & \textbf{RoPE + FA2} & \textbf{FLA PaTH+conv} & \textbf{Exp-Spin(4) only} & \textbf{Pure FoX} & \textbf{\fs{}}\\
+\midrule
+\band{6}{Prefill (forward)}
+$2\K$ & $\sRopePreTwo$\,/\,$\sRopePreTwoMem$ & $\sPathPreTwo$\,/\,$\sPathPreTwoMem$ & $\sExpsPreTwo$\,/\,$\sExpsPreTwoMem$ & $\sPfoxPreTwo$\,/\,$\sPfoxPreTwoMem$ & $\sFsPreTwo$\,/\,$\sFsPreTwoMem$\\
+\shade $8\K$  & $\sRopePreEight$\,/\,$\sRopePreEightMem$ & $\sPathPreEight$\,/\,$\sPathPreEightMem$ & $\sExpsPreEight$\,/\,$\sExpsPreEightMem$ & $\sPfoxPreEight$\,/\,$\sPfoxPreEightMem$ & $\sFsPreEight$\,/\,$\sFsPreEightMem$\\
+$16\K$ & $\sRopePreSixteen$\,/\,$\sRopePreSixteenMem$ & -- & $\sExpsPreSixteen$\,/\,$\sExpsPreSixteenMem$ & $\sPfoxPreSixteen$\,/\,$\sPfoxPreSixteenMem$ & $\sFsPreSixteen$\,/\,$\sFsPreSixteenMem$\\
+\win $32\K$ & $\sRopePreTt$\,/\,$\sRopePreTtMem$ & $\sPathPreTt$\,/\,$\sPathPreTtMem$ & $\sExpsPreTt$\,/\,$\sExpsPreTtMem$ & $\sPfoxPreTt$\,/\,$\sPfoxPreTtMem$ & $\mathbf{\sFsPreTt}$\,/\,$\sFsPreTtMem$\\
+\band{6}{Training (forward + backward)}
+$2\K$ & $\sRopeTrainTwo$\,/\,$\sRopeTrainTwoMem$ & $\sPathTrainTwo$\,/\,$\sPathTrainTwoMem$ & $\sExpsTrainTwo$\,/\,$\sExpsTrainTwoMem$ & $\sPfoxTrainTwo$\,/\,$\sPfoxTrainTwoMem$ & $\sFsTrainTwo$\,/\,$\sFsTrainTwoMem$\\
+\shade $8\K$  & $\sRopeTrainEight$\,/\,$\sRopeTrainEightMem$ & $\sPathTrainEight$\,/\,$\sPathTrainEightMem$ & $\sExpsTrainEight$\,/\,$\sExpsTrainEightMem$ & $\sPfoxTrainEight$\,/\,$\sPfoxTrainEightMem$ & $\sFsTrainEight$\,/\,$\sFsTrainEightMem$\\
+$16\K$ & $\sRopeTrainSixteen$\,/\,$\sRopeTrainSixteenMem$ & -- & $\sExpsTrainSixteen$\,/\,$\sExpsTrainSixteenMem$ & $\sPfoxTrainSixteen$\,/\,$\sPfoxTrainSixteenMem$ & $\sFsTrainSixteen$\,/\,$\sFsTrainSixteenMem$\\
+\win $32\K$ & $\sRopeTrainTt$\,/\,$\sRopeTrainTtMem$ & $\sPathTrainTt$\,/\,$\sPathTrainTtMem$ & $\sExpsTrainTt$\,/\,$\sExpsTrainTtMem$ & $\sPfoxTrainTt$\,/\,$\sPfoxTrainTtMem$ & $\mathbf{\sFsTrainTt}$\,/\,$\sFsTrainTtMem$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{\textbf{Qwen2.5-1.5B-geometry systems benchmark} (NVIDIA L4, BF16, $B=1$). Throughput in tokens/s with peak memory in GiB; decode is time per output token (TPOT, ms) after a prefill of the stated length.}
+\label{tab:sys15}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & $T$ & \textbf{RoPE + FA2 (SDPA)} & \textbf{Pure FoX (Triton)} & \textbf{\fs{} (Triton)}\\
+\midrule
+\band{5}{Prefill (forward)}
+ & $2\K$  & $\bRopePreTwo$ ($\bRopePreTwoMem$) & $\bPfoxPreTwo$ ($\bPfoxPreTwoMem$) & $\bFsPreTwo$ ($\bFsPreTwoMem$)\\
+\shade & $8\K$  & $\bRopePreEight$ ($\bRopePreEightMem$) & $\bPfoxPreEight$ ($\bPfoxPreEightMem$) & $\bFsPreEight$ ($\bFsPreEightMem$)\\
+ & $16\K$ & $\bRopePreSixteen$ ($\bRopePreSixteenMem$) & $\bPfoxPreSixteen$ ($\bPfoxPreSixteenMem$) & $\bFsPreSixteen$ ($\bFsPreSixteenMem$)\\
+\win & $32\K$ & $\bRopePreTt$ ($\bRopePreTtMem$) & $\bPfoxPreTt$ ($\bPfoxPreTtMem$) & $\bFsPreTt$ ($\mathbf{\bFsPreTtMem}$)\\
+\band{5}{Training (forward + backward, gradient checkpointing)}
+ & $2\K$  & $\bRopeTrainTwo$ ($\bRopeTrainTwoMem$) & $\bPfoxTrainTwo$ ($\bPfoxTrainTwoMem$) & $\bFsTrainTwo$ ($\bFsTrainTwoMem$)\\
+\shade & $8\K$  & $\bRopeTrainEight$ ($\bRopeTrainEightMem$) & $\bPfoxTrainEight$ ($\bPfoxTrainEightMem$) & $\bFsTrainEight$ ($\bFsTrainEightMem$)\\
+ & $16\K$ & $\bRopeTrainSixteen$ ($\bRopeTrainSixteenMem$) & $\bPfoxTrainSixteen$ ($\bPfoxTrainSixteenMem$) & $\bFsTrainSixteen$ ($\bFsTrainSixteenMem$)\\
+\win & $32\K$ & $\bRopeTrainTt$ ($\bRopeTrainTtMem$) & $\bPfoxTrainTt$ ($\bPfoxTrainTtMem$) & $\bFsTrainTt$ ($\bFsTrainTtMem$)\\
+\band{5}{Decode, $T=1$ (TPOT in ms, with peak memory in GiB)}
+ & $2\K$  & $\bRopeTpotTwo$ ($\bRopeDecTwoMem$) & $\bPfoxTpotTwo$ ($\bPfoxDecTwoMem$) & $\bFsTpotTwo$ ($\bFsDecTwoMem$)\\
+\shade & $8\K$  & $\bRopeTpotEight$ ($\bRopeDecEightMem$) & $\bPfoxTpotEight$ ($\bPfoxDecEightMem$) & $\bFsTpotEight$ ($\bFsDecEightMem$)\\
+ & $32\K$ & $\bRopeTpotTt$ ($\bRopeDecTtMem$) & $\bPfoxTpotTt$ ($\bPfoxDecTtMem$) & $\bFsTpotTt$ ($\bFsDecTtMem$)\\
+\midrule
+\multicolumn{2}{@{}l}{Transport state (B)} & $\bRopeStateB$ & $\bPfoxStateB$ & $\bFsStateB$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.}
+At $\xParams$M parameters and $T=32\K$, \fs{} is $\sGainPre\pct$ faster than FLA PaTH+conv in prefill ($\sFsPreTt$ vs.\ $\sPathPreTt$ tokens/s) and $\sGainTrain\pct$ faster in training ($\sFsTrainTt$ vs.\ $\sPathTrainTt$). At Qwen2.5-1.5B geometry, adding $\Spin(4)$ transport to Pure FoX lowers throughput by $\bOverPre\pct$ in prefill and $\bOverTrain\pct$ in training at $32\K$. Peak prefill memory at $32\K$ is $\bFsPreTtMem$~GiB, below both Pure FoX ($\bPfoxPreTtMem$) and RoPE with FlashAttention-2 ($\bRopePreTtMem$). The memory saving comes from recomputing frames in the chunked scan instead of storing them. RoPE with PyTorch's SDPA FlashAttention-2 kernel remains faster in absolute terms (\Cref{sec:limits}). Decode latency is flat across context length for all three models ($\bFsTpotTwo/\bFsTpotEight/\bFsTpotTt$~ms for \fs{} at $2\K/8\K/32\K$). The transport state stays at $\bFsStateB$~B throughout.
+
+\subsection{Experiment 3: Qwen2.5-1.5B zero-RoPE attention-swap uptraining}
+\label{sec:exp3}
+
+\paragraph{Setup.}
+We start from \texttt{Qwen/Qwen2.5-1.5B} ($\uBaseParams$B parameters, $\gLayers$ layers, GQA $G=\gGroup$) and compare three arms.
+\begin{itemize}
+  \item \textbf{\fs{}} and \textbf{Pure FoX}: RoPE removed in all $\gLayers$ layers and attention swapped as described in \Cref{sec:uptrain}.
+  \item \textbf{Native RoPE}: the unmodified model with its pretrained RoPE ($\theta=10^6$), uptrained identically. We label it the \emph{18T-pretrained reference ceiling}: its position mechanism was learned during roughly $18$T tokens of pretraining~\cite{qwen25}, whereas the swapped arms must learn theirs during uptraining.
+\end{itemize}
+Each arm is trained on $\uTrainTok$ tokens ($\uFsSteps$ steps of $\uMicroBatch\times\uGradAccum$ sequences of $\uSeqLen$ tokens) in a single pass, with no repeated training token. The data are $\uRepos$ unique Python repositories from \texttt{codeparrot-clean}, with a held-out set of $\uValFiles$ files from $\uValRepos$ disjoint repositories ($\uOverlap$ repository overlap). Training uses FP32 master weights with BF16 autocast, 8-bit AdamW~\cite{dettmers2022adam8bit}, a backbone learning rate of $\uLr$, $\uWarm\pct$ linear warm-up, a cosine decay to $0.1\times$ and gradient clipping at $1.0$. The arms ran on NVIDIA \uFsGpu{} (\fs{}, Native RoPE) and \uPfoxGpu{} (Pure FoX) GPUs. Evaluation is zero-shot at $2\K$, $8\K$ and $16\K$ tokens, that is $1\times$, $4\times$ and $8\times$ the training length. It covers held-out perplexity, the Python AST $d\ge3$ and scope probes of \Cref{sec:exp1}, and a multi-key needle-in-a-haystack retrieval task~\cite{hsieh2024ruler} with $n=50$ samples per length.
+
+\begin{table}[t]
+\centering
+\small
+\caption{\textbf{Qwen2.5-1.5B $100$M-token zero-RoPE attention-swap uptraining} ($T_{\mathrm{train}}=2\K$; evaluation at $2\K/8\K/16\K$).}
+\label{tab:1p5b}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\makecell[l]{\textbf{Metric}\\($2\K$ / $8\K$ / $16\K$)} & \makecell{\textbf{Pure FoX}\\(zero RoPE)} & \makecell{\textbf{\fs{}}\\(zero RoPE)} & \makecell{\textbf{Native RoPE}\\(18T-pretrained reference ceiling)}\\
+\midrule
+\band{4}{Language modeling}
+Held-out Python PPL $\downarrow$ & $\uPfoxPplTwo$ / $\uPfoxPplEight$ / $\uPfoxPplSixteen$ & $\mathbf{\uFsPplTwo}$ / $\mathbf{\uFsPplEight}$ / $\mathbf{\uFsPplSixteen}$ & $\uRopePplTwo$ / $\uRopePplEight$ / $\uRopePplSixteen$\\
+\band{4}{Structure (\%)}
+\shade Python AST $d\ge3$ $\uparrow$ & $\uPfoxDthreeTwo$ / $\uPfoxDthreeEight$ / $\uPfoxDthreeSixteen$ & $\mathbf{\uFsDthreeTwo}$ / $\mathbf{\uFsDthreeEight}$ / $\mathbf{\uFsDthreeSixteen}$ & $\uRopeDthreeTwo$ / $\uRopeDthreeEight$ / $\uRopeDthreeSixteen$\\
+Python AST scope $\uparrow$ & $\uPfoxScopeTwo$ / $\uPfoxScopeEight$ / $\uPfoxScopeSixteen$ & $\mathbf{\uFsScopeTwo}$ / $\mathbf{\uFsScopeEight}$ / $\mathbf{\uFsScopeSixteen}$ & $\uRopeScopeTwo$ / $\uRopeScopeEight$ / $\uRopeScopeSixteen$\\
+\band{4}{Retrieval, multi-key needle in a haystack, $n=50$ (\%)}
+\shade Exact match $\uparrow$ & $\uPfoxNiahTwo$ / $\uPfoxNiahEight$ / $\uPfoxNiahSixteen$ & $\mathbf{\uFsNiahTwo}$ / $\mathbf{\uFsNiahEight}$ / $\mathbf{\uFsNiahSixteen}$ & $\uRopeNiahTwo$ / $\uRopeNiahEight$ / $\uRopeNiahSixteen$\\
+Token accuracy $\uparrow$ & $\uPfoxNiahTokTwo$ / $\uPfoxNiahTokEight$ / $\uPfoxNiahTokSixteen$ & $\mathbf{\uFsNiahTokTwo}$ / $\mathbf{\uFsNiahTokEight}$ / $\mathbf{\uFsNiahTokSixteen}$ & $\uRopeNiahTokTwo$ / $\uRopeNiahTokEight$ / $\uRopeNiahTokSixteen$\\
+\band{4}{Cost}
+\shade Peak training memory (GiB) & $\uPfoxMem$ & $\uFsMem$ & $\uRopeMem$\\
+Added parameters & $\uPfoxAddedParams$ ($+\uPfoxAddedPct\pct$) & $\uFsAddedParams$ ($+\uFsAddedPct\pct$) & $0$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.}
+\Cref{tab:1p5b} and \Cref{fig:hero}B show the main effect of transport at scale.
+\begin{itemize}
+  \item \emph{Perplexity.} \fs{} shows no perplexity degradation from $2\K$ to $16\K$ ($8\times$ the training length): $\uFsPplTwo$, $\uFsPplEight$ and $\uFsPplSixteen$, a spread of $\uFsPplSpread$. Pure FoX, with the identical forget gate and initialization, degrades to $\uPfoxPplEight$ and $\uPfoxPplSixteen$, so \fs{} is $\uRatioEight\times$ and $\uRatioSixteen\times$ better at $8\K$ and $16\K$.
+  \item \emph{Structure.} On Python AST $d\ge3$, \fs{} leads Pure FoX by $+\uDthreeGainEight$ and $+\uDthreeGainSixteen$~pp at $8\K$ and $16\K$. It stays within $\uCeilGapMin$--$\uCeilGapMax$~pp of the 18T-pretrained RoPE ceiling at all three lengths after only $\uBudgetPct\pct$ of that model's pretraining token budget. On scope it leads Pure FoX by $+\uScopeGainEight$ and $+\uScopeGainSixteen$~pp.
+  \item \emph{Retrieval.} At $8\K$, \fs{} reaches $\uFsNiahEight\pct$ exact match and $\uFsNiahTokEight\pct$ token accuracy, against $\uPfoxNiahEight\pct$ and $\uPfoxNiahTokEight\pct$ for Pure FoX ($+\uNiahTokGainEight$~pp token accuracy). Exact-match retrieval at $8\K$ and $16\K$ ($\uFsNiahEight\pct$ and $\uFsNiahSixteen\pct$) still trails the ceiling ($\uRopeNiahEight\pct$ and $\uRopeNiahSixteen\pct$) by a wide margin (\Cref{sec:limits}).
+  \item \emph{Cost.} \fs{} adds $+\uFsAddedPct\pct$ parameters and $\uFsMemDeltaMib$~MiB of peak training memory relative to Pure FoX.
+\end{itemize}
+
+\begin{okbox}{Validated behavior}
+\begin{itemize}[leftmargin=1.1em]
+  \item $\xSeeds/\xSeeds$ seeds on every metric against both single-mechanism arms of the factorial at $\xParams$M parameters.
+  \item A single Pure-Triton FlashAttention-2 kernel, $\sFlashPass$ forward/backward and $\sDecodePass$ decode parity, $\sGainPre\pct$ and $\sGainTrain\pct$ faster than PaTH+conv at $32\K$, zero out-of-memory failures up to $32\K$ on one L4.
+  \item A drop-in, zero-RoPE swap of a pretrained 1.5B GQA model with flat perplexity up to $8\times$ the training length.
+\end{itemize}
+\end{okbox}
+
+% =====================================================================
+\section{Limitations and Future Work}
+\label{sec:limits}
+
+\begin{limbox}{Observed limitations}
+\begin{enumerate}[label=(\alph*),leftmargin=1.3em]
+  \item \textbf{Uptraining budget at 1.5B.} The 1.5B result is a $100$M-token attention-swap uptraining, not from-scratch pretraining on $18$T tokens. Exact-match long-context retrieval at $8\K/16\K$ ($\uFsNiahEight\pct/\uFsNiahSixteen\pct$) clearly improves on Pure FoX ($\uPfoxNiahEight\pct/\uPfoxNiahSixteen\pct$) but still trails the 18T-pretrained RoPE ceiling ($\uRopeNiahEight\pct/\uRopeNiahSixteen\pct$). Closing this gap likely requires multi-billion-token long-context uptraining or from-scratch pretraining with \fs{}. The 1.5B comparison also uses one seed per arm.
+  \item \textbf{Scale of multi-seed evidence.} The matched multi-seed factorial and the head-to-head comparison with FLA~0.6.2 PaTH+conv are at $\xParams$M parameters. We did not run PaTH at 1.5B.
+  \item \textbf{Hardware and kernel tuning.} The Pure-Triton kernels are tuned for NVIDIA L4 and A100 GPUs in BF16. Other architectures and precisions (for example FP8, or Hopper-specific asynchronous pipelines) are untested. In absolute terms RoPE with PyTorch's SDPA FlashAttention-2 kernel remains faster: $\bRopePreTt$ vs.\ $\bFsPreTt$ tokens/s in prefill at $32\K$. Eager batch-1 decode of \fs{} ($\bFsTpotTt$~ms per token) is slower than RoPE ($\bRopeTpotTt$~ms) because of per-layer launch overhead. In the decode benchmark the $32\K$ key-value-cache prefill path peaks at $\bFsDecTtMem$~GiB, against $\bRopeDecTtMem$~GiB for RoPE, because it does not yet use the fused, frame-free prefill kernel. CUDA graphs, \texttt{torch.compile} and a fused cache-building path are future work.
+\end{enumerate}
+\end{limbox}
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Scalar forgetting and orthogonal frame transport fail in complementary ways: one is blind to order and the other cannot decay. \fs{} composes them in a single logit. Exact orthogonality of the surjective $\Spin(4)$ parameterization lets the transport fold into $Q$ and $K$, and softmax row-shift invariance gives the forget gate an atomic-free backward pass. The model therefore runs in one FlashAttention-2 kernel with $O(T)$ memory and a length-independent transport state. In matched multi-seed experiments the combination beats each component in every seed, and it is competitive with or better than PaTH attention on structural length extrapolation while running faster at $32\K$. When swapped into a pretrained 1.5B model without RoPE, it keeps perplexity flat to $8\times$ the training length after $100$M tokens.
+
+\paragraph{Reproducibility and license.}
+Code, Triton kernels, benchmark scripts and every raw result JSON are available at \url{https://github.com/AReCoS-LLC/spin4TransportLLM} under the Apache License~2.0. \texttt{paper/make\_fox\_spin4\_numbers.py} and \texttt{paper/make\_fox\_spin4\_figure.py} regenerate all numbers and Figure~\ref{fig:hero} from \texttt{benchmarks/results/}.
+
+% =====================================================================
+\begin{thebibliography}{99}
+\small\raggedright
+\setlength{\itemsep}{1pt}
+\bibitem{su2024roformer} J.~Su, M.~Ahmed, Y.~Lu, S.~Pan, W.~Bo, and Y.~Liu. RoFormer: Enhanced transformer with rotary position embedding. \emph{Neurocomputing}, 568, 2024.
+\bibitem{peng2024yarn} B.~Peng, J.~Quesnelle, H.~Fan, and E.~Shippole. YaRN: Efficient context window extension of large language models. In \emph{ICLR}, 2024.
+\bibitem{chen2023pi} S.~Chen, S.~Wong, L.~Chen, and Y.~Tian. Extending context window of large language models via positional interpolation. \emph{arXiv:2306.15595}, 2023.
+\bibitem{press2022alibi} O.~Press, N.~A. Smith, and M.~Lewis. Train short, test long: Attention with linear biases enables input length extrapolation. In \emph{ICLR}, 2022.
+\bibitem{haviv2022nope} A.~Haviv, O.~Ram, O.~Press, P.~Izsak, and O.~Levy. Transformer language models without positional encodings still learn positional information. In \emph{Findings of EMNLP}, 2022.
+\bibitem{kazemnejad2023nope} A.~Kazemnejad, I.~Padhi, K.~Natesan Ramamurthy, P.~Das, and S.~Reddy. The impact of positional encoding on length generalization in transformers. In \emph{NeurIPS}, 2023.
+\bibitem{sun2023retnet} Y.~Sun, L.~Dong, S.~Huang, S.~Ma, Y.~Xia, J.~Xue, J.~Wang, and F.~Wei. Retentive network: A successor to transformer for large language models. \emph{arXiv:2307.08621}, 2023.
+\bibitem{lin2025fox} Z.~Lin, E.~Nikishin, X.~O. He, and A.~Courville. Forgetting Transformer: Softmax attention with a forget gate. In \emph{ICLR}, 2025.
+\bibitem{yang2025path} S.~Yang, Y.~Shen, K.~Wen, S.~Tan, M.~Mishra, L.~Ren, R.~Panda, and Y.~Kim. PaTH attention: Position encoding via accumulating Householder transformations. \emph{arXiv:2505.16381}, 2025.
+\bibitem{yang2024fla} S.~Yang and Y.~Zhang. FLA: A Triton-based library for hardware-efficient implementations of linear attention mechanisms. \url{https://github.com/fla-org/flash-linear-attention}, 2024.
+\bibitem{yang2024gla} S.~Yang, B.~Wang, Y.~Shen, R.~Panda, and Y.~Kim. Gated linear attention transformers with hardware-efficient training. In \emph{ICML}, 2024.
+\bibitem{schlag2021fwp} I.~Schlag, K.~Irie, and J.~Schmidhuber. Linear transformers are secretly fast weight programmers. In \emph{ICML}, 2021.
+\bibitem{yang2024deltanet} S.~Yang, B.~Wang, Y.~Zhang, Y.~Shen, and Y.~Kim. Parallelizing linear transformers with the delta rule over sequence length. In \emph{NeurIPS}, 2024.
+\bibitem{yang2025gdn} S.~Yang, J.~Kautz, and A.~Hatamizadeh. Gated delta networks: Improving Mamba2 with delta rule. In \emph{ICLR}, 2025.
+\bibitem{dao2022fa} T.~Dao, D.~Y. Fu, S.~Ermon, A.~Rudra, and C.~R{\'e}. FlashAttention: Fast and memory-efficient exact attention with IO-awareness. In \emph{NeurIPS}, 2022.
+\bibitem{dao2024fa2} T.~Dao. FlashAttention-2: Faster attention with better parallelism and work partitioning. In \emph{ICLR}, 2024.
+\bibitem{dao2023flashdecoding} T.~Dao, D.~Haziza, F.~Massa, and G.~Sizov. Flash-Decoding for long-context inference. Technical blog post, 2023.
+\bibitem{tillet2019triton} P.~Tillet, H.~T. Kung, and D.~Cox. Triton: An intermediate language and compiler for tiled neural network computations. In \emph{MAPL Workshop}, 2019.
+\bibitem{blelloch1990prefix} G.~E. Blelloch. Prefix sums and their applications. Technical Report CMU-CS-90-190, Carnegie Mellon University, 1990.
+\bibitem{loshchilov2019adamw} I.~Loshchilov and F.~Hutter. Decoupled weight decay regularization. In \emph{ICLR}, 2019.
+\bibitem{dettmers2022adam8bit} T.~Dettmers, M.~Lewis, S.~Shleifer, and L.~Zettlemoyer. 8-bit optimizers via block-wise quantization. In \emph{ICLR}, 2022.
+\bibitem{hsieh2024ruler} C.-P. Hsieh, S.~Sun, S.~Kriman, S.~Acharya, D.~Rekesh, F.~Jia, and B.~Ginsburg. RULER: What's the real context size of your long-context language models? In \emph{COLM}, 2024.
+\bibitem{codeparrot} CodeParrot. \texttt{codeparrot/codeparrot-clean} dataset. \url{https://huggingface.co/datasets/codeparrot/codeparrot-clean}, 2022.
+\bibitem{qwen25} Qwen Team. Qwen2.5 technical report. \emph{arXiv:2412.15115}, 2024.
 \end{thebibliography}
 
 \end{document}
